@@ -1,0 +1,6 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import {join} from 'node:path';
+const source=readFileSync(join(import.meta.dirname,'../src/activity-export.js'),'utf8');const m=await import('data:text/javascript,'+encodeURIComponent(source));
+test('CSV excludes route coordinates and private identity',()=>{const csv=m.activityCsv([{date:'2026-12-17',title:'Morning run',type:'Run',distance:5.23,minutes:29,source:'gps',route:'SECRET_COORDS',email:'private@example.com'}]);assert.match(csv,/5.230/);assert.doesNotMatch(csv,/SECRET_COORDS|private@example.com/)});
+test('CSV quotes dangerous delimiters and strips line breaks',()=>{const csv=m.activityCsv([{title:'Run, "fast"\nagain'}]);assert.match(csv,/Run, /);assert.ok(csv.includes('"Run, ""fast"" again"'))});
+test('summaries never include raw GPS data',()=>{const summary=m.activitySummary({title:'Run',distance:2,minutes:12,route:'SECRET_COORDS'});assert.doesNotMatch(summary,/SECRET_COORDS/);assert.match(summary,/2.00 km/)});
+test('sport breakdown excludes deleted records',()=>{const x=m.activityMetrics([{type:'Run',distance:5,minutes:30},{type:'Run',distance:10,deleted:true},{type:'Cycle',distance:20,minutes:40}]);assert.equal(x.Run.distance,5);assert.equal(x.Cycle.sessions,1)});
