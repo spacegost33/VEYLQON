@@ -1,0 +1,9 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {validDate,shiftDate,activityDays,streakSummary,monthGrid,weeklyTotals} from '../src/consistency-model.js';
+test('valid dates reject calendar rollover',()=>{assert.equal(validDate('2026-02-29'),false);assert.equal(validDate('2028-02-29'),true);assert.equal(validDate('2026-13-01'),false)});
+test('date shifting works across leap day and year',()=>{assert.equal(shiftDate('2028-02-28',1),'2028-02-29');assert.equal(shiftDate('2026-12-31',1),'2027-01-01')});
+test('streak respects yesterday grace but not missed days',()=>{const a=['2026-12-12','2026-12-13','2026-12-14'].map(date=>({date,distance:1,minutes:10}));assert.deepEqual(streakSummary(a,'2026-12-15'),{current:3,longest:3,activeDays:3,completedToday:false});assert.equal(streakSummary(a,'2026-12-16').current,0)});
+test('multiple workouts count once per active day',()=>{const a=[{date:'2026-12-17',distance:2,minutes:12},{date:'2026-12-17',distance:3,minutes:20}];assert.equal(streakSummary(a,'2026-12-17').current,1);assert.deepEqual(activityDays(a).get('2026-12-17'),{date:'2026-12-17',count:2,km:5,minutes:32})});
+test('bad distances and invalid dates are ignored',()=>{assert.equal(activityDays([{date:'2026-12-17',distance:NaN,minutes:1},{date:'2026-02-30',distance:2,minutes:2}]).size,0)});
+test('month calendar aligns Monday first and includes leap day',()=>{const grid=monthGrid([{date:'2028-02-29',distance:5,minutes:30}],2028,2);assert.equal(grid[0].date,'2028-01-31');assert.equal(grid.find(d=>d.date==='2028-02-29').km,5);assert.equal(grid.filter(d=>d.inMonth).length,29)});
+test('weekly totals do not include future weeks',()=>{const r=weeklyTotals([{date:'2026-12-17',distance:10,minutes:60},{date:'2026-12-20',distance:100,minutes:200}], '2026-12-17',2);assert.equal(r[1].km,10);assert.equal(r[0].km,0)});
