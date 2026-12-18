@@ -35,23 +35,14 @@ Do not run `git add .` if unexpected files or secret files appear in the status.
 
 ## Branded email delivery
 
-The app implements a Resend-based mail adapter for verification links and password recovery. You must own/control the sender domain, configure its DNS verification with the provider, and use your actual branded NOVA-X sender. No account or provider has been created by this ZIP.
-
-Render environment variables to configure later:
-
-```
-APP_ORIGIN=https://nova-x-ecosystem.onrender.com
-RESEND_API_KEY=<your provider secret>
-MAIL_FROM=NOVA-X <accounts@your-verified-domain>
-REGISTRATION_ENABLED=true
-```
+Follow [Gmail setup](GMAIL-SETUP.md) for current server credentials, sender authorization, and delivery testing.
 
 Never add actual credentials to GitHub. Keep `REGISTRATION_ENABLED=false` until the verified sender is configured and launch security testing is complete. The production server refuses public registration without configured mail, even if the switch is true. New production accounts must verify their email before using the service APIs. Development/test mode can create accounts without a mail provider. Email links expire after 30 minutes, hashed token values are stored, and tokens are consumed once. A password reset revokes existing sessions. Mobile numbers are format-validated and unique, not ownership-verified; do not represent them as verified. Public registration and phone login should receive additional anti-abuse/ownership testing before launch.
 
 ## Still pending / not production-certified
 
 - Google sign-in postponed by user. WebAuthn/passkeys and biometric authentication NOT implemented in this release: dependency registry unavailable, secure implementation/device verification required. No fake biometric or OAuth buttons.
-- Live delivery and DNS verification are untested. The included tests intercept the provider call; no actual email was sent. Mail adapter chosen as a proposed delivery provider; can be switched to a suitable branded SMTP/API service later. Sender can be a real branded address after domain verification.
+- Live delivery requires the support mailbox owner to authorize Gmail and test a real inbox.
 - Real money transfers/wallet remain inactive; AI, calling, sensors and native mobile app integrations retain previous alpha limitations. No new native mobile binaries. Product-specific workflow refinements/dead-feature review remain subsequent work.
 - SQLite local tests and DOM-construction tests passed. Production Neon migration, actual Chromium/browser screenshots and mobile hardware testing have not been verified in this environment. Browser policy returned `ERR_BLOCKED_BY_ADMINISTRATOR` on localhost. CSS responsiveness is implemented, not independently validated across devices. PostgreSQL CI is configured, but local PostgreSQL test was skipped without a disposable PostgreSQL connection. Do not use production database for automated tests.
 - Full public-release privacy/security review still required (consent/terms/privacy policy, retention, reporting/moderation, rate-limit hardening, account recovery abuse, identity verification, dependency review, deployment testing).

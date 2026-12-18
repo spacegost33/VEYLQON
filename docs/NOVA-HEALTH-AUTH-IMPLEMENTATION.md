@@ -5,19 +5,18 @@ This source update adds a custom native authentication experience: launch logo +
 ## Required Render backend environment
 
 - `REGISTRATION_ENABLED=true`
-- `RESEND_API_KEY` — valid Resend API key
-- `MAIL_FROM` — verified sender address configured in Resend
+- `GMAIL_SENDER`, `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN` — see [Gmail setup](GMAIL-SETUP.md)
 - `APP_ORIGIN` — public NOVA-X web origin for password reset links
 - `NODE_ENV=production`
 - Existing PostgreSQL configuration unchanged
 
-Deploy the updated server before installing this Android build. Six-digit codes are sent via Resend, expire after 10 minutes, and permit at most five verification attempts per code. Resends have a 60-second minimum interval. The database migration creates `nx2_mobile_code_limits` automatically at server initialization. Existing email verification links remain valid for web users.
+Deploy the updated server before installing this Android build. Six-digit codes are sent through the Gmail API, expire after 10 minutes, and permit at most five verification attempts per code. Resends have a 60-second minimum interval. The database migration creates `nx2_mobile_code_limits` automatically at server initialization. Existing email verification links remain valid for web users.
 
 The sign-in screen intentionally does not offer Google or Apple login until a real provider integration is configured; those buttons would otherwise be misleading. No OAuth secrets are embedded in the app.
 
 ## Testing
 
-1. Deploy backend, confirm sender domain and enable registration.
+1. Deploy backend, test Gmail delivery and enable registration.
 2. Register a new user in the Android app with all required central-account fields (18+ age rule).
 3. Check inbox for six-digit code; verify; confirm it cannot be reused.
 4. Finish the four onboarding steps; force-close and reopen app, confirming returning users enter Home.

@@ -5,3 +5,9 @@ node_modules/
 *.sqlite
 *.sqlite-*
 coverage/
+
+# Keep OAuth downloads and local mail credentials out of Git.
+client_secret*.json
+nova-gmail.json
+gmail.env
+gmail-*.env

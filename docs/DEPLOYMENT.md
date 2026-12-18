@@ -50,7 +50,7 @@ Required environment:
 
 The server will create the first administrator account if both admin bootstrap values are present. If the address already exists in the new schema, the supplied password must match before granting an admin role. Sign in to test, then REMOVE `ADMIN_BOOTSTRAP_PASSWORD` from Render environment and redeploy. The role is persisted in `nx2_admins`. Do not enable public signup before establishing the admin account. `ADMIN_EMAIL` alone does not grant administrator permissions.
 
-Optional: `APP_ORIGIN` is the exact externally accessible origin, e.g. `https://YOUR-NEW-SERVICE.onrender.com` without trailing slash. If omitted the same-origin policy uses the request host and production HTTPS. Use the new service's actual URL, not the old static frontend.
+For verification and password resets, follow [Gmail setup](GMAIL-SETUP.md). The required `APP_ORIGIN` is the exact externally accessible origin, e.g. `https://YOUR-NEW-SERVICE.onrender.com` without trailing slash. If omitted the same-origin policy uses the request host and production HTTPS. Use the new service's actual URL, not the old static frontend.
 
 `PORT` is supplied by Render. The server listens on `0.0.0.0`. Do not configure `AUTH_SECRET`, `ALLOWED_ORIGINS`, `EXPO_PUBLIC_API_URL`, Expo build commands or Prisma migrations for this fresh stack. There is no separate static frontend deployment. These were specific to the old app.
 

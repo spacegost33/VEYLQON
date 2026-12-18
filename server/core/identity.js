@@ -1,3 +1,5 @@
+import { randomInt } from 'node:crypto';
+import { mailReady, sendMail } from './gmail.js';
 import { assert, text, now, secret, digest } from './util.js';
 export const genders = ['Woman','Man','Non-binary','Self-described','Prefer not to say'];
 export const novaId = id => 'NX-'+id.toUpperCase();
@@ -9,19 +11,61 @@ export function profileFields(b){const gender=text(b.gender,40);assert(genders.i
 export function safeUser(r){if(!r)return null;const {id,email,name,created,username,phone,dob,gender,timezone,address,occupation,country,state,city,language,visibility,email_verified,email_required,username_changed,home_services,avatar}=r;let homeServices=null;try{homeServices=home_services?JSON.parse(home_services):null;}catch{}return {id,email,name,created,novaId:novaId(id),username:username||'',phone:phone||'',dob:dob||'',gender:gender||'',timezone:timezone||'UTC',address:address||'',occupation:occupation||'',country:country||'',state:state||'',city:city||'',language:language||'',visibility:visibility||'Private',emailVerified:!!email_verified,emailRequired:!!email_required,usernameChanged:username_changed||null,homeServices,avatar:avatar||''};}
 export async function profileById(db,id){return safeUser((await db.query('SELECT * FROM nx2_users WHERE id=?',[id])).rows[0]);}
 export async function findPeer(db,actor,v,forBlock=false){const q=text(v,254),isId=/^NX-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(q);const r=(await db.query(isId?'SELECT id,name,username,visibility,email_verified,email_required FROM nx2_users WHERE id=?':'SELECT id,name,username,visibility,email_verified,email_required FROM nx2_users WHERE username=?',[isId?q.slice(3).toLowerCase():q.toLowerCase().replace(/^@/,'')])).rows[0];assert(r&&(!r.email_required||r.email_verified),'Account not found',404);if(r.id!==actor){const block=(await db.query('SELECT owner FROM nx2_blocks WHERE (owner=? AND blocked=?) OR (owner=? AND blocked=?)',[actor,r.id,r.id,actor])).rows.length;const known=(await db.query('SELECT id FROM nx2_messages WHERE (sender=? AND recipient=?) OR (sender=? AND recipient=?) LIMIT 1',[actor,r.id,r.id,actor])).rows.length;const met=(await db.query('SELECT id FROM nx2_rooms WHERE (owner=? AND guest=?) OR (owner=? AND guest=?) LIMIT 1',[actor,r.id,r.id,actor])).rows.length;assert((!block||forBlock)&&(r.visibility==='Public'||known||met||forBlock&&block),'Account not found or not discoverable',404);}return r;}
-export const mailReady=()=>!!(process.env.RESEND_API_KEY&&process.env.MAIL_FROM&&/^https:\/\/[a-z0-9.-]+(?::\d+)?$/i.test(process.env.APP_ORIGIN||''));
-export async function issueMailToken(db,user,kind){assert(mailReady(),'Email delivery is not configured',503);const token=secret();await db.query('INSERT INTO nx2_mail_tokens(token,owner,kind,expires) VALUES(?,?,?,?) ON CONFLICT(owner,kind) DO UPDATE SET token=excluded.token,expires=excluded.expires',[digest(token),user.id,kind,new Date(Date.now()+30*60000).toISOString()]);const link=process.env.APP_ORIGIN+'/#'+(kind==='verify'?'verify-email':'reset-password')+'/'+encodeURIComponent(token);const r=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+process.env.RESEND_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({from:process.env.MAIL_FROM,to:[user.email],subject:kind==='verify'?'Verify your NOVA-X email':'Reset your NOVA-X password',text:'Open this link within 30 minutes: '+link+'\nIf you did not request this, ignore this email.'}),signal:AbortSignal.timeout(10000)});assert(r.ok,'Email delivery failed; try again later',503);}
+
+async function deliver(db, tokenHash, message) {
+    try {
+        await sendMail(message);
+    } catch (error) {
+        // Invalidate only this undelivered secret, never a newer one.
+        await db.query('DELETE FROM nx2_mail_tokens WHERE token=?', [tokenHash]);
+        throw error;
+    }
+}
+
+export async function issueMailToken(db, user, kind) {
+    assert(mailReady(), 'Email delivery is not configured', 503);
+    assert(kind === 'verify' || kind === 'reset', 'Invalid email type');
+    const token = secret(), tokenHash = digest(token), time = Date.now();
+    // Rate limit per account and purpose, including simultaneous reset requests.
+    const created = await db.query(
+        'INSERT INTO nx2_mail_tokens(token,owner,kind,expires) VALUES(?,?,?,?) ' +
+        'ON CONFLICT(owner,kind) DO UPDATE SET token=excluded.token,expires=excluded.expires ' +
+        'WHERE nx2_mail_tokens.expires<=? RETURNING owner',
+        [tokenHash, user.id, kind, new Date(time + 30*60000).toISOString(), new Date(time + 29*60000).toISOString()]);
+    assert(created.rows.length, 'Wait 60 seconds before requesting another email', 429);
+    const verify = kind === 'verify';
+    const link = process.env.APP_ORIGIN + '/#' + (verify ? 'verify-email' : 'reset-password') + '/' + token;
+    await deliver(db, tokenHash, {
+        to: user.email,
+        subject: verify ? 'Verify your NOVA-X email' : 'Reset your NOVA-X password',
+        text: (verify ? 'Verify your NOVA-X email' : 'Reset your NOVA-X password') +
+            ' using this link within 30 minutes.\r\n\r\n' + link +
+            '\r\n\r\nIf you did not request this email, you can ignore it.'
+    });
+}
+
 export async function consumeMailToken(db,token,kind){assert(typeof token==='string'&&/^[A-Za-z0-9_-]{43}$/.test(token),'Invalid or expired link');const r=(await db.query('DELETE FROM nx2_mail_tokens WHERE token=? AND kind=? AND expires>? RETURNING owner',[digest(token),kind,now()])).rows[0];assert(r,'Invalid or expired link');return r.owner;}
 
-// Six-digit mobile verification codes: hashed at rest, short lived, single-use.
-export async function issueMobileCode(db,user){
- assert(mailReady(),'Email delivery is not configured',503);
- const previous=(await db.query('SELECT last_sent FROM nx2_mobile_code_limits WHERE owner=?',[user.id])).rows[0];
- assert(!previous?.last_sent||Date.now()-Date.parse(previous.last_sent)>=60000,'Wait 60 seconds before requesting another code',429);
- const code=String((await import('node:crypto')).randomInt(0,1000000)).padStart(6,'0');
- const hash=digest('nova-health-code:'+user.id+':'+code);
- await db.query('INSERT INTO nx2_mobile_code_limits(owner,attempts,last_sent) VALUES(?,0,?) ON CONFLICT(owner) DO UPDATE SET attempts=0,last_sent=excluded.last_sent',[user.id,now()]);
- await db.query('INSERT INTO nx2_mail_tokens(token,owner,kind,expires) VALUES(?,?,?,?) ON CONFLICT(owner,kind) DO UPDATE SET token=excluded.token,expires=excluded.expires',[hash,user.id,'verify-code',new Date(Date.now()+10*60000).toISOString()]);
- const r=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+process.env.RESEND_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({from:process.env.MAIL_FROM,to:[user.email],subject:'Your NOVA-X verification code',text:'Your NOVA-X verification code is '+code+'. It expires in 10 minutes. Do not share this code.'}),signal:AbortSignal.timeout(10000)});
- assert(r.ok,'Email delivery failed',503);
+export async function issueMobileCode(db, user) {
+    assert(mailReady(), 'Email delivery is not configured', 503);
+    const time = Date.now();
+    const code = String(randomInt(0, 1000000)).padStart(6, '0');
+    const hash = digest('nova-health-code:' + user.id + ':' + code);
+    // Only one request can reserve a send in a 60-second window.
+    await db.transaction(async tx => {
+        const claim = await tx.query(
+            'INSERT INTO nx2_mobile_code_limits(owner,attempts,last_sent) VALUES(?,0,?) ' +
+            'ON CONFLICT(owner) DO UPDATE SET attempts=0,last_sent=excluded.last_sent ' +
+            'WHERE nx2_mobile_code_limits.last_sent IS NULL OR nx2_mobile_code_limits.last_sent<=? RETURNING owner',
+            [user.id, new Date(time).toISOString(), new Date(time - 60000).toISOString()]);
+        assert(claim.rows.length, 'Wait 60 seconds before requesting another code', 429);
+        await tx.query('INSERT INTO nx2_mail_tokens(token,owner,kind,expires) VALUES(?,?,?,?) ' +
+            'ON CONFLICT(owner,kind) DO UPDATE SET token=excluded.token,expires=excluded.expires',
+            [hash, user.id, 'verify-code', new Date(time + 10*60000).toISOString()]);
+    });
+    await deliver(db, hash, {
+        to: user.email, subject: 'Your NOVA-X verification code',
+        text: 'Your NOVA-X verification code is ' + code +
+            '. It expires in 10 minutes. Do not share this code.\r\n\r\nIf you did not create a NOVA-X account, you can ignore this email.'
+    });
 }

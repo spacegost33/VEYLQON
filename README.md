@@ -1,3 +1,5 @@
+**Account email** · [Set up the Gmail API for NOVA-X](docs/GMAIL-SETUP.md) before opening registration.
+
 # NOVA-X — Life OS web: main baseline 1
 
 Version `1.0.0-main.1` — **release candidate**, not a claim of production verification.
