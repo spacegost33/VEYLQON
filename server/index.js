@@ -17,6 +17,15 @@ import ai from './products/ai/routes.js';
 import ecosystemRoutes from './core/ecosystem.js';
 import {getAppReleases} from './core/app-releases.js';
 import account from './products/account/routes.js';
+import healthSocial, {healthSocialSchema} from './products/health/social.js';
+import athletes, {athleteSchema} from './products/health/athletes.js';
+import healthInbox, {healthInboxSchema} from './products/health/inbox.js';
+import healthCoach, {healthCoachSchema} from './products/health/coach.js';
+import healthCalendar, {healthCalendarSchema} from './products/health/calendar.js';
+import healthSafety, {healthSafetySchema} from './products/health/safety.js';
+import healthImports, {healthImportsSchema} from './products/health/imports.js';
+import healthPrivacy, {healthPrivacySchema} from './products/health/privacy.js';
+import healthClubs, {healthClubsSchema,expireUnqualifiedClubs} from './products/health/clubs.js';
 import admin from './products/admin/routes.js';
 import {paymentCapabilities} from '../web/core/payment-model.js';
 const version = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8')).version;
@@ -34,6 +43,16 @@ cleaner.unref();
 export async function start(port = Number(process.env.PORT || 3000)) {
     const db = await openDb();
     await bootstrapAdmin(db);
+    await healthSocialSchema(db);
+    await athleteSchema(db);
+    await healthInboxSchema(db);
+    await healthCoachSchema(db);
+    await healthCalendarSchema(db);
+    await healthSafetySchema(db);
+    await healthImportsSchema(db);
+    await healthPrivacySchema(db);
+    await healthClubsSchema(db);
+    await expireUnqualifiedClubs(db);
     const server = http.createServer(async (req, res) => {
         res.setHeader('X-Content-Type-Options', 'nosniff');
         res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
@@ -73,7 +92,7 @@ export async function start(port = Number(process.env.PORT || 3000)) {
                 if(path==='/api/notifications/test') rate('push-test:'+user.id,3,60000);
                 if (path === '/api/ai/chat')
                     rate('ai:' + user.id, 8, 60000);
-                for (const handler of [ecosystemRoutes, holidayRoutes, notificationRoutes, recordsRoutes, cloud, connect, meet, store, developer, ai, account, admin])
+                for (const handler of [healthPrivacy, healthImports, healthSafety, healthCalendar, healthCoach, healthInbox, athletes, healthClubs, healthSocial, ecosystemRoutes, holidayRoutes, notificationRoutes, recordsRoutes, cloud, connect, meet, store, developer, ai, account, admin])
                     if (await handler(ctx))
                         return;
                 throw new HttpError(404, 'Endpoint not found');
@@ -107,7 +126,11 @@ export async function start(port = Number(process.env.PORT || 3000)) {
     await new Promise((r, j) => { server.once('error', j); server.listen(port, '0.0.0.0', r); });
     let job=null;const runJobs=()=>{if(job)return;job=(async()=>{await finishHolidays(db);await dispatchReminders(db);})().catch(e=>console.error('Background job:',e.message)).finally(()=>{job=null;});};
     const scheduler=setInterval(runJobs,30000);scheduler.unref();
-    return { server, db, port: server.address().port, close: async () => { clearInterval(scheduler); await new Promise(r => server.close(r)); if(job)await job; await db.close(); } };
+    // Club founding deadlines must be enforced without requiring an API request or restart.
+    let clubExpiryJob=null;
+    const expireClubs=()=>{if(clubExpiryJob)return;clubExpiryJob=expireUnqualifiedClubs(db).catch(e=>console.error('Club expiry job:',e.message)).finally(()=>{clubExpiryJob=null;});};
+    const clubExpiryScheduler=setInterval(expireClubs,60000);clubExpiryScheduler.unref();
+    return { server, db, port: server.address().port, close: async () => { clearInterval(scheduler); clearInterval(clubExpiryScheduler); await new Promise(r => server.close(r)); if(job)await job; if(clubExpiryJob)await clubExpiryJob; await db.close(); } };
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
     const app = await start();

@@ -1,0 +1,3 @@
+// Recovery copy and safe action options are deliberately independent of React Native.
+export function recoveryChoices(draft){if(!draft?.id)return [];return [draft.submitted?'Review pending upload':draft.runningSince?'Resume recording':'Review paused workout',draft.submitted?'Retry upload':'Save workout'];}
+export function recoveryMessage(draft){if(!draft?.id)return 'No recovered workout.';const kind=typeof draft.type==='string'?draft.type:'Workout';const points=Array.isArray(draft.points)?draft.points.length:0;return draft.submitted?`${kind} has ${points} recorded GPS points and is waiting for server confirmation. Retry the upload; do not discard it.`:`${kind} was recovered with ${points} GPS points. You can continue, save it, or explicitly discard it.`;}

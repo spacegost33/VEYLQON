@@ -1,0 +1,3 @@
+# NOVA Health Update 10 — v1.10.0
+
+Cumulative source snapshot built on Update 9. Adds authenticated direct messages restricted to mutual follows, block checks, unsend and per-user deletion, read state API, in-app notification storage and read/delete APIs, and a mobile inbox view. Notifications for new messages are stored in the backend; this update does not provide OS push delivery. Group conversations, attachments, reactions, quiet hours, and complete messaging privacy settings are not implemented. The current UI lists existing conversations; starting a new one from athlete search is not yet wired. Android compilation and device testing are pending.

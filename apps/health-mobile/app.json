@@ -2,14 +2,14 @@
   "expo": {
     "name": "NOVA Health",
     "slug": "nova-health",
-    "version": "1.4.0",
+    "version": "1.17.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "scheme": "novahealth",
     "android": {
       "package": "com.novax.health",
-      "versionCode": 15,
+      "versionCode": 28,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive.png",
         "backgroundColor": "#0B1426"
@@ -21,7 +21,6 @@
         "android.permission.ACCESS_BACKGROUND_LOCATION",
         "android.permission.FOREGROUND_SERVICE",
         "android.permission.FOREGROUND_SERVICE_LOCATION",
-        "android.permission.REQUEST_INSTALL_PACKAGES",
         "android.permission.RECEIVE_BOOT_COMPLETED"
       ]
     },
@@ -66,5 +65,6 @@
       }
     },
     "owner": "spacegost33s-team"
-  }
+  },
+  "version": "1.0.0"
 }

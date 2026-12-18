@@ -1,0 +1,4 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {monthSummary,monthFromOffset} from '../src/month-analytics.js';
+test('month rollovers include leap years',()=>{assert.equal(monthFromOffset('2026-12',1),'2027-01');assert.equal(monthFromOffset('2027-01',-11),'2026-02')});
+test('only requested month and sport counted',()=>{const a=[{date:'2026-12-01',sport:'Run',distance:10,minutes:60},{date:'2026-12-01',sport:'Run',distance:2,minutes:10},{date:'2026-12-02',sport:'Cycle',distance:5,minutes:20},{date:'2026-11-30',sport:'Run',distance:99,minutes:200}];const r=monthSummary(a,'2026-12','Run');assert.equal(r.distanceKm,12);assert.equal(r.activeDays,1);assert.equal(r.activities,2);assert.equal(r.minutes,70)});
+test('missing values do not fabricate mileage',()=>{const r=monthSummary([{date:'2026-12-02',sport:'Run'}],'2026-12');assert.equal(r.distanceKm,0);assert.equal(r.activities,1)});
