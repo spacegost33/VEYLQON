@@ -74,6 +74,7 @@ export async function openDb() {
     for(const r of legacy)await query('UPDATE nx2_sessions SET public_id=? WHERE token=?',[randomUUID(),r.token]);
     await query('CREATE TABLE IF NOT EXISTS nx2_login_activity(id TEXT PRIMARY KEY,owner TEXT NOT NULL REFERENCES nx2_users(id) ON DELETE CASCADE,device TEXT NOT NULL,created TEXT NOT NULL)');
     await query('CREATE TABLE IF NOT EXISTS nx2_mail_tokens(token TEXT PRIMARY KEY,owner TEXT NOT NULL REFERENCES nx2_users(id) ON DELETE CASCADE,kind TEXT NOT NULL,expires TEXT NOT NULL)');
+    await query('CREATE TABLE IF NOT EXISTS nx2_mobile_code_limits(owner TEXT PRIMARY KEY REFERENCES nx2_users(id) ON DELETE CASCADE,attempts INTEGER NOT NULL DEFAULT 0,last_sent TEXT)');
     await query('CREATE UNIQUE INDEX IF NOT EXISTS nx2_session_public_id_unique ON nx2_sessions(public_id)');
     await query('CREATE UNIQUE INDEX IF NOT EXISTS nx2_mail_owner_kind_unique ON nx2_mail_tokens(owner,kind)');
     // Community holiday decisions and per-device Web Push registrations (additive).

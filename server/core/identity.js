@@ -12,3 +12,16 @@ export async function findPeer(db,actor,v,forBlock=false){const q=text(v,254),is
 export const mailReady=()=>!!(process.env.RESEND_API_KEY&&process.env.MAIL_FROM&&/^https:\/\/[a-z0-9.-]+(?::\d+)?$/i.test(process.env.APP_ORIGIN||''));
 export async function issueMailToken(db,user,kind){assert(mailReady(),'Email delivery is not configured',503);const token=secret();await db.query('INSERT INTO nx2_mail_tokens(token,owner,kind,expires) VALUES(?,?,?,?) ON CONFLICT(owner,kind) DO UPDATE SET token=excluded.token,expires=excluded.expires',[digest(token),user.id,kind,new Date(Date.now()+30*60000).toISOString()]);const link=process.env.APP_ORIGIN+'/#'+(kind==='verify'?'verify-email':'reset-password')+'/'+encodeURIComponent(token);const r=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+process.env.RESEND_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({from:process.env.MAIL_FROM,to:[user.email],subject:kind==='verify'?'Verify your NOVA-X email':'Reset your NOVA-X password',text:'Open this link within 30 minutes: '+link+'\nIf you did not request this, ignore this email.'}),signal:AbortSignal.timeout(10000)});assert(r.ok,'Email delivery failed; try again later',503);}
 export async function consumeMailToken(db,token,kind){assert(typeof token==='string'&&/^[A-Za-z0-9_-]{43}$/.test(token),'Invalid or expired link');const r=(await db.query('DELETE FROM nx2_mail_tokens WHERE token=? AND kind=? AND expires>? RETURNING owner',[digest(token),kind,now()])).rows[0];assert(r,'Invalid or expired link');return r.owner;}
+
+// Six-digit mobile verification codes: hashed at rest, short lived, single-use.
+export async function issueMobileCode(db,user){
+ assert(mailReady(),'Email delivery is not configured',503);
+ const previous=(await db.query('SELECT last_sent FROM nx2_mobile_code_limits WHERE owner=?',[user.id])).rows[0];
+ assert(!previous?.last_sent||Date.now()-Date.parse(previous.last_sent)>=60000,'Wait 60 seconds before requesting another code',429);
+ const code=String((await import('node:crypto')).randomInt(0,1000000)).padStart(6,'0');
+ const hash=digest('nova-health-code:'+user.id+':'+code);
+ await db.query('INSERT INTO nx2_mobile_code_limits(owner,attempts,last_sent) VALUES(?,0,?) ON CONFLICT(owner) DO UPDATE SET attempts=0,last_sent=excluded.last_sent',[user.id,now()]);
+ await db.query('INSERT INTO nx2_mail_tokens(token,owner,kind,expires) VALUES(?,?,?,?) ON CONFLICT(owner,kind) DO UPDATE SET token=excluded.token,expires=excluded.expires',[hash,user.id,'verify-code',new Date(Date.now()+10*60000).toISOString()]);
+ const r=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+process.env.RESEND_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({from:process.env.MAIL_FROM,to:[user.email],subject:'Your NOVA-X verification code',text:'Your NOVA-X verification code is '+code+'. It expires in 10 minutes. Do not share this code.'}),signal:AbortSignal.timeout(10000)});
+ assert(r.ok,'Email delivery failed',503);
+}

@@ -77,7 +77,7 @@ export async function start(port = Number(process.env.PORT || 3000)) {
                     }
                     assert(req.headers['sec-fetch-site'] !== 'cross-site', 'Cross-site request rejected', 403);
                 }
-                if (['/api/login','/api/register','/api/mobile/login','/api/mobile/register','/api/auth/forgot','/api/auth/reset','/api/auth/verify-email','/api/auth/send-verification'].includes(path))
+                if (['/api/login','/api/register','/api/mobile/login','/api/mobile/register','/api/auth/forgot','/api/auth/reset','/api/auth/verify-email','/api/auth/send-verification','/api/auth/verify-code','/api/auth/send-verification-code'].includes(path))
                     rate('auth:' + ip, 15, 900000);
                 if(path==='/api/app-releases'&&method==='GET')return send(await getAppReleases());
                 const user = await getUser(db, req), ctx = { db, req, res, path, method, url, user, send, body: () => readJson(req) };
