@@ -1,6 +1,6 @@
 import { mailReady, validMailbox } from './gmail.js';
 import { assert, email, text, passwordHash, passwordMatches, secret, digest, uuid, now } from './util.js';
-import { safeUser, profileFields, phone, username, profileById, issueMailToken, consumeMailToken, issueMobileCode } from './identity.js';
+import { safeUser, profileFields, phone, username, profileById, issueMailToken, consumeMailToken, issueMobileCode, redeemCode } from './identity.js';
 const ttl = 7 * 86400 * 1000;
 export async function isAdmin(db, user) { return !!user && !!(await db.query('SELECT owner FROM nx2_admins WHERE owner=?', [user.id])).rows.length; }
 export async function bootstrapAdmin(db) { const address = process.env.ADMIN_EMAIL, pass = process.env.ADMIN_BOOTSTRAP_PASSWORD; if (!address || !pass)
@@ -35,18 +35,36 @@ export async function authRoutes(ctx) {
         await db.query('UPDATE nx2_users SET password=? WHERE id=?',[hash,owner]);
         await db.query('DELETE FROM nx2_sessions WHERE owner=?',[owner]);setCookie(res,'',0);return send({ok:true});
     }
+    if(method==='POST'&&path==='/api/auth/recovery-code'){
+        const b=await body(),address=email(b.email);assert(mailReady(),'Password recovery email is not configured',503);
+        const r=(await db.query('SELECT id,email FROM nx2_users WHERE email=?',[address])).rows[0];
+        if(r){try{await issueMobileCode(db,r,'reset-code')}catch{}}
+        // Identical response for unknown accounts, throttling and send failures.
+        return send({ok:true,message:'If the account exists, a six-digit code will be sent.',expiresIn:300,resendIn:60});
+    }
+    if(method==='POST'&&path==='/api/auth/reset-code'){
+        const b=await body(),address=email(b.email);assert(mailReady(),'Password recovery email is not configured',503);
+        assert(typeof b.password==='string'&&b.password.length>=12&&b.password.length<=128&&b.password===b.confirmPassword,'Passwords must match and contain 12–128 characters');
+        const r=(await db.query('SELECT id FROM nx2_users WHERE email=?',[address])).rows[0];
+        const hash=await passwordHash(b.password);
+        assert(r,'Incorrect or expired verification code');
+        try{await redeemCode(db,r.id,'reset-code',b.code,async tx=>{
+            await tx.query('UPDATE nx2_users SET password=?,email_verified=1 WHERE id=?',[hash,r.id]);
+            await tx.query('DELETE FROM nx2_sessions WHERE owner=?',[r.id]);
+            await tx.query('DELETE FROM nx2_mail_tokens WHERE owner=?',[r.id]);
+        });
+        }catch(e){if(e.status===429)assert(false,'Incorrect or expired verification code');throw e;}
+        setCookie(res,'',0);return send({ok:true});
+    }
     if(method==='POST'&&path==='/api/auth/verify-code'){
-        assert(user,'Sign in required',401);const b=await body();assert(/^\d{6}$/.test(b.code||''),'Enter a six-digit code',400);
-        const count=await db.query('UPDATE nx2_mobile_code_limits SET attempts=attempts+1 WHERE owner=? AND attempts<5 RETURNING attempts',[user.id]);
-        assert(count.rows.length,'Too many attempts. Request a new code after 60 seconds.',429);
-        const token=digest('nova-health-code:'+user.id+':'+b.code);
-        const found=(await db.query('DELETE FROM nx2_mail_tokens WHERE token=? AND owner=? AND kind=? AND expires>? RETURNING owner',[token,user.id,'verify-code',now()])).rows[0];
-        assert(found,'Incorrect or expired verification code',400);
-        await db.query('UPDATE nx2_users SET email_verified=1 WHERE id=?',[user.id]);return send({ok:true});
+        assert(user,'Sign in required',401);assert(!user.emailVerified,'Incorrect or expired verification code');
+        const b=await body();
+        await redeemCode(db,user.id,'verify-code',b.code,async tx=>{await tx.query('UPDATE nx2_users SET email_verified=1 WHERE id=?',[user.id]);await tx.query("DELETE FROM nx2_mail_tokens WHERE owner=? AND kind='verify'",[user.id]);});
+        return send({ok:true});
     }
     if(method==='POST'&&path==='/api/auth/send-verification-code'){
         assert(user,'Sign in required',401);assert(!user.emailVerified,'Email already verified',409);
-        await issueMobileCode(db,user);return send({ok:true});
+        return send({ok:true,...await issueMobileCode(db,user)});
     }
     if(method==='POST'&&path==='/api/auth/verify-email'){
         const b=await body(),owner=await consumeMailToken(db,b.token,'verify');await db.query('UPDATE nx2_users SET email_verified=1 WHERE id=?',[owner]);return send({ok:true});
@@ -75,10 +93,10 @@ export async function authRoutes(ctx) {
         await db.query('INSERT INTO nx2_login_activity(id,owner,device,created) VALUES(?,?,?,?)',[uuid(),id,device,at]);
         if(!mobile)setCookie(res,t,life/1000,remember);const u=await profileById(db,id);
         // Preserve the unverified session so the user can request a new email after a delivery error.
-        let verificationSent;
+        let verificationSent,verification;
         if (path.endsWith('register') && mailReady()) {
             try {
-                if (mobile) await issueMobileCode(db, u);
+                if (mobile || b.codeVerification===true) verification=await issueMobileCode(db, u);
                 else await issueMailToken(db, u, 'verify');
                 verificationSent = true;
             } catch {
@@ -86,7 +104,7 @@ export async function authRoutes(ctx) {
                 console.error('Registration verification email failed');
             }
         }
-        return send(mobile ? { user: u, token: t, expires: new Date(Date.now()+life).toISOString(), verificationSent } : { user: u, verificationSent });
+        return send(mobile ? { user: u, token: t, expires: new Date(Date.now()+life).toISOString(), verificationSent, verification } : { user: u, verificationSent, verification });
     }
     if (method === 'POST' && path === '/api/logout') {
         if (sessionToken(req))

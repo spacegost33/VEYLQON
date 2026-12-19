@@ -1,4 +1,4 @@
-import { randomInt } from 'node:crypto';
+import { randomInt, createHmac } from 'node:crypto';
 import { mailReady, sendMail } from './gmail.js';
 import { assert, text, now, secret, digest } from './util.js';
 export const genders = ['Woman','Man','Non-binary','Self-described','Prefer not to say'];
@@ -46,26 +46,36 @@ export async function issueMailToken(db, user, kind) {
 
 export async function consumeMailToken(db,token,kind){assert(typeof token==='string'&&/^[A-Za-z0-9_-]{43}$/.test(token),'Invalid or expired link');const r=(await db.query('DELETE FROM nx2_mail_tokens WHERE token=? AND kind=? AND expires>? RETURNING owner',[digest(token),kind,now()])).rows[0];assert(r,'Invalid or expired link');return r.owner;}
 
-export async function issueMobileCode(db, user) {
+// Keyed hashes prevent offline guessing of six-digit codes from leaked database rows.
+export const codeHash = (owner, kind, code) => createHmac('sha256', process.env.GMAIL_CLIENT_SECRET || 'test-only').update('nova-x-otp:'+kind+':'+owner+':'+code).digest('hex');
+const codeLimits = kind => kind === 'reset-code' ? 'nx2_reset_code_limits' : 'nx2_mobile_code_limits';
+export async function issueMobileCode(db, user, kind='verify-code') {
     assert(mailReady(), 'Email delivery is not configured', 503);
-    const time = Date.now();
-    const code = String(randomInt(0, 1000000)).padStart(6, '0');
-    const hash = digest('nova-health-code:' + user.id + ':' + code);
-    // Only one request can reserve a send in a 60-second window.
-    await db.transaction(async tx => {
-        const claim = await tx.query(
-            'INSERT INTO nx2_mobile_code_limits(owner,attempts,last_sent) VALUES(?,0,?) ' +
-            'ON CONFLICT(owner) DO UPDATE SET attempts=0,last_sent=excluded.last_sent ' +
-            'WHERE nx2_mobile_code_limits.last_sent IS NULL OR nx2_mobile_code_limits.last_sent<=? RETURNING owner',
-            [user.id, new Date(time).toISOString(), new Date(time - 60000).toISOString()]);
-        assert(claim.rows.length, 'Wait 60 seconds before requesting another code', 429);
-        await tx.query('INSERT INTO nx2_mail_tokens(token,owner,kind,expires) VALUES(?,?,?,?) ' +
-            'ON CONFLICT(owner,kind) DO UPDATE SET token=excluded.token,expires=excluded.expires',
-            [hash, user.id, 'verify-code', new Date(time + 10*60000).toISOString()]);
+    assert(['verify-code','reset-code'].includes(kind), 'Invalid code purpose');
+    const time=Date.now(), expires=new Date(time+300000).toISOString();
+    const code=String(randomInt(0,1000000)).padStart(6,'0'), hash=codeHash(user.id,kind,code);
+    const table=codeLimits(kind);
+    await db.transaction(async tx=>{
+        const claim=await tx.query('INSERT INTO '+table+'(owner,attempts,last_sent) VALUES(?,0,?) ON CONFLICT(owner) DO UPDATE SET attempts=0,last_sent=excluded.last_sent WHERE '+table+'.last_sent IS NULL OR '+table+'.last_sent<=? RETURNING owner',[user.id,new Date(time).toISOString(),new Date(time-60000).toISOString()]);
+        assert(claim.rows.length,'Wait 60 seconds before requesting another code',429);
+        await tx.query('INSERT INTO nx2_mail_tokens(token,owner,kind,expires) VALUES(?,?,?,?) ON CONFLICT(owner,kind) DO UPDATE SET token=excluded.token,expires=excluded.expires',[hash,user.id,kind,expires]);
+        // Invalidate any older link for the same purpose.
+        await tx.query('DELETE FROM nx2_mail_tokens WHERE owner=? AND kind=?',[user.id,kind==='reset-code'?'reset':'verify']);
     });
-    await deliver(db, hash, {
-        to: user.email, subject: 'Your NOVA-X verification code',
-        text: 'Your NOVA-X verification code is ' + code +
-            '. It expires in 10 minutes. Do not share this code.\r\n\r\nIf you did not create a NOVA-X account, you can ignore this email.'
+    await deliver(db,hash,{to:user.email,subject:kind==='reset-code'?'Your NOVA-X recovery code':'Your NOVA-X verification code',text:'Your NOVA-X '+(kind==='reset-code'?'password recovery':'email verification')+' code is '+code+'. It expires in 5 minutes. Do not share this code. If you did not request this, ignore this email.'});
+    return {expiresAt:expires,resendAt:new Date(time+60000).toISOString()};
+}
+export async function redeemCode(db,owner,kind,code,apply) {
+    assert(typeof code==='string'&&/^\d{6}$/.test(code),'Enter a six-digit code');
+    const table=codeLimits(kind);
+    const result=await db.transaction(async tx=>{
+        const count=await tx.query('UPDATE '+table+' SET attempts=attempts+1 WHERE owner=? AND attempts<5 RETURNING attempts',[owner]);
+        if(!count.rows.length)return 'limited';
+        const found=await tx.query('DELETE FROM nx2_mail_tokens WHERE token=? AND owner=? AND kind=? AND expires>? RETURNING owner',[codeHash(owner,kind,code),owner,kind,now()]);
+        if(!found.rows.length)return 'wrong';
+        await apply(tx);
+        return 'ok';
     });
+    assert(result!=='limited','Too many attempts. Request a new code after 60 seconds.',429);
+    assert(result==='ok','Incorrect or expired verification code',400);
 }

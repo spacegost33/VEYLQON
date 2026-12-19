@@ -5,7 +5,7 @@ import { mockGoogle } from './gmail-fixture.mjs';
 import { mailReady, sendMail, SEND_SCOPE, TOKEN_ENDPOINT } from '../server/core/gmail.js';
 import { authorize } from '../scripts/setup-gmail.mjs';
 import { start } from '../server/index.js';
-import { digest } from '../server/core/util.js';
+import { codeHash } from '../server/core/identity.js';
 
 const sample = { to: 'someone+test@example.test', subject: 'NOVA-X', text: 'Hello, Bengaluru! ನಮಸ್ಕಾರ' };
 test('configuration requires all four Gmail settings and a canonical HTTPS origin', t => {
@@ -148,8 +148,8 @@ test('live registration gate, Gmail mobile OTP, resend limits, verified access a
     assert.equal(g.messages[0].to, input.email);
     const code = g.messages[0].text.match(/\b\d{6}\b/)[0];
     const row = (await db.query('SELECT token,expires FROM nx2_mail_tokens')).rows[0];
-    assert.equal(row.token, digest('nova-health-code:' + body.user.id + ':' + code));
-    assert.ok(Math.abs(Date.parse(row.expires) - Date.now() - 600000) < 10000);
+    assert.equal(row.token, codeHash(body.user.id,'verify-code',code));
+    assert.ok(Math.abs(Date.parse(row.expires) - Date.now() - 300000) < 10000);
     assert.equal((await api('auth/send-verification-code', {}, body.token)).status, 429);
     assert.equal(g.messages.length, 1);
     assert.equal((await api('auth/verify-code', { code }, body.token)).status, 200);
@@ -175,4 +175,31 @@ test('unavailable Gmail keeps account gated, removes failed codes and allows a l
     assert.deepEqual((await api('auth/forgot', { email: input.email })).body, reset);
     assert.equal(g.messages.length, 2);
     assert.match(g.messages[1].text, /\/#reset-password\//);
+});
+
+test('recovery code expires, enforces five attempts and revokes old sessions after one successful use', async t => {
+ const {g,api,db}=await setup(t);
+ const {body}=await api('mobile/register',input);
+ const code=g.messages[0].text.match(/\b\d{6}\b/)[0];
+ assert.equal((await api('auth/verify-code',{code},body.token)).status,200);
+ const sent=await api('auth/recovery-code',{email:input.email});
+ assert.deepEqual(sent.body,(await api('auth/recovery-code',{email:'absent@example.test'})).body);
+ assert.equal(sent.body.expiresIn,300);
+ const recovery=g.messages.at(-1).text.match(/\b\d{6}\b/)[0],wrong=recovery==='123456'?'123457':'123456';
+ const password='new-long-password-123';
+ const attempt=code=>api('auth/reset-code',{email:input.email,code,password,confirmPassword:password});
+ for(let i=0;i<5;i++)assert.equal((await attempt(wrong)).status,400);
+ assert.equal((await attempt(recovery)).status,400);
+ await db.query('UPDATE nx2_reset_code_limits SET last_sent=NULL');
+ await api('auth/recovery-code',{email:input.email});
+ const expired=g.messages.at(-1).text.match(/\b\d{6}\b/)[0];
+ await db.query("UPDATE nx2_mail_tokens SET expires='2000-01-01T00:00:00.000Z' WHERE kind='reset-code'");
+ assert.equal((await attempt(expired)).status,400);
+ await db.query('UPDATE nx2_reset_code_limits SET last_sent=NULL');
+ await api('auth/recovery-code',{email:input.email});
+ const fresh=g.messages.at(-1).text.match(/\b\d{6}\b/)[0];
+ assert.equal((await attempt(fresh)).status,200);
+ assert.equal((await attempt(fresh)).status,400);
+ assert.equal((await api('records',null,body.token)).status,401);
+ assert.equal((await api('mobile/login',{identifier:input.email,password})).status,200);
 });
