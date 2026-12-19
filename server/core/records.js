@@ -13,6 +13,7 @@ import life from '../products/life/schema.js';
 import learn from '../products/learn/schema.js';
 import finance from '../products/finance/schema.js';
 import health from '../products/health/schema.js';
+import {effectiveHealthPrivacy} from '../products/health/privacy.js';
 import store from '../products/store/schema.js';
 import dev from '../products/developer/schema.js';
 import pay from '../products/pay/schema.js';
@@ -168,10 +169,18 @@ async function saveFocusSession(db,owner,b,kind='lo.focus'){
     return db.transaction(async tx=>{
         const user=(await tx.query('SELECT id FROM nx2_users WHERE id=?'+(tx.dialect==='postgres'?' FOR UPDATE':''),[owner])).rows[0];assert(user,'Account not found',404);
         const existing=(await tx.query('SELECT * FROM nx2_records WHERE id=? AND owner=? AND kind=?',[id,owner,kind])).rows[0];if(existing){assert(!existing.deleted,'This session was moved to trash',409);return parseRow(existing);}
-        const data=await checked(tx,owner,kind,b.data,id),stamp=now();if(kind==='nh.activities'){const pts=routePoints(data.route);assert(data.source==='GPS'&&pts.length>=2,'GPS activity required');data.distance=routeStats(pts).distance;assert(data.distance<=1000,'Distance exceeds limit');}
+        const data=await checked(tx,owner,kind,b.data,id),stamp=now();if(kind==='nh.activities'){const pts=routePoints(data.route);assert(data.source==='GPS'&&pts.length>=2,'GPS activity required');data.distance=routeStats(pts).distance;assert(data.distance>0&&data.distance<=1000,'Invalid GPS distance');}
         if(kind==='nh.workouts')assert(data.source==='Camera'&&data.reps>0&&data.sets===1&&!data.setDetails,'Camera repetition session required');
         const count=await tx.query('SELECT COUNT(*) AS n FROM nx2_records WHERE owner=?',[owner]);assert(Number(count.rows[0].n)<5000,'Record quota reached',409);
         await tx.query('INSERT INTO nx2_records(id,owner,kind,data,created,updated,revision,deleted) VALUES(?,?,?,?,?,?,0,0)',[id,owner,kind,JSON.stringify(data),stamp,stamp]);
+        if(kind==='nh.activities'){
+            const profile=(await tx.query('SELECT visibility FROM nh_athlete_profiles WHERE owner=?',[owner])).rows[0]?.visibility||'Public';
+            const pref=await effectiveHealthPrivacy(tx,owner);
+            const rank={'Only Me':0,Followers:1,Public:2},audience=Object.hasOwn(rank,pref.activity_visibility)&&rank[pref.activity_visibility]<rank[profile]?pref.activity_visibility:profile;
+            await tx.query('INSERT INTO nh_social_posts(id,owner,body,visibility,activity_id,created) VALUES(?,?,?,?,?,?)',[id,owner,data.title,audience,id,stamp]);
+            await tx.query('INSERT INTO nh_social_post_content(post,share_route) VALUES(?,?)',[id,1]);
+            await tx.query('INSERT INTO nh_automatic_posts(post) VALUES(?)',[id]);
+        }
         return {id,kind,...data,created:stamp,updated:stamp,revision:0,deleted:false};
     });
 }

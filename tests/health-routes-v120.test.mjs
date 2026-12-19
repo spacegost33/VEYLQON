@@ -1,0 +1,63 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {openDb} from '../server/core/db.js';
+import routes,{routeSchema,buildRoute,destination,distance,km,decodeShape,terrainProfile} from '../server/products/health/routes.js';
+import social,{healthSocialSchema} from '../server/products/health/social.js';
+import privacy from '../server/products/health/privacy.js';
+import athletes from '../server/products/health/athletes.js';
+import {recordsRoutes} from '../server/core/records.js';
+const start={lat:12.96,lon:77.58};
+const user=(id,name)=>[id,id+'@example.test','hash',name,new Date().toISOString()];
+async function setup(){const db=await openDb();await healthSocialSchema(db);await routeSchema(db);for(const [id,name] of [['a','Asha'],['b','Bala'],['c','Chetan']])await db.query('INSERT INTO nx2_users(id,email,password,name,created) VALUES(?,?,?,?,?)',user(id,name));return db}
+async function invoke(handler,db,id,path,method='GET',data){let result;await handler({db,path:path.split('?')[0],method,user:{id},url:new URL(path,'http://local'),body:async()=>data,send:(body,status=200)=>{result={body,status};return true}});assert.ok(result);return result.body;}
+const s=(db,id,path,method,data)=>invoke(social,db,id,'/api/health/social/'+path,method,data);
+const r=(db,id,path='',method,data)=>invoke(routes,db,id,'/api/health/routes'+path,method,data);
+const p=(db,id,data)=>invoke(athletes,db,id,'/api/health/athletes/me','PUT',{bio:'',city:'',show_level:true,...data});
+test('routing uses road provider geometry, closed circuit and distance tolerance; no synthetic fallback',async()=>{
+ let calls=0;const loop=await buildRoute({start,sport:'Run',type:'Circuit',target:6.5},async(waypoints,sport)=>{calls++;assert.equal(sport,'Run');assert.deepEqual(waypoints[0],waypoints.at(-1));return {points:[start,destination(start,3.25,90),start],seconds:2000};});
+ assert.equal(calls,1);assert.equal(loop.withinTolerance,true);assert.equal(km(loop.points[0],loop.points.at(-1)),0);assert.ok(Math.abs(loop.distance-6.5)<.01);
+ const track=await buildRoute({start,sport:'Cycle',type:'Track',target:6.5},async w=>({points:[w[0],destination(w[0],6.6,0)],seconds:1000}));assert.ok(track.withinTolerance);assert.notDeepEqual(track.points[0],track.points.at(-1));
+ const near=await buildRoute({start,sport:'Walk',type:'Track',target:6.5},async w=>({points:[w[0],destination(w[0],5,0)]}));assert.equal(near.withinTolerance,false);assert.ok(near.distance<6.3);
+ await assert.rejects(buildRoute({start,sport:'Run',type:'Circuit',target:6.5},async()=>({points:[start,destination(start,6.5,0)]})),/No suitable/);
+ await assert.rejects(buildRoute({start,sport:'Run',type:'Track',target:-1},async()=>{}));
+ assert.deepEqual(decodeShape('??'),[{lat:0,lon:0}]);assert.throws(()=>decodeShape('?'));const terrain=terrainProfile([start,destination(start,1,0),start],[870,900,870]);assert.equal(terrain.at(-1).km,2);assert.equal(terrain[1].m,900);assert.deepEqual(terrainProfile([start,start],[null,870]),[]);
+});
+test('saved route ownership, public opt-in, profile gate, discovery and deletion',async()=>{const db=await setup();try{
+ const data={title:'Park loop',sport:'Run',type:'Circuit',visibility:'Private',target:2,points:[start,destination(start,1,0),start],elevation:[{km:0,m:870},{km:1,m:900},{km:2,m:870}]};
+ const own=(await r(db,'a','','POST',data)).route;assert.ok(Math.abs(own.distance-2)<.01);assert.equal(own.elevation.length,3);
+ assert.equal((await r(db,'a')).items.length,1);assert.equal((await r(db,'b')).items.length,0);
+ await assert.rejects(r(db,'b','/'+own.id),/Route not found/);await assert.rejects(r(db,'b','/'+own.id,'DELETE'));
+ await assert.rejects(r(db,'a','','POST',{...data,visibility:'Public'}),/Confirm/);
+ const shared=(await r(db,'a','','POST',{...data,visibility:'Public',confirmPublic:true})).route;
+ assert.equal((await r(db,'b','/'+shared.id)).route.title,'Park loop');
+ const query='/discover?lat='+start.lat+'&lon='+start.lon+'&sport=Run';assert.equal((await r(db,'b',query)).items.length,1);
+ await p(db,'a',{visibility:'Followers'});assert.equal((await r(db,'b',query)).items.length,0);await assert.rejects(r(db,'b','/'+shared.id));
+ await r(db,'a','/'+own.id,'DELETE');assert.equal((await r(db,'a')).items.length,1);
+ }finally{await db.close()}});
+test('private profile follow approval protects posts, story details, automatic workout and route shape',async()=>{const db=await setup();try{
+ await p(db,'a',{visibility:'Followers'});
+ const post=(await s(db,'a','posts','POST',{body:'My post',visibility:'Public'})).id;
+ const story=(await s(db,'a','stories','POST',{body:'My story',visibility:'Public'})).id;
+ const session={sessionId:'11111111-2222-3333-4444-555555555555',data:{title:'Morning run',date:'2026-12-19',type:'Run',source:'GPS',distance:5,minutes:10,route:JSON.stringify([{...start,time:1000},{...destination(start,.4,90),time:250000}])}};
+ const saved=await invoke(recordsRoutes,db,'a','/api/health/activity-session','POST',session);
+ const retry=await invoke(recordsRoutes,db,'a','/api/health/activity-session','POST',session);assert.equal(saved.id,retry.id);
+ assert.equal((await s(db,'a','feed?filter=Following')).items.filter(x=>x.activity_id===saved.id).length,1);
+ assert.equal((await s(db,'b','feed?filter=Discover')).items.length,0);
+ assert.equal((await s(db,'b','follow/a','POST')).state,'pending');
+ assert.equal((await s(db,'a','follow-requests')).items[0].id,'b');
+ await assert.rejects(s(db,'b','posts/'+post));await assert.rejects(s(db,'b','stories/'+story));await assert.rejects(s(db,'b','posts/'+saved.id));
+ assert.equal((await s(db,'b','profile/a')).profile.allowed,false);
+ await assert.rejects(s(db,'c','follow-requests/b','POST'));
+ await s(db,'a','follow-requests/b','POST');
+ assert.equal((await s(db,'b','profile/a')).profile.allowed,true);
+ const feed=(await s(db,'b','feed?filter=Following')).items;assert.equal(feed.length,2);
+ const activity=feed.find(x=>x.id===saved.id).activity;assert.equal(activity.route,undefined);assert.deepEqual(activity.shape,[]);
+ assert.ok((await s(db,'a','posts/'+saved.id)).post.activity.shape.length>1);
+ await invoke(privacy,db,'a','/api/health/privacy','PUT',{gps_visibility:'Followers'});
+ assert.ok((await s(db,'b','posts/'+saved.id)).post.activity.shape.length>1);
+ await invoke(privacy,db,'a','/api/health/privacy','PUT',{activity_visibility:'Only Me'});
+ await assert.rejects(s(db,'b','posts/'+saved.id));
+ await p(db,'a',{visibility:'Only Me'});await assert.rejects(s(db,'b','posts/'+post));
+ await db.query('UPDATE nx2_records SET deleted=1 WHERE id=?',[saved.id]);
+ await assert.rejects(s(db,'a','posts/'+saved.id));
+ }finally{await db.close()}});

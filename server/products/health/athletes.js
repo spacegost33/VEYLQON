@@ -19,7 +19,7 @@ export default async function athletes({db,path,method,url,user,send,body}){
   const r=(await db.query('SELECT bio,city,visibility,show_level,updated FROM nh_athlete_profiles WHERE owner=?',[owner])).rows[0];return send({profile:r||{bio:'',city:'',visibility:'Public',show_level:1},name:user.name||'',id:owner});
  }
  if(path==='/api/health/athletes/me'&&method==='PUT'){
-  const p=normalizeAthleteProfile(await body());await db.query('INSERT INTO nh_athlete_profiles(owner,bio,city,visibility,show_level,updated) VALUES(?,?,?,?,?,?) ON CONFLICT(owner) DO UPDATE SET bio=excluded.bio,city=excluded.city,visibility=excluded.visibility,show_level=excluded.show_level,updated=excluded.updated',[owner,p.bio,p.city,p.visibility,p.show_level,new Date().toISOString()]);return send({ok:true});
+  const p=normalizeAthleteProfile(await body());await db.transaction(async tx=>{if(tx.dialect==='postgres')await tx.query('SELECT id FROM nx2_users WHERE id=? FOR UPDATE',[owner]);await tx.query('INSERT INTO nh_athlete_profiles(owner,bio,city,visibility,show_level,updated) VALUES(?,?,?,?,?,?) ON CONFLICT(owner) DO UPDATE SET bio=excluded.bio,city=excluded.city,visibility=excluded.visibility,show_level=excluded.show_level,updated=excluded.updated',[owner,p.bio,p.city,p.visibility,p.show_level,new Date().toISOString()]);});return send({ok:true});
  }
  if(path==='/api/health/athletes/search'&&method==='GET'){
   const q=trim(url.searchParams.get('q'),60);assert(q.length>=2,'Enter at least two characters',400);const term='%'+q.toLowerCase().replace(/[\\%_]/g,'\\$&')+'%';

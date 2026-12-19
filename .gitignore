@@ -11,3 +11,10 @@ client_secret*.json
 nova-gmail.json
 gmail.env
 gmail-*.env
+
+# Generated build and Python cache files
+__pycache__/
+*.pyc
+apps/health-mobile/android/
+apps/health-mobile/ios/
+.expo/

@@ -1,5 +1,12 @@
 import {assert,passwordMatches} from '../../core/util.js';
 const now=()=>new Date().toISOString();
+export async function effectiveHealthPrivacy(db,owner){
+ const r=(await db.query('SELECT settings FROM nh_privacy WHERE owner=?',[owner])).rows[0];
+ const profile=(await db.query('SELECT visibility FROM nh_athlete_profiles WHERE owner=?',[owner])).rows[0];
+ let stored={};try{stored=JSON.parse(r?.settings||'{}')||{}}catch{}
+ return {...DEFAULT_HEALTH_PRIVACY,activity_visibility:profile?.visibility||'Only Me',...stored};
+}
+
 export const DEFAULT_HEALTH_PRIVACY={gps_visibility:'Only Me',activity_visibility:'Only Me',discoverable:false,show_level:true,read_receipts:false,notification_preview:false};
 export function validateHealthPrivacy(value){assert(value&&typeof value==='object'&&!Array.isArray(value),'Invalid privacy preferences',400);const out={};for(const k of Object.keys(DEFAULT_HEALTH_PRIVACY)){if(!(k in value))continue;const v=value[k];if(k.endsWith('_visibility'))assert(['Only Me','Followers','Public'].includes(v),'Invalid visibility',400);else assert(typeof v==='boolean','Invalid privacy preference',400);out[k]=v;}assert(Object.keys(value).every(k=>k in DEFAULT_HEALTH_PRIVACY),'Unknown privacy preference',400);return out;}
 export async function healthPrivacySchema(db){for(const q of [
@@ -10,11 +17,17 @@ export default async function healthPrivacy({db,path,method,user,send,body}){
  if(!path.startsWith('/api/health/privacy'))return false;
  const owner=user.id;
  if(path==='/api/health/privacy'&&method==='GET'){
-  const r=(await db.query('SELECT settings FROM nh_privacy WHERE owner=?',[owner])).rows[0];return send({settings:{...DEFAULT_HEALTH_PRIVACY,...(r?JSON.parse(r.settings):{})}});
+  return send({settings:await effectiveHealthPrivacy(db,owner)});
  }
  if(path==='/api/health/privacy'&&method==='PUT'){
-  const changes=validateHealthPrivacy(await body());const existing=(await db.query('SELECT settings FROM nh_privacy WHERE owner=?',[owner])).rows[0];const settings={...DEFAULT_HEALTH_PRIVACY,...(existing?JSON.parse(existing.settings):{}),...changes};
-  await db.query('INSERT INTO nh_privacy(owner,settings,updated) VALUES(?,?,?) ON CONFLICT(owner) DO UPDATE SET settings=excluded.settings,updated=excluded.updated',[owner,JSON.stringify(settings),now()]);return send({settings});
+  const changes=validateHealthPrivacy(await body());const settings=await db.transaction(async tx=>{
+   if(tx.dialect==='postgres')await tx.query('SELECT id FROM nx2_users WHERE id=? FOR UPDATE',[owner]);
+   const existing=(await tx.query('SELECT settings FROM nh_privacy WHERE owner=?',[owner])).rows[0];let stored={};try{stored=JSON.parse(existing?.settings||'{}')||{}}catch{}
+   const updated={...stored,...changes};await tx.query('INSERT INTO nh_privacy(owner,settings,updated) VALUES(?,?,?) ON CONFLICT(owner) DO UPDATE SET settings=excluded.settings,updated=excluded.updated',[owner,JSON.stringify(updated),now()]);
+   if('activity_visibility' in changes)await tx.query("UPDATE nh_social_posts SET visibility=? WHERE owner=? AND id IN (SELECT post FROM nh_automatic_posts)",[changes.activity_visibility,owner]);
+   // GPS sharing always remains a normalized trace, never precise coordinates; filter by audience at read time.
+   return effectiveHealthPrivacy(tx,owner);
+  });return send({settings});
  }
  if(path==='/api/health/privacy/deletion'&&method==='GET'){
   const r=(await db.query('SELECT requested_at,expires_at,status FROM nh_profile_deletion WHERE owner=?',[owner])).rows[0];return send({deletion:r||null,notice:'NOVA Health profile deletion is separate from your NOVA-X identity. Final erasure is not yet automated.'});
