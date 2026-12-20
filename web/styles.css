@@ -97,3 +97,12 @@ body[data-product=health] .local-tools .service-tile{border-color:color-mix(in s
 
 /* Independent Android and Life OS PWA install actions. */
 .app-download-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.apk-download{display:inline-flex;align-items:center;justify-content:center;text-align:center;text-decoration:none;white-space:normal}.landing-tile .app-download-actions{justify-content:center}.auth-head{flex-wrap:wrap}.workspace-footer .app-download-actions{justify-content:center}@media(max-width:360px){.landing-header .row .btn:first-child{display:inline-flex}.app-download-actions .btn{white-space:normal}}
+@media(max-width:800px){
+.super-shell.main-route{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+.primary-nav{margin:0 10px calc(8px + env(safe-area-inset-bottom));padding:6px;border:1px solid #305056;border-radius:32px;background:#041115ef;box-shadow:0 6px 22px #0007,inset 0 1px #ffffff26}
+.primary-nav button,.primary-nav button.active{color:#fff;background:transparent;position:relative}
+.primary-nav button.active{color:#aeff30}
+.primary-nav button.active:after{content:"";position:absolute;bottom:-4px;width:42px;height:3px;background:#17faff;border-radius:8px;box-shadow:0 0 10px cyan;animation:shine .34s ease-out}
+@keyframes shine{from{transform:scaleX(.1);opacity:0}to{transform:scaleX(1);opacity:1}}
+}
+@media(prefers-reduced-motion:reduce){.primary-nav button.active:after{animation:none}}

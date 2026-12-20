@@ -18,3 +18,9 @@ __pycache__/
 apps/health-mobile/android/
 apps/health-mobile/ios/
 .expo/
+*.jks
+*.keystore
+*.pem
+*.p12
+*keystore*base64*
+*.log

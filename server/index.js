@@ -1,3 +1,4 @@
+import {createHash as shieldHash} from 'node:crypto';
 import http from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { resolve, extname, sep } from 'node:path';
@@ -61,9 +62,13 @@ export async function start(port = Number(process.env.PORT || 3000)) {
         res.setHeader('X-Frame-Options', 'DENY');
         res.setHeader('Permissions-Policy', 'camera=(self), microphone=(self), geolocation=(self)');
         res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://www.youtube.com https://s.ytimg.com 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://cdn.jsdelivr.net https://storage.googleapis.com; worker-src 'self' blob:; object-src 'none'; frame-src https://www.youtube.com; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+        res.setHeader('Cross-Origin-Resource-Policy','same-origin');
+        res.setHeader('X-Permitted-Cross-Domain-Policies','none');
+        if(process.env.NODE_ENV==='production') res.setHeader('Strict-Transport-Security','max-age=31536000');
         const send = (data, status = 200) => { res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(data)); return true; };
         try {
             const url = new URL(req.url, 'http://local'), path = decodeURIComponent(url.pathname), method = req.method;
+            if(path.split('/').some(x=>x.startsWith('.')&&x!=='.well-known')||/\.(jks|keystore|pem|p12|sqlite|env|log|bak)$/i.test(path))return send({error:'Not found'},404);
             if (path === '/health') {
                 await db.query('SELECT 1');
                 return send({ status: 'ok', database: db.dialect, version });
@@ -84,7 +89,15 @@ export async function start(port = Number(process.env.PORT || 3000)) {
                 if (path==='/api/auth/recovery-code') rate('recovery:'+ip, 12, 900000);
                 if (path==='/api/auth/reset-code') rate('reset-code:'+ip, 20, 900000);
                 if(path==='/api/app-releases'&&method==='GET')return send(await getAppReleases());
-                const user = await getUser(db, req), ctx = { db, req, res, path, method, url, user, send, body: () => readJson(req) };
+                const user = await getUser(db, req), ctx = { db, req, res, path, method, url, user, send, body: async () => {
+                    const auth=/^\/api\/(auth\/|(?:mobile\/)?(?:register|login)$)/.test(path);
+                    const data=await readJson(req,auth?65536:undefined);
+                    if(auth){
+                        const account=String(data.identifier??data.email??user?.id??'').trim().toLowerCase().replace(/^@/,'');
+                        if(account)rate('identity:'+path+':'+shieldHash('sha256').update(account).digest('hex'),12,900000);
+                    }
+                    return data;
+                } };
                 if (await externalApi(ctx))
                     return;
                 if (await authRoutes(ctx))
@@ -123,11 +136,13 @@ export async function start(port = Number(process.env.PORT || 3000)) {
             else
                 res.end();
             if (!e.status)
-                console.error('Request failed:', e.code || e.message);
+                console.error('Request failed:', e.code || 'internal');
         }
     });
     server.requestTimeout = 60000;
     await new Promise((r, j) => { server.once('error', j); server.listen(port, '0.0.0.0', r); });
+    server.requestTimeout=60000;
+    server.headersTimeout=15000;
     let job=null;const runJobs=()=>{if(job)return;job=(async()=>{await finishHolidays(db);await dispatchReminders(db);})().catch(e=>console.error('Background job:',e.message)).finally(()=>{job=null;});};
     const scheduler=setInterval(runJobs,30000);scheduler.unref();
     // Club founding deadlines must be enforced without requiring an API request or restart.

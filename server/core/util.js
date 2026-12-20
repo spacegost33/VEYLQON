@@ -21,6 +21,17 @@ export async function readJson(req, max = 3 * 1024 * 1024) { assert((req.headers
 } try {
     const b = JSON.parse(Buffer.concat(parts).toString('utf8'));
     assert(b && typeof b === 'object' && !Array.isArray(b));
+    const pending=[[b,0]];
+    let count=0;
+    while(pending.length){
+        const [obj,depth]=pending.pop();
+        assert(depth<=32,'JSON nesting exceeds limit',400);
+        for(const key of Object.keys(obj)){
+            assert(++count<=180000 && key.length<=512,'JSON structure too large',413);
+            assert(!['__proto__','constructor','prototype'].includes(key),'Unsupported field',400);
+            if(obj[key] && typeof obj[key]==='object')pending.push([obj[key],depth+1]);
+        }
+    }
     return b;
 }
 catch (e) {

@@ -1,3 +1,4 @@
+import {Bubble} from './motion';
 import {read,remember} from './local';
 import React,{useEffect,useState} from 'react';
 import {Alert,View,Text,Pressable,TextInput,Image,ScrollView,Share,Switch,ActivityIndicator} from 'react-native';
@@ -12,8 +13,8 @@ const stack={gap:12,padding:12,backgroundColor:'#000'},row={flexDirection:'row',
 const T=({children,c='#FFF',size=15,b=false,style})=><Text style={[{color:c,fontSize:size,fontWeight:b?'800':'500'},style]}>{children}</Text>;
 const H=({children})=><T b size={21}>{children}</T>;
 const M=({children})=><T c={gray} size={13}>{children}</T>;
-const B=({children,go,alt=false,icon})=><Pressable onPress={go} style={({pressed})=>[row,{opacity:pressed?.65:1,justifyContent:'center',backgroundColor:alt?'#021113':green,borderColor:alt?cyan:green,borderWidth:1,borderRadius:24,minHeight:42,paddingHorizontal:13,shadowColor:alt?cyan:green,elevation:4}]}>{icon&&<Ionicons name={icon} size={17} color={alt?cyan:'#000'}/>}<T size={13} b c={alt?cyan:'#000'}>{children}</T></Pressable>;
-function Tabs({list,value,set}){return <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:17}}>{list.map(x=><Pressable key={x} onPress={()=>set(x)} style={{paddingVertical:11,borderBottomWidth:2,borderColor:x===value?green:'transparent'}}><T b c={x===value?green:'#fff'}>{x}</T></Pressable>)}</ScrollView>}
+const B=({children,go,alt=false,icon})=><Bubble onPress={go} style={({pressed})=>[row,{opacity:pressed?.65:1,justifyContent:'center',backgroundColor:alt?'#021113':green,borderColor:alt?cyan:green,borderWidth:1,borderRadius:24,minHeight:42,paddingHorizontal:13,shadowColor:alt?cyan:green,elevation:4}]}>{icon&&<Ionicons name={icon} size={17} color={alt?cyan:'#000'}/>}<T size={13} b c={alt?cyan:'#000'}>{children}</T></Bubble>;
+function Tabs({list,value,set}){return <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:17}}>{list.map(x=><Pressable key={x} onPress={()=>set(x)} style={{paddingVertical:10,paddingHorizontal:12,borderRadius:20,borderWidth:1,backgroundColor:x===value?'#123336':'#040D10',borderColor:x===value?cyan:line}}><T b c={x===value?green:'#fff'}>{x}</T></Pressable>)}</ScrollView>}
 function Fields({d,set,fields}){return Object.entries(fields).map(([k,label])=><View key={k} style={[card,{paddingVertical:7}]}><M>{label}</M><TextInput style={{color:'#fff',fontSize:16,paddingVertical:5}} autoCapitalize="none" value={String(d[k]??'')} multiline={['bio','description','details'].includes(k)} onChangeText={v=>set({...d,[k]:v})}/></View>)}
 function Hero({d,set,club=false}){
  const key=club?'logo':'avatar';
@@ -26,9 +27,9 @@ function Hero({d,set,club=false}){
    set(old=>({...old,[k]:'data:image/jpeg;base64,'+img.base64}));
   }catch(e){Alert.alert('Photo',e.message)}
  }
- return <View><Image source={d.cover?{uri:d.cover}:require('../assets/launch-background.png')} style={{width:'100%',height:132,borderRadius:16}}/>
- <View style={[row,{marginTop:-32,paddingHorizontal:10}]}><Pressable disabled={!set} onPress={()=>pick(key)}><Image source={d[key]?{uri:d[key]}:require('../assets/nova-health-logo.png')} style={{width:88,height:88,borderRadius:44,borderWidth:2,borderColor:cyan,backgroundColor:'#001113'}}/>{set&&<T c={green}>Change {club?'logo':'photo'}</T>}</Pressable>
- <View style={{flex:1,paddingTop:36}}>{set?<B alt go={()=>pick('cover')} icon="camera-outline">Change cover</B>:<><H>{d.name}</H><M>{club?d.visibility:'@'+(d.username||'athlete')}</M></>}</View></View></View>
+ return <View style={{borderRadius:24,borderColor:line,borderWidth:1,paddingBottom:16,backgroundColor:"#07181B",overflow:"hidden"}}><Image source={d.cover?{uri:d.cover}:require('../assets/launch-background.png')} style={{width:'100%',height:club?132:176,borderRadius:18}}/>
+ <View style={[row,{marginTop:-46,paddingHorizontal:14}]}><Pressable disabled={!set} onPress={()=>pick(key)}><Image source={d[key]?{uri:d[key]}:require('../assets/nova-health-logo.png')} style={{width:100,height:100,borderRadius:50,borderWidth:2,borderColor:cyan,backgroundColor:'#001113'}}/>{set&&<T c={green}>Change {club?'logo':'photo'}</T>}</Pressable>
+ <View style={{flex:1,paddingTop:50}}>{set?<B alt go={()=>pick('cover')} icon="camera-outline">Change cover</B>:<><H>{d.name}</H><M>{club?d.visibility:'@'+(d.username||'athlete')}</M></>}</View></View></View>
 }
 function MiniTrace({shape}){
  return <View style={{width:64,height:60,borderRadius:9,backgroundColor:'#052127'}}>{shape.slice(1).map((v,i)=>{
@@ -85,18 +86,18 @@ export function Athlete({autoEdit,nav,today,token,id,own=false,updated,menu,mess
   updated?.({name:d.name.trim(),username:d.username.toLowerCase().replace(/^@/,''),avatar:d.avatar});
   await load();D(null);if(autoEdit)nav("Profile");
  });
- if(d)return <View style={stack}><H>Edit athlete profile</H><Hero d={d} set={D}/><Fields d={d} set={D} fields={{name:'Display name',username:'NOVA username · once every 30 days',bio:'Bio',city:'Location'}}/>
+ if(d)return <View style={stack}><T c={cyan} b size={12}>NOVA HEALTH   /   ATHLETE ID</T><H>Edit athlete profile</H><Hero d={d} set={D}/><Fields d={d} set={D} fields={{name:'Display name',username:'NOVA username · once every 30 days',bio:'Bio',city:'Location'}}/>
  <H>Account visibility</H><Tabs list={['Public','Private']} value={d.visibility==='Followers'?'Private':d.visibility} set={v=>D({...d,visibility:v==='Private'?'Followers':v})}/>
  <M>Private accounts approve new followers. Individual activity and GPS settings still apply.</M>
  <View style={row}><Switch disabled value={true} onValueChange={v=>D({...d,discoverable:v})}/><T>Appear in athlete search</T></View>
  <B go={save}>{busy?'Saving…':'Save changes'}</B><B alt go={()=>autoEdit?nav("Profile"):D(null)}>Cancel</B></View>;
- return <View style={stack}>{own&&<View style={[row,{justifyContent:'space-between'}]}><H>My athlete profile</H><B alt icon="settings-outline" go={menu}>Menu</B></View>}
- <Hero d={p}/>{!!p.city&&<T c={cyan}>⌖ {p.city}</T>}{!!p.bio&&<T>{p.bio}</T>}
+ return <View style={stack}>{own&&<View style={[row,{justifyContent:'space-between'}]}><View><T c={cyan} b size={11}>NOVA HEALTH</T><H>Athlete profile</H></View><B alt icon="settings-outline" go={menu}>Menu</B></View>}
+ <Hero d={p}/>{p.allowed&&<View style={[card,{borderLeftWidth:3,borderLeftColor:green}]}><T c={cyan} b size={12}>TRAINING TIME   /   VISIBLE WORKOUTS</T><T b size={28}>{Math.floor(minutes/60)} h {Math.floor(minutes%60)} min</T><View style={[row,{height:38,alignItems:'flex-end',gap:4}]}>{list.slice(0,14).reverse().map(a=><View key={a.id} style={{flex:1,maxWidth:30,borderRadius:4,backgroundColor:cyan,height:Math.max(3,38*a.minutes/Math.max(1,...list.slice(0,14).map(x=>+x.minutes)))}}/>)}</View><M>Duration · latest {Math.min(14,list.length)} activities</M></View>}{!!p.city&&<T c={cyan}>⌖ {p.city}</T>}{!!p.bio&&<T>{p.bio}</T>}
  {p.allowed&&<Metrics data={[[list.length,'Activities'],[km.toFixed(1),'Km'],[p.followers,'Followers'],[p.follows,'Following']]}/>}
  <View style={row}>{own?<><B icon="pencil" go={edit}>Edit profile</B><B alt icon="share-social" go={()=>Share.share({message:p.name+' on NOVA Health · Search @'+p.username})}>Share profile</B></>:<><B go={()=>run(async()=>{await api('social/follow/'+id,p.following||p.pending?'DELETE':'POST');await load()})}>{p.following?'Following ✓':p.pending?'Cancel request':p.private?'Request to follow':'+ Follow'}</B><B alt go={()=>p.mutual?message(id):Alert.alert('Messages','Both athletes must follow each other.')}>Message</B></>}</View>
  {!p.allowed?<Line title="Private account" sub="Follow this athlete to see shared activities."/>:<>
  {!own&&<Tabs value={tab} set={S} list={['Activities','Stats','Routes','Clubs','Badges']}/>}
- {own&&nav&&<View style={{gap:8}}>{Object.entries({History:'Activities',Analytics:'Stats',Routes:'Saved routes',Groups:'Clubs',Badges:'Badges',Network:'Network',Calendar:'Training calendar',Safety:'Live safety',Devices:'Connected devices',Imports:'Import activities',Sync:'Sync & storage',Queue:'Pending workouts',Goals:'Daily goals',Streaks:'Streaks',Levels:'Athlete level & XP',Settings:'Settings'}).map(([k,v])=><Line key={k} title={v} sub={k==='History'?list.length+' workouts':k==='Analytics'?km.toFixed(1)+' km':undefined} go={k==='Routes'?saved:k==='Groups'?groups:()=>nav(k)}/>)}</View>}
+ {own&&nav&&<View style={{gap:9,flexDirection:"row",flexWrap:"wrap"}}>{Object.entries({History:'Activities',Analytics:'Stats',Routes:'Saved routes',Groups:'Clubs',Badges:'Badges',Network:'Network',Calendar:'Training calendar',Safety:'Live safety',Devices:'Connected devices',Imports:'Import activities',Sync:'Sync & storage',Queue:'Pending workouts',Goals:'Daily goals',Streaks:'Streaks',Levels:'Athlete level & XP',Settings:'Settings'}).map(([k,v])=><Pressable key={k} accessibilityRole="button" onPress={k==='Routes'?saved:k==='Groups'?groups:()=>nav(k)} style={({pressed})=>[card,{width:'48%',minHeight:86,padding:11,backgroundColor:pressed?'#14454A':'#071619',borderTopColor:'#387077'}]}><View style={[row,{justifyContent:'space-between'}]}><Ionicons name={({History:'pulse',Analytics:'stats-chart',Routes:'map',Groups:'people',Badges:'medal',Network:'git-network',Calendar:'calendar',Safety:'shield',Devices:'watch',Imports:'download',Sync:'sync',Queue:'time',Goals:'flag',Streaks:'flame',Levels:'trophy',Settings:'settings'})[k]} size={22} color={cyan}/><Ionicons name="arrow-forward" color={green} size={15}/></View><T b size={14}>{v}</T></Pressable>)}</View>}
  {tab==='Activities'&&(list.length?list.slice(0,limit).map(a=><Line key={a.id} shape={a.shape} title={a.title||a.type} sub={a.date+' · '+clock(a.minutes*60)} right={Number(a.distance).toFixed(2)+' km'} go={a.post?()=>open(a.post):undefined}/>):<M>No visible activities yet.</M>)}
  {tab==='Activities'&&limit<list.length&&<B alt go={()=>Limit(limit+10)}>More activities</B>}
  {tab==='Stats'&&<HistoryChart list={list} today={today||new Date().toISOString().slice(0,10)}/>}{tab==='Stats'&&<Metrics data={[[km.toFixed(2),'Kilometres'],[(minutes/60).toFixed(1),'Hours'],[Math.max(0,...list.map(a=>+a.distance||0)).toFixed(2),'Longest km']]}/>}

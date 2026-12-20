@@ -1,5 +1,7 @@
 name: NOVA-X CI
 on: [push, pull_request]
+permissions:
+  contents: read
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -21,6 +23,14 @@ jobs:
       TEST_DATABASE_URL: postgresql://nova_test:disposable_test_password@localhost:5432/nova_test
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check for tracked credential files
+        run: |
+          if git ls-files | grep -Ei '(^|/)(\.env(\.(local|production|development|test))?|client_secret.*\.json|nova-gmail\.json|.*keystore.*base64.*|.*\.(pem|jks|keystore|p12))$'; then
+            echo "Remove credential files and rotate exposed credentials"
+            exit 1
+          fi
       - uses: actions/setup-node@v4
         with:
           node-version: '22.16.0'
