@@ -1,9 +1,14 @@
 const {withMainApplication,withAndroidManifest,AndroidConfig}=require('expo/config-plugins');
 const fs=require('node:fs'),path=require('node:path');
 module.exports=config=>{
- config=AndroidConfig.Permissions.withPermissions(config,['android.permission.POST_NOTIFICATIONS']);
+ config=AndroidConfig.Permissions.withPermissions(config,['android.permission.POST_NOTIFICATIONS','android.permission.BLUETOOTH','android.permission.BLUETOOTH_CONNECT',...['STEPS','DISTANCE','HEART_RATE','EXERCISE'].map(x=>'android.permission.health.READ_'+x)]);
  config=withAndroidManifest(config,c=>{
   const app=c.modResults.manifest.application[0];
+  app.$['android:allowBackup']='false';
+  app.activity??=[];
+  if(!app.activity.some(x=>x.$['android:name']==='.HealthUsageActivity')){
+   app.activity.push({$:{'android:name':'.HealthUsageActivity','android:exported':'true','android:permission':'android.permission.START_VIEW_PERMISSION_USAGE'},'intent-filter':[{action:[{$:{'android:name':'android.intent.action.VIEW_PERMISSION_USAGE'}}],category:[{$:{'android:name':'android.intent.category.HEALTH_PERMISSIONS'}}]}]});
+  }
   app.receiver??=[];
   if(!app.receiver.some(r=>r.$['android:name']==='.NovaReminderReceiver'))app.receiver.push({$:{'android:name':'.NovaReminderReceiver','android:exported':'false'}});
   return c;

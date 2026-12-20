@@ -1,3 +1,4 @@
+import {read,remember} from './local';
 import React,{useEffect,useState} from 'react';
 import {Alert,View,Text,Pressable,TextInput,Image,ScrollView,Share,Switch,ActivityIndicator} from 'react-native';
 import * as Picker from 'expo-image-picker';
@@ -70,10 +71,10 @@ export function Performance({post,board,show}){
  </View>
 }
 export function Athlete({autoEdit,nav,today,token,id,own=false,updated,menu,message,saved,open,groups}){
- const [limit,Limit]=useState(10),[p,P]=useState(null),[d,D]=useState(null),[tab,S]=useState('Activities'),[busy,L]=useState(false),[error,E]=useState('');
+ const [limit,Limit]=useState(10),[p,P]=useState(()=>own?read(id,'me'):null),[d,D]=useState(null),[tab,S]=useState('Activities'),[busy,L]=useState(false),[error,E]=useState('');
  const api=(path,m,b)=>request('/api/health/'+path,token,m,b);
  const run=async f=>{if(busy)return;L(true);E('');try{await f()}catch(e){E(e.message);Alert.alert('Athlete',e.message)}finally{L(false)}};
- const load=async()=>P((await api('social/profile/'+id+'?expanded=1')).profile);
+ const load=async()=>{const x=(await api('social/profile/'+id+'?expanded=1')).profile;if(own)remember(id,'me',x);P(x)};
  useEffect(()=>{run(load)},[id]);
  useEffect(()=>{if(autoEdit&&p&&!d){const t=setTimeout(()=>edit(),20);return()=>clearTimeout(t)}},[!!p]);
  if(!p)return error?<B go={()=>run(load)}>Retry profile</B>:<ActivityIndicator color={cyan}/>;
@@ -94,8 +95,8 @@ export function Athlete({autoEdit,nav,today,token,id,own=false,updated,menu,mess
  {p.allowed&&<Metrics data={[[list.length,'Activities'],[km.toFixed(1),'Km'],[p.followers,'Followers'],[p.follows,'Following']]}/>}
  <View style={row}>{own?<><B icon="pencil" go={edit}>Edit profile</B><B alt icon="share-social" go={()=>Share.share({message:p.name+' on NOVA Health · Search @'+p.username})}>Share profile</B></>:<><B go={()=>run(async()=>{await api('social/follow/'+id,p.following||p.pending?'DELETE':'POST');await load()})}>{p.following?'Following ✓':p.pending?'Cancel request':p.private?'Request to follow':'+ Follow'}</B><B alt go={()=>p.mutual?message(id):Alert.alert('Messages','Both athletes must follow each other.')}>Message</B></>}</View>
  {!p.allowed?<Line title="Private account" sub="Follow this athlete to see shared activities."/>:<>
- <Tabs value={tab} set={S} list={['Activities','Stats','Routes','Clubs','Badges']}/>
- {own&&nav&&<Tabs list={['Network','Goals','Streaks','Levels','Badges']} set={nav}/>}
+ {!own&&<Tabs value={tab} set={S} list={['Activities','Stats','Routes','Clubs','Badges']}/>}
+ {own&&nav&&<View style={{gap:8}}>{Object.entries({History:'Activities',Analytics:'Stats',Routes:'Saved routes',Groups:'Clubs',Badges:'Badges',Network:'Network',Calendar:'Training calendar',Safety:'Live safety',Devices:'Connected devices',Imports:'Import activities',Sync:'Sync & storage',Queue:'Pending workouts',Goals:'Daily goals',Streaks:'Streaks',Levels:'Athlete level & XP',Settings:'Settings'}).map(([k,v])=><Line key={k} title={v} sub={k==='History'?list.length+' workouts':k==='Analytics'?km.toFixed(1)+' km':undefined} go={k==='Routes'?saved:k==='Groups'?groups:()=>nav(k)}/>)}</View>}
  {tab==='Activities'&&(list.length?list.slice(0,limit).map(a=><Line key={a.id} shape={a.shape} title={a.title||a.type} sub={a.date+' · '+clock(a.minutes*60)} right={Number(a.distance).toFixed(2)+' km'} go={a.post?()=>open(a.post):undefined}/>):<M>No visible activities yet.</M>)}
  {tab==='Activities'&&limit<list.length&&<B alt go={()=>Limit(limit+10)}>More activities</B>}
  {tab==='Stats'&&<HistoryChart list={list} today={today||new Date().toISOString().slice(0,10)}/>}{tab==='Stats'&&<Metrics data={[[km.toFixed(2),'Kilometres'],[(minutes/60).toFixed(1),'Hours'],[Math.max(0,...list.map(a=>+a.distance||0)).toFixed(2),'Longest km']]}/>}
@@ -109,12 +110,12 @@ const when=s=>new Date(s).toLocaleString();
 const phase=e=>Date.parse(e.ends||e.starts)<Date.now()?'Completed':Date.parse(e.starts)>Date.now()?'Upcoming':'Active';
 function Scores({items=[]}){return <><H>Leaderboard</H><M>Public distance plus your own workouts</M>{items.map((x,i)=><Line key={i} title={(i+1)+'   '+x.name+(x.me?' · You':'')} right={x.km.toFixed(2)+' km'}/>)}{!items.length&&<M>No participants yet.</M>}</>}
 export function Groups({token,user}){
- const [page,G]=useState('Groups'),[mine,Mine]=useState([]),[all,All]=useState([]),[events,Events]=useState([]),[club,C]=useState(null),[work,W]=useState({}),[tab,S]=useState('Posts'),[d,D]=useState({}),[q,Q]=useState(''),[draft,F]=useState(''),[busy,L]=useState(false),[eid,EV]=useState(null),[filter,A]=useState('All');
+ const [page,G]=useState('Groups'),[mine,Mine]=useState(()=>read(user.id,'mine',[])),[all,All]=useState(()=>read(user.id,'clubs',[])),[events,Events]=useState(()=>read(user.id,'events',[])),[club,C]=useState(null),[work,W]=useState({}),[tab,S]=useState('Posts'),[d,D]=useState({}),[q,Q]=useState(''),[draft,F]=useState(''),[busy,L]=useState(false),[eid,EV]=useState(null),[filter,A]=useState('All');
  const api=(path='',m,b)=>request('/api/health/clubs'+path,token,m,b);
  const run=async fn=>{if(busy)return;L(true);try{await fn()}catch(e){Alert.alert('Groups',e.message)}finally{L(false)}};
  const load=async()=>{
   const [a,b,c]=await Promise.all([api('?scope=mine'),api(),api('/community')]);
-  Mine(a.items);All(b.items);Events(c.items);
+  Mine(a.items);All(b.items);Events(c.items);remember(user.id,'mine',a.items);remember(user.id,'clubs',b.items);remember(user.id,'events',c.items);
  };
  useEffect(()=>{run(load)},[]);
  useEffect(()=>{
@@ -289,7 +290,7 @@ export function Hub({initial,token,user,nav,open,activities,today,xp,defs,unlock
  {page==='Conversation'&&<>{items('messages').map(x=><View key={x.id} style={[card,{alignSelf:x.sender===user.id?'flex-end':'flex-start',maxWidth:'87%',backgroundColor:x.sender===user.id?'#00535A':'#0B191A'}]}>{!!x.name&&<T c={green}>{x.name}</T>}<T>{x.body}</T><M>{when(x.created)}</M></View>)}<View style={row}><View style={{flex:1}}>{field(text,TextValue,'Message…')}</View><B go={()=>run(async()=>{await api(room,'POST',{body:text});TextValue('');await reload()})}>Send</B></View></>}
  {['Social','Notifications'].includes(page)&&<>
  <B alt go={()=>go('Preferences')}>Notification preferences</B><Tabs list={['All','Social','Training']} value={mode} set={Mode}/>
- {mode!=='Training'&&requests}{items('notes').filter(x=>prefs[x.kind]!==false&&(mode==='All'||(mode==='Training')===['training','achievement'].includes(x.kind))).map(x=><Line key={x.id} title={(x.read_at?'':'● ')+x.body} sub={when(x.created)} go={()=>run(async()=>{await api('inbox/notifications/'+x.id,'PATCH');if(x.kind==='message')chat(x.actor,'Direct message');else if(x.kind==='group')chat(x.reference,'Group',true);else await reload()})}/>)}
+ {mode!=='Training'&&requests}{items('notes').filter(x=>prefs[x.kind]!==false&&(mode==='All'||(mode==='Training')===['training','achievement'].includes(x.kind))).map(x=><Line key={x.id} title={(x.read_at?'':'● ')+x.body} sub={when(x.created)} go={()=>run(async()=>{await api('inbox/notifications/'+x.id,'PATCH');if(x.kind==='safety')nav('Safety');else if(x.kind==='message')chat(x.actor,'Direct message');else if(x.kind==='group')chat(x.reference,'Group',true);else await reload()})}/>)}
  <B go={()=>run(async()=>{await api(hub+'read','POST');await reload()})}>Mark all read</B></>}
  {page==='Preferences'&&<><H>Android workout reminder</H>{field(form.time??prefs.time,v=>Form({...form,time:v}),'07:00')}<B go={schedule}>Schedule daily reminder</B><B alt go={()=>{NativeModules.NovaReminder?.cancel();save({Reminders:false})}}>Cancel reminder</B><H>In-app notifications</H>{['like','comment','follow','message','group'].map(k=>toggle(k,prefs[k]!==false,v=>save({[k]:v})))}</>}
  {page==='Coach'&&<>
@@ -322,7 +323,7 @@ export function Hub({initial,token,user,nav,open,activities,today,xp,defs,unlock
  <Hero d={user}/>{link('Edit profile',()=>nav('EditMe'))}
  {['Privacy','Notifications','Preferences','Network','Social','Saved','Goals','Streaks','Badges','Levels','Recovery'].map(k=>link(titles[k]||k,()=>go(k)))}
  {link('Activity defaults',()=>go('Privacy'),'›','Audience and GPS visibility')}
- {link('Connected devices',()=>nav('Devices'))}{link('More settings & wellness',()=>nav('ProfileMenu'))}<B alt go={logout}>Log out</B></>}
+ {link('Storage & downloads',()=>nav('Sync'))}{link('Connected devices',()=>nav('Devices'))}{link('More settings & wellness',()=>nav('ProfileMenu'))}<B alt go={logout}>Log out</B></>}
  {page==='Saved'&&items('saved').map(x=><Line key={x.id} title={x.body||x.name} sub={x.name} go={()=>open(x.id)}/>)}
  {page==='Privacy'&&<>
  <H>Account visibility</H><M>Everyone can search for your profile. Private accounts approve followers.</M>
