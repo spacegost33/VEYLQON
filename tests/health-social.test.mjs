@@ -48,7 +48,7 @@ assert.equal((await db.query('SELECT COUNT(*) AS n FROM nh_social_reports')).row
 await invoke(db,'a',path,'PATCH',{body:'updated',visibility:'Only Me'});
 await assert.rejects(invoke(db,'b',path));
 }finally{await db.close()}});
-test('workouts use owned records and route shapes omit raw coordinates and time; discovery is opt-in',async()=>{const db=await setup();try{
+test('workouts use owned records and route shapes omit raw coordinates and time; discovery includes profiles by default but respects blocks',async()=>{const db=await setup();try{
 const created=new Date().toISOString(),route=[{lat:12.91,lon:77.61,time:1000},{lat:12.92,lon:77.62,time:2000}];
 await db.query('INSERT INTO nx2_records(id,owner,kind,data,created,updated) VALUES(?,?,?,?,?,?)',['activity-test','a','nh.activities',JSON.stringify({type:'Run',date:'2026-12-19',distance:2,minutes:13,source:'GPS',route}),created,created]);
 await assert.rejects(invoke(db,'b','/api/health/social/posts','POST',{body:'wrong owner',visibility:'Public',activity_id:'activity-test'}));
@@ -57,7 +57,7 @@ const second=(await invoke(db,'a','/api/health/social/posts','POST',{visibility:
 assert.deepEqual((await invoke(db,'b','/api/health/social/posts/'+first.id)).payload.post.activity.shape,[]);
 const workout=(await invoke(db,'b','/api/health/social/posts/'+second.id)).payload.post.activity;
 assert.ok(workout.shape.length>1);assert.ok(workout.shape.every(p=>Object.keys(p).every(k=>['x','y','segment'].includes(k))));assert.equal(workout.route,undefined);
-assert.equal((await invoke(db,'b','/api/health/social/people?q=Ali')).payload.items.length,0);
+assert.equal((await invoke(db,'b','/api/health/social/people?q=Ali')).payload.items.length,1);
 await db.query('INSERT INTO nh_athlete_profiles(owner,visibility,updated) VALUES(?,?,?)',['a','Public',created]);
 await db.query('INSERT INTO nh_privacy(owner,settings,updated) VALUES(?,?,?)',['a',JSON.stringify({discoverable:true}),created]);
 assert.equal((await invoke(db,'b','/api/health/social/people?q=Ali')).payload.items[0].id,'a');

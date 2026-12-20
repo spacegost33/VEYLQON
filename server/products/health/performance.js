@@ -33,7 +33,7 @@ export async function performance(db,p,uid,visible,access){
  const course=samples(points);
  if(!course.length||a.source!=='GPS'||!s.seconds)return result;
  const rows=(await db.query(`SELECT DISTINCT p.owner,u.name,r.data,h.settings FROM nh_social_posts p JOIN nx2_records r ON r.id=p.activity_id AND r.owner=p.owner JOIN nx2_users u ON u.id=p.owner LEFT JOIN nh_privacy h ON h.owner=p.owner WHERE p.deleted=0 AND r.deleted=0 AND r.kind='nh.activities' AND (p.owner=? OR (p.visibility='Public' AND COALESCE((SELECT ap.visibility FROM nh_athlete_profiles ap WHERE ap.owner=p.owner),'Public')='Public')) AND ${visible}`,[uid,...access(uid)])).rows;
- const best=new Map();
+ const best=new Map(),totals=new Map();
  for(const r of rows){
   if(r.owner!==uid&&JSON.parse(r.settings||'{}').gps_visibility!=='Public')continue;
   const b=JSON.parse(r.data);
@@ -42,9 +42,17 @@ export async function performance(db,p,uid,visible,access){
   if(!sameCourse(course,samples(path)))continue;
   const stats=routeStats(path);
   if(Math.abs(stats.distance-s.distance)>s.distance*.05||!stats.seconds)continue;
-  if(!best.has(r.owner)||best.get(r.owner).seconds>stats.seconds)best.set(r.owner,{name:r.name,seconds:stats.seconds,me:r.owner===uid});
+  totals.set(r.owner,(totals.get(r.owner)||0)+stats.distance);
+  if(!best.has(r.owner)||best.get(r.owner).seconds>stats.seconds)best.set(r.owner,{name:r.name,seconds:stats.seconds,pace:stats.seconds/stats.distance,me:r.owner===uid});
  }
  if(!best.has(p.owner))return result;
  const sorted=[...best.values()].sort((a,b)=>a.seconds-b.seconds),rank=sorted.findIndex(x=>x.me)+1;
- return {...result,leaders:sorted.slice(0,10),total:sorted.length,rank,pb:best.get(uid)?.seconds,percentile:rank&&Math.round(100*(sorted.length-rank+1)/sorted.length)};
+ const competitors=[...best].map(([id,x])=>({...x,distance:totals.get(id)}));
+ const boards={};
+ for(const metric of ['pace','distance','seconds']){
+  const order=competitors.slice().sort((a,b)=>metric==='distance'?b.distance-a.distance:a[metric]-b[metric]);
+  const place=order.findIndex(x=>x.me)+1;
+  boards[metric]={items:order.slice(0,10),place,percentile:place&&Math.round((order.length-place+1)*100/order.length)};
+ }
+ return {...result,boards,leaders:sorted.slice(0,10),total:sorted.length,rank,pb:best.get(uid)?.seconds,percentile:rank&&Math.round(100*(sorted.length-rank+1)/sorted.length)};
 }

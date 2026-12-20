@@ -1,3 +1,4 @@
+import {hub,hubSchema} from './hub.js';
 import {performance} from './performance.js';
 import {username} from '../../core/identity.js';
 import {randomUUID} from 'node:crypto';
@@ -27,7 +28,7 @@ export async function healthSocialSchema(db){
     'CREATE TABLE IF NOT EXISTS nh_story_likes(story TEXT NOT NULL REFERENCES nh_social_stories(id) ON DELETE CASCADE,owner TEXT NOT NULL REFERENCES nx2_users(id) ON DELETE CASCADE,PRIMARY KEY(story,owner))',
     'CREATE TABLE IF NOT EXISTS nh_social_reports(id TEXT PRIMARY KEY,reporter TEXT NOT NULL REFERENCES nx2_users(id) ON DELETE CASCADE,kind TEXT NOT NULL,target TEXT NOT NULL,reason TEXT NOT NULL,created TEXT NOT NULL,UNIQUE(reporter,kind,target))'
   ])await db.query(sql);
-  await healthInboxSchema(db);
+  await healthInboxSchema(db);await hubSchema(db);
   await athleteSchema(db);
   await healthPrivacySchema(db);
   await db.transaction(async tx=>{
@@ -39,7 +40,7 @@ export async function healthSocialSchema(db){
 const visible=`(p.owner=? OR (p.visibility='Public') OR (p.visibility='Followers' AND EXISTS(SELECT 1 FROM nh_social_follows f WHERE f.follower=? AND f.followed=p.owner))) AND (p.owner=? OR COALESCE((SELECT ap.visibility FROM nh_athlete_profiles ap WHERE ap.owner=p.owner),'Public')='Public' OR (COALESCE((SELECT ap.visibility FROM nh_athlete_profiles ap WHERE ap.owner=p.owner),'Public')='Followers' AND EXISTS(SELECT 1 FROM nh_social_follows f2 WHERE f2.follower=? AND f2.followed=p.owner))) AND NOT EXISTS(SELECT 1 FROM nx2_blocks b WHERE (b.owner=? AND b.blocked=p.owner) OR (b.owner=p.owner AND b.blocked=?))`;
 const access=uid=>[uid,uid,uid,uid,uid,uid];
 const activeWorkout=`(NOT EXISTS(SELECT 1 FROM nh_automatic_posts ap WHERE ap.post=p.id) OR EXISTS(SELECT 1 FROM nx2_records ar WHERE ar.id=p.activity_id AND ar.owner=p.owner AND ar.deleted=0))`;
-const postSelect=`SELECT p.id,p.owner,u.name AS author,u.avatar,p.body,p.visibility,p.activity_id,p.created,CASE WHEN x.photo IS NULL THEN 0 ELSE 1 END AS has_photo,COALESCE(x.share_route,0) AS share_route,(SELECT COUNT(*) FROM nh_social_likes l WHERE l.post=p.id) AS likes,(SELECT COUNT(*) FROM nh_social_comments c WHERE c.post=p.id) AS comments,CASE WHEN EXISTS(SELECT 1 FROM nh_social_likes l WHERE l.post=p.id AND l.owner=?) THEN 1 ELSE 0 END AS liked FROM nh_social_posts p JOIN nx2_users u ON u.id=p.owner LEFT JOIN nh_social_post_content x ON x.post=p.id`;
+const postSelect=`SELECT p.id,p.owner,o.likes_hidden,o.comments_hidden,u.name AS author,u.avatar,p.body,p.visibility,p.activity_id,p.created,CASE WHEN x.photo IS NULL THEN 0 ELSE 1 END AS has_photo,COALESCE(x.share_route,0) AS share_route,(SELECT COUNT(*) FROM nh_social_likes l WHERE l.post=p.id) AS likes,(SELECT COUNT(*) FROM nh_social_comments c WHERE c.post=p.id) AS comments,CASE WHEN EXISTS(SELECT 1 FROM nh_social_likes l WHERE l.post=p.id AND l.owner=?) THEN 1 ELSE 0 END AS liked FROM nh_social_posts p JOIN nx2_users u ON u.id=p.owner LEFT JOIN nh_options o ON o.post=p.id LEFT JOIN nh_social_post_content x ON x.post=p.id`;
 async function post(db,uid,id){const p=(await db.query(postSelect+' WHERE p.id=? AND p.deleted=0 AND '+activeWorkout+' AND '+visible,[uid,id,...access(uid)])).rows[0];assert(p,'Post not found',404);return p;}
 async function story(db,uid,id){const p=(await db.query('SELECT p.id,p.owner,u.name AS author,u.avatar,p.body,p.visibility,p.activity_id,p.share_route,p.created,p.expires,CASE WHEN p.photo IS NULL THEN 0 ELSE 1 END AS has_photo FROM nh_social_stories p JOIN nx2_users u ON u.id=p.owner WHERE p.id=? AND p.expires>? AND '+visible,[id,now(),...access(uid)])).rows[0];assert(p,'Story not found',404);return p;}
 export function validPhoto(value){
@@ -61,6 +62,8 @@ async function activity(db,owner,id,share=false){
 }
 async function enriched(db,p,viewer){let share=!!p.share_route;
  if(share&&viewer!==p.owner&&(await db.query('SELECT 1 FROM nh_automatic_posts WHERE post=?',[p.id])).rows.length){const privacy=await effectiveHealthPrivacy(db,p.owner);share=privacy.gps_visibility==='Public'||privacy.gps_visibility==='Followers'&&!!(await db.query('SELECT 1 FROM nh_social_follows WHERE follower=? AND followed=?',[viewer,p.owner])).rows.length;}
+ if(viewer!==p.owner&&p.likes_hidden)delete p.likes;
+ if(p.comments_hidden)delete p.comments;
  return {...p,activity:await activity(db,p.owner,p.activity_id,share)};}
 async function content(db,uid,data){
  const body=typeof data.body==='string'?data.body.trim():'',photo=validPhoto(data.photo),activityId=data.activity_id||null;
@@ -73,12 +76,14 @@ async function report(db,uid,kind,id,data){const reason=String(data.reason||'').
 export default async function healthSocial({db,path,method,url,user,send,body}){
  if(!path.startsWith('/api/health/social/'))return false;
  const uid=user.id;
+ if(path.startsWith('/api/health/social/hub/'))return hub({db,user,path,method,body,url,send});
+ if(path==='/api/health/social/bookmarks')return send({items:(await db.query(`SELECT p.id,p.body,u.name FROM nh_marks m JOIN nh_social_posts p ON p.id=m.post JOIN nx2_users u ON u.id=p.owner WHERE m.owner=? AND m.kind='save' AND p.deleted=0 AND ${activeWorkout} AND ${visible}`,[uid,...access(uid)])).rows});
  if(path==='/api/health/social/feed'&&method==='GET'){
   const following=url.searchParams.get('filter')==='Following',limit=Math.min(20,Math.max(1,Math.floor(Number(url.searchParams.get('limit'))||12))),raw=url.searchParams.get('before')||'9999-12-31T23:59:59.999Z', [stamp,id]=raw.split('|');
   const followOnly=following?' AND (p.owner=? OR EXISTS(SELECT 1 FROM nh_social_follows f WHERE f.follower=? AND f.followed=p.owner))':'';
   const cursor=id?' AND (p.created<? OR (p.created=? AND p.id<?))':' AND p.created<?';
   const args=[uid,...access(uid),...(id?[stamp,stamp,id]:[stamp]),...(following?[uid,uid]:[]),limit];
-  const rows=(await db.query(postSelect+' WHERE p.deleted=0 AND '+activeWorkout+' AND '+visible+cursor+followOnly+' ORDER BY p.created DESC,p.id DESC LIMIT ?',args)).rows;
+  const rows=(await db.query(postSelect+' WHERE p.deleted=0 AND '+activeWorkout+' AND '+visible+' AND NOT EXISTS(SELECT 1 FROM nh_marks m WHERE m.owner=? AND m.post=p.id AND m.kind=\'hide\')'+cursor+followOnly+' ORDER BY p.created DESC,p.id DESC LIMIT ?',[...args.slice(0,7),uid,...args.slice(7)])).rows;
   return send({items:await Promise.all(rows.map(p=>enriched(db,p,uid))),next:rows.length===limit?rows.at(-1).created+'|'+rows.at(-1).id:null});
  }
  if(path==='/api/health/social/posts'&&method==='POST'){
@@ -91,9 +96,24 @@ export default async function healthSocial({db,path,method,url,user,send,body}){
    await tx.query('INSERT INTO nh_social_post_content(post,photo,share_route) VALUES(?,?,?)',[id,c.photo,c.share]);
   });return send({id,created},201);
  }
- const pm=path.match(/^\/api\/health\/social\/posts\/([a-f0-9-]+)(?:\/(like|comments|photo|report))?$/);
+ const pm=path.match(/^\/api\/health\/social\/posts\/([a-f0-9-]+)(?:\/(like|comments|photo|report|options|save|hide|erase))?$/);
  if(pm){
   const [,id,action]=pm,p=await post(db,uid,id);
+  if(['save','hide'].includes(action)&&['POST','DELETE'].includes(method)){
+   await db.query(method==='POST'?'INSERT INTO nh_marks(owner,post,kind) VALUES(?,?,?) ON CONFLICT DO NOTHING':'DELETE FROM nh_marks WHERE owner=? AND post=? AND kind=?',[uid,id,action]);return send({ok:true})
+  }
+  if(action==='options'&&method==='PUT'){
+   assert(uid===p.owner,'Owner only',403);const d=await body();
+   await db.query('INSERT INTO nh_options VALUES(?,?,?) ON CONFLICT(post) DO UPDATE SET likes_hidden=excluded.likes_hidden,comments_hidden=excluded.comments_hidden',[id,d.likes_hidden?1:0,d.comments_hidden?1:0]);return send({ok:true})
+  }
+  if(action==='erase'&&method==='DELETE'){
+   assert(uid===p.owner&&p.activity_id,'Owner only',403);
+   await db.transaction(async tx=>{
+   await tx.query("UPDATE nx2_records SET deleted=1,updated=?,revision=revision+1 WHERE id=? AND owner=? AND kind='nh.activities'",[now(),p.activity_id,uid]);
+   await tx.query('UPDATE nh_social_posts SET deleted=1 WHERE owner=? AND activity_id=?',[uid,p.activity_id]);
+   });return send({ok:true})
+  }
+  if(action==='comments'&&p.comments_hidden){if(method==='GET')return send({items:[]});assert(false,'Comments hidden',403)}
   if(!action&&method==='GET')return send({post:{...await enriched(db,p,uid),performance:await performance(db,p,uid,visible,access)}});
   if(!action&&method==='DELETE'){assert(p.owner===uid,'Post not found',404);await db.transaction(async tx=>{await tx.query('UPDATE nh_social_posts SET deleted=1 WHERE id=? AND owner=?',[id,uid]);await tx.query('DELETE FROM nh_social_post_content WHERE post=?',[id]);});return send({ok:true});}
   if(!action&&method==='PATCH'){assert(p.owner===uid,'Post not found',404);const d=await body(),caption=String(d.body??'').trim();assert(caption.length<=2000&&(caption||p.has_photo||p.activity_id),'Invalid caption');assert(visibility.includes(d.visibility),'Invalid visibility');await db.query('UPDATE nh_social_posts SET body=?,visibility=? WHERE id=? AND owner=?',[caption,d.visibility,id,uid]);return send({ok:true});}
@@ -107,7 +127,7 @@ export default async function healthSocial({db,path,method,url,user,send,body}){
   if(action==='comments'&&method==='POST'){const d=await body(),value=String(d.body||'').trim(),cid=randomUUID();assert(value.length>0&&value.length<=500,'Comment must contain 1–500 characters');if(d.parent_id)assert((await db.query('SELECT c.id FROM nh_social_comments c WHERE c.id=? AND c.post=? AND NOT EXISTS(SELECT 1 FROM nx2_blocks b WHERE (b.owner=? AND b.blocked=c.owner) OR (b.owner=c.owner AND b.blocked=?))',[d.parent_id,id,uid,uid])).rows.length,'Reply target not found',404);await db.transaction(async tx=>{await tx.query('INSERT INTO nh_social_comments(id,post,owner,body,created) VALUES(?,?,?,?,?)',[cid,id,uid,value,now()]);if(d.parent_id)await tx.query('INSERT INTO nh_social_comment_replies(comment_id,parent_id) VALUES(?,?)',[cid,d.parent_id]);});if(uid!==p.owner)await notifyHealth(db,p.owner,'comment',uid,id,'Commented on your post');return send({id:cid},201);}
  }
  const cm=path.match(/^\/api\/health\/social\/comments\/([a-f0-9-]+)(?:\/(like|report))?$/);
- if(cm){const [,id,action]=cm,c=(await db.query('SELECT * FROM nh_social_comments WHERE id=?',[id])).rows[0];assert(c,'Comment not found',404);const p=await post(db,uid,c.post);assert(!(await db.query('SELECT 1 FROM nx2_blocks WHERE (owner=? AND blocked=?) OR (owner=? AND blocked=?)',[uid,c.owner,c.owner,uid])).rows.length,'Comment not found',404);
+ if(cm){const [,id,action]=cm,c=(await db.query('SELECT * FROM nh_social_comments WHERE id=?',[id])).rows[0];assert(c,'Comment not found',404);const p=await post(db,uid,c.post);assert(!p.comments_hidden,'Comments hidden',403);assert(!(await db.query('SELECT 1 FROM nx2_blocks WHERE (owner=? AND blocked=?) OR (owner=? AND blocked=?)',[uid,c.owner,c.owner,uid])).rows.length,'Comment not found',404);
  if(!action&&method==='DELETE'){assert(uid===c.owner||uid===p.owner,'Comment not found',404);await db.query('DELETE FROM nh_social_comments WHERE id=?',[id]);return send({ok:true});}
  if(!action&&method==='PATCH'){assert(uid===c.owner,'Comment not found',404);const d=await body(),value=String(d.body||'').trim();assert(value.length>0&&value.length<=500,'Comment must contain 1–500 characters');await db.query('UPDATE nh_social_comments SET body=? WHERE id=?',[value,id]);return send({ok:true});}
  if(action==='like'&&['POST','DELETE'].includes(method)){if(method==='POST')await db.query('INSERT INTO nh_social_comment_likes(comment_id,owner) VALUES(?,?) ON CONFLICT DO NOTHING',[id,uid]);else await db.query('DELETE FROM nh_social_comment_likes WHERE comment_id=? AND owner=?',[id,uid]);return send({ok:true});}
@@ -132,8 +152,8 @@ export default async function healthSocial({db,path,method,url,user,send,body}){
  }
  if(path==='/api/health/social/people'&&method==='GET'){
   const q=String(url.searchParams.get('q')||'').trim().replace(/^@/,'');assert(q.length>=2&&q.length<=60,'Search requires 2–60 characters');const term='%'+q.toLowerCase().replace(/[\\%_]/g,'\\$&')+'%';
-  const people=(await db.query(`SELECT u.id,u.name,u.username,u.avatar,p.visibility,h.settings,CASE WHEN EXISTS(SELECT 1 FROM nh_social_follows f WHERE f.follower=? AND f.followed=u.id) THEN 1 ELSE 0 END AS following,CASE WHEN EXISTS(SELECT 1 FROM nh_follow_requests f WHERE f.follower=? AND f.followed=u.id) THEN 1 ELSE 0 END AS pending FROM nx2_users u JOIN nh_athlete_profiles p ON p.owner=u.id LEFT JOIN nh_privacy h ON h.owner=u.id WHERE u.id<>? AND (u.email_required=0 OR u.email_verified=1) AND NOT EXISTS(SELECT 1 FROM nx2_blocks b WHERE (b.owner=? AND b.blocked=u.id) OR (b.owner=u.id AND b.blocked=?)) AND (LOWER(u.name) LIKE ? ESCAPE '\\' OR LOWER(COALESCE(u.username,'')) LIKE ? ESCAPE '\\') ORDER BY u.name LIMIT 100`,[uid,uid,uid,uid,uid,term,term])).rows;
-  return send({items:people.filter(p=>athleteCanAppearInSearch(p,athleteSafeSettings(p.settings))||(p.visibility==='Followers'&&(athleteSafeSettings(p.settings).discoverable===true||p.username?.toLowerCase()===q.toLowerCase()))).slice(0,20).map(({settings,...p})=>({...p,private:p.visibility==='Followers'}))});
+  const people=(await db.query(`SELECT u.id,u.name,u.username,u.avatar,p.city,COALESCE(p.visibility,'Public') AS visibility,h.settings,(SELECT COUNT(*) FROM nh_social_follows a JOIN nh_social_follows b ON a.followed=b.followed WHERE a.follower=? AND b.follower=u.id) AS mutual_count,CASE WHEN EXISTS(SELECT 1 FROM nh_social_follows f WHERE f.follower=? AND f.followed=u.id) THEN 1 ELSE 0 END AS following,CASE WHEN EXISTS(SELECT 1 FROM nh_follow_requests f WHERE f.follower=? AND f.followed=u.id) THEN 1 ELSE 0 END AS pending FROM nx2_users u LEFT JOIN nh_athlete_profiles p ON p.owner=u.id LEFT JOIN nh_privacy h ON h.owner=u.id WHERE u.id<>? AND (u.email_required=0 OR u.email_verified=1) AND NOT EXISTS(SELECT 1 FROM nx2_blocks b WHERE (b.owner=? AND b.blocked=u.id) OR (b.owner=u.id AND b.blocked=?)) AND (LOWER(u.name) LIKE ? ESCAPE '\\' OR LOWER(COALESCE(u.username,'')) LIKE ? ESCAPE '\\') ORDER BY u.name LIMIT 100`,[uid,uid,uid,uid,uid,uid,term,term])).rows;
+  return send({items:people.filter(p=>p.visibility!=='Only Me').slice(0,20).map(({settings,...p})=>({...p,city:p.visibility==='Public'?p.city:undefined,private:p.visibility==='Followers'}))});
  }
  if(path==='/api/health/social/identity'&&method==='PUT'){
   const d=await body(),handle=username(d.username),name=String(d.name||'').trim();

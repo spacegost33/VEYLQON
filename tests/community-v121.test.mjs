@@ -54,3 +54,50 @@ test('Club permissions, board, challenge and event registration',async()=>{
  }
  }finally{await db.close()}
 });
+test('v1.22 audience changes, hidden counts, hidden comments, bookmarks and group membership',async()=>{
+ const db=await setup();try{
+ await healthClubsSchema(db);
+ const path='posts/'+(await s(db,'a','posts','POST',{body:'Run',visibility:'Public'})).id;
+ await assert.rejects(s(db,'b',path+'/options','PUT',{likes_hidden:true}));
+ await s(db,'b',path+'/like','POST');
+ await s(db,'b',path+'/save','POST');
+ assert.equal((await s(db,'b','bookmarks')).items.length,1);
+ await s(db,'a',path+'/options','PUT',{likes_hidden:true,comments_hidden:true});
+ assert.equal((await s(db,'b',path)).post.likes,undefined);
+ assert.equal(Number((await s(db,'a',path)).post.likes),1);
+ await assert.rejects(s(db,'b',path+'/comments','POST',{body:'hello'}));
+ await s(db,'b',path+'/hide','POST');
+ assert.equal((await s(db,'b','feed?filter=Discover')).items.length,0);
+ await s(db,'a',path,'PATCH',{body:'Run',visibility:'Only Me'});
+ assert.equal((await s(db,'b','bookmarks')).items.length,0);
+ const d={name:'Team',members:['b','c']};
+ await assert.rejects(s(db,'a','hub/rooms','POST',d));
+ for(const peer of d.members){
+ await s(db,peer,'follow/a','POST');await s(db,'a','follow/'+peer,'POST');
+ }
+ assert.equal((await s(db,'a','hub/network')).items.length,2);
+ const room='hub/rooms/'+(await s(db,'a','hub/rooms','POST',d)).id;
+ await s(db,'b',room,'POST',{body:'Morning'});
+ assert.equal((await s(db,'a',room)).items[0].body,'Morning');
+ await assert.rejects(s(db,'d',room));
+ }finally{await db.close()}
+});
+import {healthCalendarSchema} from '../server/products/health/calendar.js';
+import {healthCoachSchema} from '../server/products/health/coach.js';
+import {healthSafetySchema} from '../server/products/health/safety.js';
+import {healthImportsSchema} from '../server/products/health/imports.js';
+import {passwordHash} from '../server/core/util.js';
+test('Health erasure needs confirmation after recovery window and retains NOVA-X login',async()=>{
+ const db=await setup();try{
+ for(const schema of [healthCalendarSchema,healthClubsSchema,healthCoachSchema,healthImportsSchema,healthSafetySchema])await schema(db);
+ const password='test-only-long-password';
+ await db.query('UPDATE nx2_users SET password=? WHERE id=?',[await passwordHash(password),'a']);
+ await p(db,'a',{visibility:'Public'});await p(db,'b',{visibility:'Public'});
+ const act=(suffix,confirm)=>invoke(privacy,db,'a','/api/health/privacy/deletion'+suffix,'POST',{password,confirm});
+ await act('','DELETE NOVA HEALTH');await assert.rejects(act('/finish','ERASE HEALTH'));
+ await db.query('UPDATE nh_profile_deletion SET expires_at=? WHERE owner=?',['2000-01-01','a']);
+ await act('/finish','ERASE HEALTH');
+ assert.equal((await db.query('SELECT owner FROM nh_athlete_profiles')).rows.length,1);
+ assert.equal((await db.query('SELECT id FROM nx2_users WHERE id=?',['a'])).rows.length,1);
+ }finally{await db.close()}
+});
