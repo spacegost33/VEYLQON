@@ -109,7 +109,7 @@ export async function start(port = Number(process.env.PORT || 3000)) {
                 if(path==='/api/pay/capabilities'&&method==='GET')return send(paymentCapabilities());
                 if(path==='/api/records'&&method==='GET')await finishHolidays(db);
                 if(path==='/api/notifications/test') rate('push-test:'+user.id,3,60000);
-                if (path === '/api/ai/chat')
+                if (path === '/api/ai/chat' || (method==='POST'&&path.startsWith('/api/health/coach/conversations/')&&path.endsWith('/turns')))
                     rate('ai:' + user.id, 8, 60000);
                 for (const handler of [globalEvents, healthPrivacy, healthImports, healthSafety, healthCalendar, healthCoach, healthInbox, athletes, healthClubs, healthRoutes, healthSocial, ecosystemRoutes, holidayRoutes, notificationRoutes, recordsRoutes, cloud, connect, meet, store, developer, ai, account, admin])
                     if (await handler(ctx))

@@ -39,3 +39,4 @@ export function flush(owner,token){
  running.set(owner,job);return job
 }
 export function auto(id){return open().getFirstSync("SELECT v FROM snapshots WHERE owner=? AND k='auto'",id)?.v!=='false'}
+export function forget(owner,k){try{open().runSync('DELETE FROM snapshots WHERE owner=? AND k=?',owner,k)}catch{}}

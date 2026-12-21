@@ -18,9 +18,16 @@ export default async function ai(ctx) {
         let messages;try{messages=conversationMessages(b.messages,20);}catch{assert(false,'Invalid conversation messages');}
         assert(messages.at(-1)?.role==='user','Last message must be from the user');
         assert(messages.reduce((n,m)=>n+m.content.length,0)<=64000,'Conversation context exceeds 64,000 characters');
+        return send(await completeChat(b.provider,messages,'You are NOVA AI, an external-model powered assistant. Do not claim access to private NOVA-X information, browsing or actions. '+aiModes[mode]));
+    }
+}
+export async function completeChat(provider,messages,system){
+    assert(typeof provider==='string'&&Object.hasOwn(providers,provider),'Unknown AI provider');
+    const [prefix,endpoint]=providers[provider],key=process.env[prefix+'_API_KEY'],model=process.env[prefix+'_MODEL'];
+    assert(key&&model,'Provider is not configured',503);
         let response;
         try {
-            response = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` }, body: JSON.stringify({ model, messages: [{ role: 'system', content: 'You are NOVA AI, an external-model powered assistant. Do not claim access to private NOVA-X information, browsing or actions. '+aiModes[mode] }, ...messages], max_tokens: 1000 }), redirect:'error', signal: AbortSignal.timeout(45000) });
+            response = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` }, body: JSON.stringify({ model, messages: [{ role: 'system', content: system }, ...messages], max_tokens: 1000 }), redirect:'error', signal: AbortSignal.timeout(35000) });
         }
         catch {
             assert(false, 'AI provider connection failed', 502);
@@ -29,6 +36,5 @@ export default async function ai(ctx) {
         let result;try{result=await response.json();}catch{assert(false,'Invalid provider response',502);}
         const reply = result.choices?.[0]?.message?.content;
         assert(typeof reply === 'string' && reply.trim() && reply.length<=8000, 'Provider returned no text', 502);
-        return send({ reply, provider: b.provider, model });
-    }
+    return {reply:reply.trim(),provider,model};
 }
