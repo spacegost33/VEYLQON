@@ -5,10 +5,11 @@ import routes,{routeSchema,buildRoute,destination,distance,km,decodeShape,terrai
 import social,{healthSocialSchema} from '../server/products/health/social.js';
 import privacy from '../server/products/health/privacy.js';
 import athletes from '../server/products/health/athletes.js';
+import {healthClubsSchema} from '../server/products/health/clubs.js';
 import {recordsRoutes} from '../server/core/records.js';
 const start={lat:12.96,lon:77.58};
 const user=(id,name)=>[id,id+'@example.test','hash',name,new Date().toISOString()];
-async function setup(){const db=await openDb();await healthSocialSchema(db);await routeSchema(db);for(const [id,name] of [['a','Asha'],['b','Bala'],['c','Chetan']])await db.query('INSERT INTO nx2_users(id,email,password,name,created) VALUES(?,?,?,?,?)',user(id,name));return db}
+async function setup(){const db=await openDb();await healthSocialSchema(db);await routeSchema(db);await healthClubsSchema(db);for(const [id,name] of [['a','Asha'],['b','Bala'],['c','Chetan']])await db.query('INSERT INTO nx2_users(id,email,password,name,created) VALUES(?,?,?,?,?)',user(id,name));return db}
 async function invoke(handler,db,id,path,method='GET',data){let result;await handler({db,path:path.split('?')[0],method,user:{id},url:new URL(path,'http://local'),body:async()=>data,send:(body,status=200)=>{result={body,status};return true}});assert.ok(result);return result.body;}
 const s=(db,id,path,method,data)=>invoke(social,db,id,'/api/health/social/'+path,method,data);
 const r=(db,id,path='',method,data)=>invoke(routes,db,id,'/api/health/routes'+path,method,data);
@@ -47,16 +48,20 @@ test('private profile follow approval protects posts, story details, automatic w
  assert.equal((await s(db,'a','follow-requests')).items[0].id,'b');
  await assert.rejects(s(db,'b','posts/'+post));await assert.rejects(s(db,'b','stories/'+story));await assert.rejects(s(db,'b','posts/'+saved.id));
  assert.equal((await s(db,'b','profile/a')).profile.allowed,false);
+ assert.equal((await s(db,'b','profile/a?expanded=1')).profile.activityPosts,undefined);
  await assert.rejects(s(db,'c','follow-requests/b','POST'));
  await s(db,'a','follow-requests/b','POST');
  assert.equal((await s(db,'b','profile/a')).profile.allowed,true);
  const feed=(await s(db,'b','feed?filter=Following')).items;assert.equal(feed.length,2);
  const activity=feed.find(x=>x.id===saved.id).activity;assert.equal(activity.route,undefined);assert.deepEqual(activity.shape,[]);
  assert.ok((await s(db,'a','posts/'+saved.id)).post.activity.shape.length>1);
+ const ownPreview=(await s(db,'a','profile/a?expanded=1')).profile.activityPosts.find(x=>x.id===saved.id);assert.ok(ownPreview);assert.ok(ownPreview.activity.shape.length>1);assert.equal(ownPreview.avatar,undefined);
+ const viewerPreview=(await s(db,'b','profile/a?expanded=1')).profile.activityPosts.find(x=>x.id===saved.id);assert.ok(viewerPreview);assert.deepEqual(viewerPreview.activity.shape,[]);assert.equal(viewerPreview.activity.route,undefined);
  await invoke(privacy,db,'a','/api/health/privacy','PUT',{gps_visibility:'Followers'});
  assert.ok((await s(db,'b','posts/'+saved.id)).post.activity.shape.length>1);
  await invoke(privacy,db,'a','/api/health/privacy','PUT',{activity_visibility:'Only Me'});
  await assert.rejects(s(db,'b','posts/'+saved.id));
+ assert.equal((await s(db,'b','profile/a?expanded=1')).profile.activityPosts.some(x=>x.id===saved.id),false);
  await p(db,'a',{visibility:'Only Me'});await assert.rejects(s(db,'b','posts/'+post));
  await db.query('UPDATE nx2_records SET deleted=1 WHERE id=?',[saved.id]);
  await assert.rejects(s(db,'a','posts/'+saved.id));

@@ -1,3 +1,4 @@
+import {Counter,chromeCard} from './chrome';
 import React,{useState,useEffect,useRef} from 'react';
 import {Animated,View,Text,TextInput,Pressable,Alert,Share,Modal,NativeModules,Linking,Platform,PermissionsAndroid,AppState} from 'react-native';
 import * as Location from 'expo-location';
@@ -11,7 +12,7 @@ import * as local from './local';
 const titles={Calendar:'Training Calendar',Event:'Create / Edit event',Analytics:'Analytics Dashboard',Reports:'Detailed charts & reports',Safety:'Live sharing & SOS',Live:'Live safety dashboard',Contacts:'Contacts & safety history',Devices:'Connected devices',Sensors:'Health Connect & sensors',Imports:'Activity import & sync history',Recover:'Interrupted workout',Sync:'Sync status & recovery',Queue:'Offline & pending activities'};
 export const pages=Object.keys(titles);
 const cyan='#00F5FF',green='#ADFF00',red='#FF706A',white='#F5FFFF',muted='#A3B5B9';
-const row={flexDirection:'row',alignItems:'center',gap:6,flexWrap:'wrap'},panel={backgroundColor:'#071516',padding:14,gap:12,borderRadius:18,borderWidth:1,borderColor:'#194043'};
+const row={flexDirection:'row',alignItems:'center',gap:6,flexWrap:'wrap'},panel={...chromeCard,padding:14,gap:12};
 const T=({children,c=white,n=16})=><Text style={{fontSize:n,color:c,fontWeight:n>=18?'800':'500'}}>{children}</Text>;
 function B({children,go,primary,danger,hold,disabled}){
  const v=useRef(new Animated.Value(1)).current;
@@ -75,7 +76,7 @@ function Stats({activities,today,nav,tab}){
  const bins=Array.from({length:n===365?12:n===30?10:7},(_,i)=>{const count=n===365?12:n===30?10:7,from=cut(n-1-Math.floor(i*n/count)),to=cut(n-Math.floor((i+1)*n/count)),a=list.filter(x=>x.date>=from&&x.date<=to);return {from,v:metric==='Distance'?sum(a,'distance'):metric==='Pace'?sum(a,'minutes')/(sum(a,'distance')||Infinity):a.reduce((t,x)=>t+routeStats(routePoints(x.route)).gain,0)}});
  const max=Math.max(1,...bins.map(x=>x.v));
  return <>{chips(['7 days','Month','Year'],period,P)}<T c={muted}>{cut(n-1)} – {today}</T>{chips(['All','Run','Walk','Cycle','Hike'],sport,S)}
- <View style={panel}><T c={green} n={36}>{km.toFixed(2)} km</T><T>Previous {n} days · {sum(prev,'distance').toFixed(2)} km</T><T n={20}>{list.length} workouts   ·   {durationText(min*60000)}</T><T c={cyan}>Average pace   {paceText(min,km)}</T></View>
+ <View style={panel}><Counter value={km.toFixed(2)+' km'} style={{color:green,fontSize:36,fontWeight:'900'}}/><T>Previous {n} days · {sum(prev,'distance').toFixed(2)} km</T><T n={20}>{list.length} workouts   ·   {durationText(min*60000)}</T><T c={cyan}>Average pace   {paceText(min,km)}</T></View>
  {chips(['Distance','Pace','Elevation'],metric,M)}
  <View style={panel}><T>{metric} · {metric==='Distance'?'km':metric==='Pace'?'min/km':'GPS metres'}</T>
  {bins.map(({from,v},i)=><View key={from} style={row}><T n={13}>{from.slice(5)}</T><View style={{flex:1}}><View style={{height:11,width:100*v/max+'%',backgroundColor:i%2?cyan:green,borderRadius:7}}/></View><T>{metric==='Pace'?paceText(v,1):v.toFixed(1)}</T></View>)}</View>

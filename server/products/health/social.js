@@ -188,9 +188,14 @@ export default async function healthSocial({db,path,method,url,user,send,body}){
   p.cover=(await db.query('SELECT cover FROM nh_covers WHERE owner=?',[target])).rows[0]?.cover;
   for(const [key,col] of [['followers','followed'],['follows','follower']])p[key]=Number((await db.query('SELECT COUNT(*) AS n FROM nh_social_follows WHERE '+col+'=?',[target])).rows[0].n);
   const rows=(await db.query(`SELECT r.id,r.data,MAX(p.id) AS post FROM nx2_records r LEFT JOIN nh_social_posts p ON p.activity_id=r.id AND p.owner=r.owner AND p.deleted=0 AND ${visible} WHERE r.owner=? AND r.deleted=0 AND r.kind='nh.activities' AND (r.owner=? OR p.id IS NOT NULL) GROUP BY r.id,r.data`,[...access(uid),target,uid])).rows;
-  const gps=(await effectiveHealthPrivacy(db,target)).gps_visibility;
-  const canTrace=target===uid||gps==='Public'||(gps==='Followers'&&following);
-  p.activities=rows.map(r=>{const {title,distance,date,minutes,type,route}=JSON.parse(r.data);return {id:r.id,post:r.post,title,distance,date,minutes,type,shape:canTrace&&r.id===r.post?trace(routePoints(route)):[]}}).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  p.activities=rows.map(r=>{const {title,distance,date,minutes,type,route}=JSON.parse(r.data);return {id:r.id,post:r.post,title,distance,date,minutes,type,shape:target===uid?trace(routePoints(route)):[]}}).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  // Use the same visibility and enrichment rules as the Home feed. Only bounded post previews; never duplicate avatar or photo blobs.
+  const postIds=p.activities.slice(0,50).map(a=>a.post).filter(Boolean);
+  p.activityPosts=[];
+  if(postIds.length){
+   const previews=(await db.query(postSelect+' WHERE p.id IN ('+postIds.map(()=>'?').join(',')+') AND p.deleted=0 AND '+activeWorkout+' AND '+visible,[uid,...postIds,...access(uid)])).rows;
+   p.activityPosts=await Promise.all(previews.map(async preview=>{const {avatar,...safe}=await enriched(db,preview,uid);return safe}));
+  }
   p.clubs=(await db.query("SELECT c.name FROM nh_clubs c JOIN nh_club_members m ON m.club=c.id WHERE m.owner=? AND c.deleted=0 AND (c.visibility='Public' OR m.owner=?)",[target,uid])).rows;
  }
  if(!allowed){delete p.bio;delete p.city;}return send({profile:{...p,following,pending,allowed,private:p.visibility==='Followers'}});}
