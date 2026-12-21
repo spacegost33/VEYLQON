@@ -8,6 +8,6 @@
   "keep_vars": true,
   "define": {"process.env.NODE_ENV": "\"production\""},
   "vars": {"APP_ORIGIN":"https://nova-x-ecosystem.pages.dev"},
-  "hyperdrive": [{"binding":"HYPERDRIVE","id":"9cf35e8ada0c4f04bba205f7395d5b1b"}],
+  "hyperdrive": [{"binding":"HYPERDRIVE","id":"e8289b65af99465398f93de858155ce0"}],
   "triggers": {"crons":["* * * * *"]}
 }
