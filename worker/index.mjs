@@ -3,7 +3,7 @@ import {pagesClientIP,pagesOrigin} from '../server/core/pages-bridge.js';
 import {finishHolidays} from '../server/core/holidays.js';
 import {dispatchReminders} from '../server/core/notifications.js';
 import {expireUnqualifiedClubs} from '../server/products/health/clubs.js';
-import {mailReady} from '../server/core/gmail.js';
+import {mailReady,validMailbox} from '../server/core/gmail.js';
 import {isIP} from 'node:net';
 import {withDatabase,limiter} from './db.mjs';
 
@@ -60,6 +60,25 @@ export async function serve(request,env,open=withDatabase){
           await db.query('SELECT id FROM public.nx2_users LIMIT 0');
           await db.query('SELECT token FROM public.nx2_sessions LIMIT 0');
           await db.query('SELECT k FROM nova_edge.limits LIMIT 0');
+
+          const invalid = [];
+          if (!validMailbox(process.env.GMAIL_SENDER))
+            invalid.push('GMAIL_SENDER');
+
+          for (const key of [
+            'GMAIL_CLIENT_ID',
+            'GMAIL_CLIENT_SECRET',
+            'GMAIL_REFRESH_TOKEN'
+          ]) {
+            if (!/^[\x21-\x7e]+$/.test(process.env[key] || ''))
+              invalid.push(key);
+          }
+
+          if (!/^[a-f0-9]{64}$/.test(process.env.NOVA_PROXY_SECRET || ''))
+            invalid.push('NOVA_PROXY_SECRET');
+
+          if (invalid.length)
+            console.error('INVALID_CONFIG', invalid.join(', '));
           if(!mailReady()||!/^[a-f0-9]{64}$/.test(process.env.NOVA_PROXY_SECRET||''))return json({status:'configuration_required'},503);
         }
         return json({status:'ok',version,database:'postgres',platform:'cloudflare'});
