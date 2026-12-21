@@ -1,3 +1,4 @@
+import {progressFraction} from './micro-model.mjs';
 import React,{useRef,useEffect,useState} from 'react';
 import {View,Animated,Text,TextInput,Pressable,AccessibilityInfo} from 'react-native';
 import {Ionicons} from '@expo/vector-icons';
@@ -42,7 +43,7 @@ export function Bubble({children,...props}){
 }
 
 export function LiquidProgress({value,target=100}){
- const fraction=Math.min(1,Math.max(0,target>0?value/target:0)),v=spring(fraction),[width,W]=useState(0);
+ const fraction=progressFraction(value,target),v=spring(fraction),[width,W]=useState(0);
  return <View accessibilityRole="progressbar" accessibilityValue={{min:0,max:100,now:Math.round(fraction*100)}} onLayout={e=>W(e.nativeEvent.layout.width)} style={{height:12,backgroundColor:'#123035',borderColor:'#37626A',borderWidth:1,borderRadius:12,overflow:'hidden'}}><Animated.View style={{position:'absolute',width,height:10,borderRadius:12,backgroundColor:aqua,transform:[{translateX:v.interpolate({inputRange:[0,1],outputRange:[-width,0]})}]}}><View style={{height:3,marginHorizontal:4,backgroundColor:'#B5FFFF',borderRadius:4}}/></Animated.View></View>
 }
 export function LiquidTab({selected,children,onPress}){
