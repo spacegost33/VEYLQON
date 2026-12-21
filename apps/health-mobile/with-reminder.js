@@ -17,9 +17,11 @@ module.exports=config=>{
   const key='PackageList(this).packages.apply {';
   if(!c.modResults.contents.includes(key))throw Error('Unexpected Expo MainApplication');
   if(!c.modResults.contents.includes('add(NovaReminderPackage())'))c.modResults.contents=c.modResults.contents.replace(key,key+'\n          add(NovaReminderPackage())');
+  if(!c.modResults.contents.includes('add(NovaLocalModelPackage())'))c.modResults.contents=c.modResults.contents.replace(key,key+'\n          add(NovaLocalModelPackage())');
   const dir=path.join(c.modRequest.platformProjectRoot,'app/src/main/java/com/novax/health');
   fs.mkdirSync(dir,{recursive:true});
   fs.copyFileSync(path.join(__dirname,'native/NovaReminder.kt'),path.join(dir,'NovaReminder.kt'));
+  fs.copyFileSync(path.join(__dirname,'native/NovaLocalModel.kt'),path.join(dir,'NovaLocalModel.kt'));
   return c;
  });
 };

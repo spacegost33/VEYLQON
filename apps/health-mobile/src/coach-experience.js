@@ -126,7 +126,7 @@ export default function CoachExperience({initial='Coach',registerBack,exit,token
  const errorBlock=error?<Card style={{borderColor:'#A46445'}}><T color="#FFBE9C" size={13}>{error}</T></Card>:null;
  return <KeyboardAvoidingView style={{flex:1,backgroundColor:base}} behavior={Platform.OS==='ios'?'padding':undefined}>{header}
  {page==='chat'?<>
- <View style={{padding:12,gap:7}}><H>{titles.chat}</H><M>{thread?.title||'New conversation'}</M>{errorBlock}
+ <View style={{padding:12,gap:7}}><H>{titles.chat}</H><M>{thread?.title||'New conversation'}</M>{errorBlock}<Line title="Switch to Offline Coach" icon="cloud-offline-outline" go={()=>nav('OfflineCoach')}/>
  {providers.length>0?<View style={row}><M>Provider</M><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:6}}>{providers.map(p=><Choice key={p.id} name={p.id} selected={provider===p.id} go={()=>Provider(p.id)}/>)}</ScrollView></View>:<Line icon="cloud-offline-outline" title="AI provider unavailable" sub="Refresh after configuring your server." go={()=>run(refreshProviders)}/>}
  <View style={{...row,justifyContent:'space-between'}}><M>Share training summary with AI</M><Switch value={shareTraining} onValueChange={ShareTraining} trackColor={{true:'#66AA00'}}/></View></View>
  <ScrollView ref={chatScroll} style={{flex:1}} contentContainerStyle={{padding:12,gap:14,flexGrow:1}} keyboardShouldPersistTaps="handled" onContentSizeChange={()=>chatScroll.current?.scrollToEnd({animated:false})} onScroll={()=>notifyChromeScroll()} scrollEventThrottle={100}>
@@ -152,6 +152,7 @@ export default function CoachExperience({initial='Coach',registerBack,exit,token
  <Line title="Past plans" icon="time-outline" go={()=>go('archive')}/>
  <Line title="Chat with coach" icon="chatbubbles-outline" go={openChat}/>
  <Line title="Chat history" icon="file-tray-full-outline" go={()=>go('history')}/>
+ <Line title="Offline AI & model packs" sub="Download a model · chat locally without an API" icon="hardware-chip-outline" go={()=>nav('OfflineCoach')}/>
  <Line title="Training calendar" icon="calendar" go={()=>nav('Calendar')}/>
  </>}
  {(page==='plan'||page==='archived')&&renderedPlan&&<>

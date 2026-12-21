@@ -46,6 +46,11 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Verify ARM64 local AI runtime
+        run: |
+          test -f node_modules/llama.rn/android/src/main/jniLibs/arm64-v8a/librnllama_v8.so
+          test -f node_modules/llama.rn/android/src/main/jniLibs/arm64-v8a/librnllama.so
+
       - name: Run mobile tests
         run: npm test
 
