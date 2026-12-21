@@ -6,6 +6,7 @@ function open(){
  db=SQLite.openDatabaseSync('nova-sync.db');
  db.execSync(`PRAGMA journal_mode=WAL;
  CREATE TABLE IF NOT EXISTS snapshots(owner TEXT,k TEXT,v TEXT,stamp INTEGER,PRIMARY KEY(owner,k));
+ CREATE TABLE IF NOT EXISTS offline_model_settings(k TEXT PRIMARY KEY,v TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS offline_coach(owner TEXT,id TEXT,v TEXT,stamp INTEGER,PRIMARY KEY(owner,id));
  CREATE TABLE IF NOT EXISTS outbox(owner TEXT,id TEXT,v TEXT,error TEXT,stamp INTEGER,PRIMARY KEY(owner,id));`);
  }
@@ -45,3 +46,7 @@ export function forget(owner,k){try{open().runSync('DELETE FROM snapshots WHERE 
 export function offlineThreads(owner){return open().getAllSync('SELECT v FROM offline_coach WHERE owner=? ORDER BY stamp DESC',owner).map(r=>JSON.parse(r.v))}
 export function saveOfflineThread(owner,thread){if(!owner||!thread?.id)throw Error('Missing local account');open().runSync('INSERT OR REPLACE INTO offline_coach VALUES(?,?,?,?)',owner,thread.id,JSON.stringify(thread),Date.now());open().runSync('DELETE FROM offline_coach WHERE owner=? AND id NOT IN (SELECT id FROM offline_coach WHERE owner=? ORDER BY stamp DESC LIMIT 50)',owner,owner)}
 export function deleteOfflineThread(owner,id){open().runSync('DELETE FROM offline_coach WHERE owner=? AND id=?',owner,id)}
+
+// Public model selection belongs to the device, independently of signed-in accounts.
+export function preferredOfflineModel(){try{return open().getFirstSync("SELECT v FROM offline_model_settings WHERE k='selected'")?.v||null}catch{return null}}
+export function setPreferredOfflineModel(id){try{if(id)open().runSync("INSERT OR REPLACE INTO offline_model_settings VALUES('selected',?)",id);else open().runSync("DELETE FROM offline_model_settings WHERE k='selected'")}catch{}}

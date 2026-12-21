@@ -35,3 +35,12 @@ test('safety screen intercepts urgent, medical and weight loss requests; regular
  assert.match(safeResult('Run through pain'),/qualified professional/);
  assert.match(safeResult(''),/did not produce/);
 });
+
+test('installed preferred model is selected automatically; missing model falls back to an installed pack',async()=>{
+ const {preferredInstalledModel}=await import('../src/offline-coach-model.mjs');
+ assert.equal(preferredInstalledModel({'qwen-lite':true,'qwen-standard':true},'qwen-standard'),'qwen-standard');
+ assert.equal(preferredInstalledModel({'qwen-lite':true},'qwen-standard'),'qwen-lite');
+ assert.equal(preferredInstalledModel({'qwen-standard':true},null),'qwen-standard');
+ assert.equal(preferredInstalledModel({},'qwen-lite'),null);
+ assert.equal(preferredInstalledModel({'unknown':true},'unknown'),null);
+});

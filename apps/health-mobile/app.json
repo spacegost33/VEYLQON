@@ -2,14 +2,14 @@
   "expo": {
     "name": "NOVA Health",
     "slug": "nova-health",
-    "version": "1.29.0",
+    "version": "1.29.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "scheme": "novahealth",
     "android": {
       "package": "com.novax.health",
-      "versionCode": 40,
+      "versionCode": 41,
       "allowBackup": false,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive.png",

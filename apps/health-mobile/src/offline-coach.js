@@ -5,8 +5,8 @@ import * as FS from 'expo-file-system/legacy';
 import * as Crypto from 'expo-crypto';
 import {chromeCard} from './chrome';
 import {Bubble} from './motion';
-import {offlineThreads,saveOfflineThread,deleteOfflineThread} from './local';
-import {MODEL_PACKS,modelById,canInstall,coachMessages,safetyReply,safeResult,trainingSummary} from './offline-coach-model.mjs';
+import {offlineThreads,saveOfflineThread,deleteOfflineThread,preferredOfflineModel,setPreferredOfflineModel} from './local';
+import {MODEL_PACKS,modelById,preferredInstalledModel,canInstall,coachMessages,safetyReply,safeResult,trainingSummary} from './offline-coach-model.mjs';
 
 const cyan='#00F5FF',lime='#ADFF00',white='#F5FFFF',muted='#9CBAC1',row={flexDirection:'row',alignItems:'center',gap:9};
 const bridge=NativeModules.NovaLocalModel;
@@ -24,20 +24,20 @@ const verified=new Set();
 
 export default function OfflineCoach({user,today,activities,registerBack,exit}){
  const [page,P]=useState('models'),[packs,PS]=useState({}),[device,DE]=useState(null),[selected,SE]=useState('qwen-lite'),[threads,TH]=useState([]),[thread,TR]=useState(null),[draft,DR]=useState(''),[share,SH]=useState(false),[status,ST]=useState(''),[error,ER]=useState(''),[progress,PR]=useState(0),[job,JOB]=useState(''),[pending,PE]=useState(''),[busyRefresh,BR]=useState(false);
- const alive=useRef(true),current=useRef(null),scroll=useRef(null);
+ const alive=useRef(true),current=useRef(null),scroll=useRef(null),selectedRef=useRef(null);
  const owner=user.id;
  const updateThreads=()=>{if(alive.current)TH(offlineThreads(owner))};
- async function refresh(){
+ async function refresh(openInstalled=false){
   if(alive.current)BR(true);
   try{
    const info=Platform.OS==='android'&&bridge?await bridge.deviceInfo():{supported:false,totalRam:0,freeBytes:0};
    await FS.makeDirectoryAsync(modelsDir(),{intermediates:true});
    const installed={};for(const p of MODEL_PACKS){if(!activeJob)await FS.deleteAsync(file(p.id,true),{idempotent:true});const f=await FS.getInfoAsync(file(p.id));installed[p.id]=f.exists&&!f.isDirectory}
-   if(alive.current){DE(info);PS(installed);SE(old=>installed[old]?old:MODEL_PACKS.find(p=>installed[p.id])?.id||old);updateThreads()}
+   if(alive.current){DE(info);PS(installed);const choice=preferredInstalledModel(installed,selectedRef.current||preferredOfflineModel());selectedRef.current=choice;SE(choice||'qwen-lite');setPreferredOfflineModel(choice);updateThreads();if(openInstalled&&choice&&info.supported)P('chat')}
   }catch(e){if(alive.current)ER(e.message||'Could not inspect model packs.')}
   finally{if(alive.current)BR(false)}
  }
- useEffect(()=>{alive.current=true;refresh();const subscription=AppState.addEventListener('change',s=>{if(s==='background'&&current.current)cancel(false);if(s==='active'&&!current.current)refresh()});return()=>{alive.current=false;subscription.remove();cancel(false)}},[]);
+ useEffect(()=>{alive.current=true;refresh(true);const subscription=AppState.addEventListener('change',s=>{if(s==='background'&&current.current)cancel(false);if(s==='active'&&!current.current)refresh()});return()=>{alive.current=false;subscription.remove();cancel(false)}},[]);
  const cancel=(show=true)=>{
   const j=current.current;if(!j)return;
   j.cancelled=true;if(show&&alive.current)ST('Stopping…');
@@ -68,13 +68,15 @@ export default function OfflineCoach({user,today,activities,registerBack,exit}){
    verified.delete(p.id);
    await FS.deleteAsync(file(p.id),{idempotent:true});
    await FS.moveAsync({from:file(p.id,true),to:file(p.id)});
-   if(alive.current&&!j.cancelled){SE(p.id);PS(old=>({...old,[p.id]:true}));Alert.alert('Model ready',p.name+' is installed. Chat without an internet connection.')}
+   verified.add(p.id);
+   if(alive.current&&!j.cancelled){PS(old=>({...old,[p.id]:true}));activateModel(p.id)}
   }catch(e){if(alive.current&&!j.cancelled)ER(e.message||'Download failed.')}
   finally{await FS.deleteAsync(file(p.id,true),{idempotent:true}).catch(()=>{});finish(j)}
  }
  function confirmDownload(p){Alert.alert('Download '+p.name+'?',p.sizeLabel+' using your internet connection. Wi-Fi is recommended. The verified model stays on this device until removed.',[{text:'Cancel',style:'cancel'},{text:'Download',onPress:()=>download(p)}])}
  function remove(p){Alert.alert('Remove model?',p.name+' will be deleted from device storage. Your local conversations will remain.',[{text:'Cancel',style:'cancel'},{text:'Remove',style:'destructive',onPress:async()=>{const j=start('delete');if(!j)return;try{await FS.deleteAsync(file(p.id),{idempotent:true});verified.delete(p.id)}catch(e){ER(e.message)}finally{finish(j)}}}])}
  function newChat(){TR(null);DR('');ER('');P('chat')}
+ function activateModel(id){selectedRef.current=id;SE(id);setPreferredOfflineModel(id);newChat()}
  function openChat(t){TR(t);DR('');ER('');P('chat')}
  async function send(){
   const q=draft.trim(),p=modelById(selected);if(!q||!p||!packs[p.id])return;
@@ -112,7 +114,7 @@ export default function OfflineCoach({user,today,activities,registerBack,exit}){
  {notice}{working}
  {device&&!device.supported&&<Card><M>Offline inference requires a supported 64-bit ARM Android build. Cloud Coach is still available.</M></Card>}
  {device?.supported&&<Card><View style={row}><I name="phone-portrait-outline"/><T bold>Device capacity</T></View><M>{(device.totalRam/1024**3).toFixed(1)} GB RAM · {(device.freeBytes/1024**3).toFixed(1)} GB storage available</M></Card>}
- {MODEL_PACKS.map(p=><Card key={p.id} style={{borderColor:p.id===selected&&packs[p.id]?lime:'#31545B'}}><View style={row}><I name="hardware-chip-outline" size={28}/><View style={{flex:1}}><T bold size={18}>{p.name}</T><M>{p.base} · Q4_K_M · {p.sizeLabel}</M></View><T color={packs[p.id]?lime:muted} bold size={12}>{packs[p.id]?'INSTALLED':'OPTIONAL'}</T></View><M>{p.id==='qwen-lite'?'Lightweight model · recommended 3 GB RAM or more.':'Larger model · recommended 6 GB RAM or more.'}</M>{packs[p.id]?<View style={row}><View style={{flex:1}}><Button title="Use model" icon="chatbubble-outline" disabled={!!job||!device?.supported} onPress={()=>{SE(p.id);newChat()}}/></View><Button title="Remove" secondary disabled={!!job} onPress={()=>remove(p)}/></View>:<Button title={'Download · '+p.sizeLabel} icon="download-outline" disabled={!!job||busyRefresh||!device?.supported||!!canInstall(p,device)} onPress={()=>confirmDownload(p)}/>}
+ {MODEL_PACKS.map(p=><Card key={p.id} style={{borderColor:p.id===selected&&packs[p.id]?lime:'#31545B'}}><View style={row}><I name="hardware-chip-outline" size={28}/><View style={{flex:1}}><T bold size={18}>{p.name}</T><M>{p.base} · Q4_K_M · {p.sizeLabel}</M></View><T color={packs[p.id]?lime:muted} bold size={12}>{packs[p.id]?'INSTALLED':'OPTIONAL'}</T></View><M>{p.id==='qwen-lite'?'Lightweight model · recommended 3 GB RAM or more.':'Larger model · recommended 6 GB RAM or more.'}</M>{packs[p.id]?<View style={row}><View style={{flex:1}}><Button title="Use model" icon="chatbubble-outline" disabled={!!job||!device?.supported} onPress={()=>activateModel(p.id)}/></View><Button title="Remove" secondary disabled={!!job} onPress={()=>remove(p)}/></View>:<Button title={'Download · '+p.sizeLabel} icon="download-outline" disabled={!!job||busyRefresh||!device?.supported||!!canInstall(p,device)} onPress={()=>confirmDownload(p)}/>}
  {!packs[p.id]&&device?.supported&&!!canInstall(p,device)&&<M>{canInstall(p,device)}</M>}</Card>)}
  <Button secondary title="Offline chat history" icon="time-outline" disabled={!!job} onPress={()=>P('history')}/>
  <Button secondary title="Refresh device storage" disabled={!!job||busyRefresh} onPress={refresh}/>

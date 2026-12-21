@@ -5,6 +5,9 @@ export const MODEL_PACKS=Object.freeze([
  Object.freeze({id:'qwen-standard',name:'NOVA Coach Standard',base:'Qwen2.5-1.5B-Instruct',sizeLabel:'1.12 GB',minRam:6*GiB,minFree:1600*1024**2,url:'https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf',sha256:'6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e'})
 ]);
 export const modelById=id=>MODEL_PACKS.find(p=>p.id===id);
+export function preferredInstalledModel(installed,preferred){
+ return MODEL_PACKS.find(p=>p.id===preferred&&installed?.[p.id])?.id||MODEL_PACKS.find(p=>installed?.[p.id])?.id||null;
+}
 export function canInstall(pack,device){
  if(!pack||!device?.supported)return 'A 64-bit ARM Android build is required.';
  if(device.totalRam<pack.minRam*.9)return 'This device has less RAM than recommended for this pack.';
