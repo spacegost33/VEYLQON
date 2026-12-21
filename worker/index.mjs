@@ -1,0 +1,88 @@
+import {dispatch} from '../server/api.js';
+import {pagesClientIP,pagesOrigin} from '../server/core/pages-bridge.js';
+import {finishHolidays} from '../server/core/holidays.js';
+import {dispatchReminders} from '../server/core/notifications.js';
+import {expireUnqualifiedClubs} from '../server/products/health/clubs.js';
+import {mailReady} from '../server/core/gmail.js';
+import {isIP} from 'node:net';
+import {withDatabase,limiter} from './db.mjs';
+
+const version='1.31.0';
+const baseHeaders={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff',
+  'Referrer-Policy':'strict-origin-when-cross-origin','X-Frame-Options':'DENY',
+  'Strict-Transport-Security':'max-age=31536000','Content-Security-Policy':"default-src 'none'; frame-ancestors 'none'"};
+const json=(data,status=200)=>Response.json(data,{status,headers:baseHeaders});
+function incoming(request,url,ip){
+  return {method:request.method,url:url.pathname+url.search,headers:Object.fromEntries(request.headers),
+    socket:{remoteAddress:ip},
+    async *[Symbol.asyncIterator](){
+      if(request.body)for await(const chunk of request.body)yield Buffer.from(chunk);
+    }};
+}
+
+// Preserve session cookies, status and binary downloads from the shared Node handlers.
+export async function handle(request,db,ip,rate=limiter(db)){
+  const url=new URL(request.url),path=decodeURIComponent(url.pathname),method=request.method;
+  const req=incoming(request,url,ip);
+  const headers=new Headers(baseHeaders);
+  let status=200,response;
+  const res={
+    setHeader:(name,value)=>headers.set(name,value),
+    writeHead(code,fields={}){status=code;for(const [k,v] of Object.entries(fields))headers.set(k,v);},
+    end(data){response=new Response(method==='HEAD'||[204,304].includes(status)?null:data,{headers,status});}
+  };
+  const send=(data,code=200)=>{
+    res.writeHead(code,{'Content-Type':'application/json; charset=utf-8'});
+    res.end(JSON.stringify(data));return true;
+  };
+  await dispatch({db,storage:null,req,res,send,path,url,method,rate,clientIP:ip});
+  return response||json({error:'Endpoint not found'},404);
+}
+
+export async function serve(request,env,open=withDatabase){
+  try{
+    const url=new URL(request.url);
+    let path;
+    try{path=decodeURIComponent(url.pathname);}catch{return json({error:'Invalid path'},400);}
+    if(path==='/live')return json({status:'ok',version});
+    if(!['/health','/ready'].includes(path)&&!path.startsWith('/api/'))return json({error:'Not found'},404);
+    if(path.split('/').some(s=>s.startsWith('.'))||/\.(jks|keystore|pem|p12|sqlite|env|log|bak)$/i.test(path))return json({error:'Not found'},404);
+    const ip=request.headers.get('cf-connecting-ip');
+    const proxy=pagesClientIP(incoming(request,url,ip));
+    if(!proxy&&(!ip||!isIP(ip)))return json({error:'Missing client address'},403);
+    if(!proxy && (request.headers.has('cookie')||request.headers.has('origin')))return json({error:'Use NOVA-X Pages for web access'},403);
+    if(process.env.NODE_ENV!=='production'||process.env.APP_ORIGIN!==pagesOrigin)
+      return json({error:'Check production configuration'},503);
+    if(path==='/health'||path==='/ready'){
+      return await open(env,async db=>{
+        await db.query('SELECT 1');
+        if(path==='/ready'){
+          await db.query('SELECT id FROM public.nx2_users LIMIT 0');
+          await db.query('SELECT token FROM public.nx2_sessions LIMIT 0');
+          await db.query('SELECT k FROM nova_edge.limits LIMIT 0');
+          if(!mailReady()||!/^[a-f0-9]{64}$/.test(process.env.NOVA_PROXY_SECRET||''))return json({status:'configuration_required'},503);
+        }
+        return json({status:'ok',version,database:'postgres',platform:'cloudflare'});
+      });
+    }
+    if(env.NOVA_API_ENABLED!=='true'||!mailReady()||!/^[a-f0-9]{64}$/.test(process.env.NOVA_PROXY_SECRET||''))return json({error:'API not enabled'},503);
+    return await open(env,db=>handle(request,db,proxy||ip));
+  }catch(e){
+    if(e.status>=400&&e.status<=499)return json({error:e.message},e.status);
+    console.error('NOVA API failure',/^[0-9A-Z_]{3,24}$/.test(e.code||'')?e.code:'internal');
+    return json({error:'Service temporarily unavailable'},503);
+  }
+}
+export default {
+  fetch:(request,env)=>serve(request,env),
+  async scheduled(event,env){
+    if(env.NOVA_API_ENABLED!=='true')return;
+    await withDatabase(env,async db=>{
+      await db.query('DELETE FROM nova_edge.limits WHERE until_at < now()');
+      if(env.NOVA_JOBS!=='on')return;
+      await finishHolidays(db);
+      await expireUnqualifiedClubs(db);
+      await dispatchReminders(db);
+    });
+  }
+};

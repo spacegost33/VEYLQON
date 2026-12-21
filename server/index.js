@@ -1,3 +1,4 @@
+import {dispatch} from './api.js';
 import {pagesClientIP,pagesOrigin} from './core/pages-bridge.js';
 import {sharedLimiter,objectStore,reconcileFiles} from './core/platform.js';
 import {createHash as shieldHash} from 'node:crypto';
@@ -90,48 +91,7 @@ export async function start(port = Number(process.env.PORT || 3000)) {
                 await db.query('SELECT 1');
                 return send({ status: 'ok', database: db.dialect, version });
             }
-            if (path.startsWith('/api/')) {
-                const pagesIP = pagesClientIP(req);
-                const ip = pagesIP || ((process.env.RENDER === 'true' || process.env.NOVA_TRUST_LAST_PROXY==='true') ? (req.headers['x-forwarded-for'] || '').split(',').at(-1).trim() : req.socket.remoteAddress);
-                await rate('ip:' + ip, 300, 60000);
-                if (!['GET', 'HEAD'].includes(method)) {
-                    const origin = req.headers.origin;
-                    if (origin) {
-                        const expected = process.env.APP_ORIGIN || `${process.env.NODE_ENV === 'production' ? 'https' : 'http'}://${req.headers.host}`;
-                        assert(origin === expected || (pagesIP && origin === pagesOrigin), 'Cross-origin request rejected', 403);
-                    }
-                    assert(req.headers['sec-fetch-site'] !== 'cross-site', 'Cross-site request rejected', 403);
-                }
-                if (['/api/login','/api/register','/api/mobile/login','/api/mobile/register','/api/auth/forgot','/api/auth/reset','/api/auth/verify-email','/api/auth/send-verification','/api/auth/verify-code','/api/auth/send-verification-code'].includes(path))
-                    await rate('auth:' + ip, 15, 900000);
-                if (path==='/api/auth/recovery-code') await rate('recovery:'+ip, 12, 900000);
-                if (path==='/api/auth/reset-code') await rate('reset-code:'+ip, 20, 900000);
-                if(path==='/api/app-releases'&&method==='GET')return send(await getAppReleases());
-                const user = await getUser(db, req), ctx = { db, store:storage, req, res, path, method, url, user, send, body: async () => {
-                    const auth=/^\/api\/(auth\/|(?:mobile\/)?(?:register|login)$)/.test(path);
-                    const data=await readJson(req,auth?65536:undefined);
-                    if(auth){
-                        const account=String(data.identifier??data.email??user?.id??'').trim().toLowerCase().replace(/^@/,'');
-                        if(account)await rate('identity:'+path+':'+shieldHash('sha256').update(account).digest('hex'),12,900000);
-                    }
-                    return data;
-                } };
-                if (await externalApi(ctx))
-                    return;
-                if (await authRoutes(ctx))
-                    return;
-                assert(user, 'Sign in required', 401);
-                if(user.emailRequired&&!user.emailVerified)assert(path.startsWith('/api/account/'),'Verify your email before using NOVA services',403);
-                if(path==='/api/pay/capabilities'&&method==='GET')return send(paymentCapabilities());
-                if(path==='/api/records'&&method==='GET')await finishHolidays(db);
-                if(path==='/api/notifications/test') await rate('push-test:'+user.id,3,60000);
-                if (path === '/api/ai/chat' || (method==='POST'&&path.startsWith('/api/health/coach/conversations/')&&path.endsWith('/turns')))
-                    await rate('ai:' + user.id, 8, 60000);
-                for (const handler of [globalEvents, healthPrivacy, healthImports, healthSafety, healthCalendar, healthCoach, healthInbox, athletes, healthClubs, healthRoutes, healthSocial, ecosystemRoutes, holidayRoutes, notificationRoutes, recordsRoutes, cloud, connect, meet, store, developer, ai, account, admin])
-                    if (await handler(ctx))
-                        return;
-                throw new HttpError(404, 'Endpoint not found');
-            }
+            if(path.startsWith('/api/')) return await dispatch({db,storage,req,res,send,path,url,method,rate});
             assert(['GET', 'HEAD'].includes(method), 'Method not allowed', 405);
             if(path==='/vendor/jsqr.js'){let bytes;try{bytes=await readFile(new URL('../node_modules/jsqr/dist/jsQR.js',import.meta.url));}catch{throw new HttpError(503,'QR software decoder unavailable');}res.writeHead(200,{'Content-Type':mime['.js'],'Cache-Control':'public, max-age=86400'});res.end(method==='HEAD'?undefined:bytes);return;}
             const target = resolve(root, '.' + (path === '/' ? '/index.html' : path));

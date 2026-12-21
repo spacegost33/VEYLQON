@@ -1,0 +1,13 @@
+{
+  "name": "nova-x-api",
+  "main": "index.mjs",
+  "workers_dev": true,
+  "preview_urls": false,
+  "compatibility_date": "2025-12-01",
+  "compatibility_flags": ["nodejs_compat","nodejs_compat_populate_process_env"],
+  "keep_vars": true,
+  "define": {"process.env.NODE_ENV": "\"production\""},
+  "vars": {"APP_ORIGIN":"https://nova-x-ecosystem.pages.dev"},
+  "hyperdrive": [{"binding":"HYPERDRIVE","id":"9cf35e8ada0c4f04bba205f7395d5b1b"}],
+  "triggers": {"crons":["* * * * *"]}
+}

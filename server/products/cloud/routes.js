@@ -1,4 +1,4 @@
-import {cloudBytes} from '../../core/platform.js';
+import {cloudBytes} from '../../core/mirrors.js';
 import { assert, text, uuid, now, findUser } from '../../core/util.js';
 import { canMoveFolder, FILE_LIMIT, STORAGE_LIMIT } from '../../../web/core/cloud-model.js';
 export default async function cloud(ctx) {

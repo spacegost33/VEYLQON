@@ -1,0 +1,43 @@
+name: NOVA Cloudflare API
+on:
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: Replace nova-x-api after passing checks
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency: nova-worker
+jobs:
+  worker:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: nova_test
+          POSTGRES_PASSWORD: disposable
+          POSTGRES_DB: nova_test
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts
+      - run: node --import ./tests/test-env.mjs --test tests/worker-v131.test.mjs tests/pages-bridge.test.mjs
+      - run: node --import ./tests/test-env.mjs worker/check-postgres.mjs
+      - run: npm install --prefix "$RUNNER_TEMP/tools" --no-audit --no-fund wrangler@4
+      - name: Bundle without publishing
+        run: '"$RUNNER_TEMP/tools/node_modules/.bin/wrangler" deploy --config worker/wrangler.jsonc --dry-run --outdir "$RUNNER_TEMP/nova-worker"'
+      - name: Deploy API only
+        if: inputs.deploy
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: '"$RUNNER_TEMP/tools/node_modules/.bin/wrangler" deploy --config worker/wrangler.jsonc'
