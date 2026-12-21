@@ -47,7 +47,7 @@ export default async function healthPrivacy({db,path,method,user,send,body}){
    assert(user&&await passwordMatches(d.password,user.password),'Incorrect password',403);
    const due=await tx.query("DELETE FROM nh_profile_deletion WHERE owner=? AND status='pending' AND expires_at<=?",[owner,now()]);
    assert(due.count===1,'Wait until the seven-day recovery period ends',409);
-   for(const table of ['nh_marks','nh_entries','nh_participants','nh_preferences','nh_board','nh_club_requests','nh_club_members','nh_club_events','nh_clubs','nh_covers','nh_social_comment_likes','nh_social_comments','nh_social_likes','nh_social_posts','nh_story_likes','nh_social_stories','nh_saved_routes','nh_track_imports','nh_safety_sessions','nh_safety_contacts','nh_athlete_profiles','nh_coach_plans','nh_calendar_events','nh_privacy']){
+   for(const table of ['nh_marks','nh_entries','nh_participants','nh_preferences','nh_board','nh_club_requests','nh_club_members','nh_club_events','nh_clubs','nh_covers','nh_social_comment_likes','nh_social_comments','nh_social_likes','nh_social_posts','nh_story_likes','nh_social_stories','nh_saved_routes','nh_track_imports','nh_safety_sessions','nh_safety_contacts','nh_athlete_profiles','nh_coach_plans','nh_coach_history','nh_calendar_events','nh_privacy']){
     await tx.query('DELETE FROM '+table+' WHERE owner=?',[owner]);
    }
    for(const table of ['nh_social_follows','nh_follow_requests'])await tx.query('DELETE FROM '+table+' WHERE follower=? OR followed=?',[owner,owner]);
@@ -55,6 +55,8 @@ export default async function healthPrivacy({db,path,method,user,send,body}){
    await tx.query('DELETE FROM nh_room_messages WHERE sender=?',[owner]);
    await tx.query('DELETE FROM nh_inbox_notifications WHERE owner=? OR actor=?',[owner,owner]);
    await tx.query('DELETE FROM nh_direct_messages WHERE sender=? OR recipient=?',[owner,owner]);
+   await tx.query('DELETE FROM nh_message_requests WHERE sender=? OR recipient=?',[owner,owner]);
+   await tx.query('DELETE FROM nh_global_members WHERE owner=?',[owner]);
    await tx.query("DELETE FROM nx2_records WHERE owner=? AND kind LIKE 'nh.%'",[owner]);
   });
   return send({ok:true});

@@ -52,6 +52,8 @@ jobs:
       - name: Generate native Android project
         env:
           EXPO_PUBLIC_API_ORIGIN: https://nova-x-ecosystem.onrender.com
+          EXPO_PUBLIC_SATELLITE_XYZ: ${{ vars.NOVA_SATELLITE_XYZ }}
+          EXPO_PUBLIC_SATELLITE_ATTRIBUTION: ${{ vars.NOVA_SATELLITE_ATTRIBUTION }}
         run: npx expo prebuild --platform android --clean --non-interactive
 
       - name: Install release signing configuration
@@ -65,6 +67,8 @@ jobs:
       - name: Assemble signed release APK
         env:
           EXPO_PUBLIC_API_ORIGIN: https://nova-x-ecosystem.onrender.com
+          EXPO_PUBLIC_SATELLITE_XYZ: ${{ vars.NOVA_SATELLITE_XYZ }}
+          EXPO_PUBLIC_SATELLITE_ATTRIBUTION: ${{ vars.NOVA_SATELLITE_ATTRIBUTION }}
         run: |
           cd android
           chmod +x gradlew

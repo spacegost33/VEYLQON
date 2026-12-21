@@ -106,3 +106,8 @@ body[data-product=health] .local-tools .service-tile{border-color:color-mix(in s
 @keyframes shine{from{transform:scaleX(.1);opacity:0}to{transform:scaleX(1);opacity:1}}
 }
 @media(prefers-reduced-motion:reduce){.primary-nav button.active:after{animation:none}}
+
+/* v1.25: move a shared light rail instead of flashing an active pseudo element. */
+.nav-glow-line{display:none}
+@media(max-width:800px){.primary-nav button.active:after{display:none}.primary-nav .nav-glow-line{display:block;position:absolute;bottom:4px;transform:translateX(-50%);width:42px;height:3px;border-radius:8px;background:#17faff;box-shadow:0 0 7px #17faff,0 0 18px #00f5ff88;pointer-events:none}.primary-nav{background:linear-gradient(180deg,#183239f5,#041115ef 54%,#02090bee);box-shadow:0 10px 24px #0009,inset 0 1px #ffffff36}.primary-nav button{transition:transform .18s ease,color .18s ease}.primary-nav button:active{transform:scale(.94)}}
+@media(prefers-reduced-motion:reduce){.primary-nav button{transition:none}}

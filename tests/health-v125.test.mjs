@@ -1,0 +1,23 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {openDb} from '../server/core/db.js';
+import globalEvents,{globalSchema,verifiedProgress} from '../server/products/health/global.js';
+import inbox,{healthInboxSchema} from '../server/products/health/inbox.js';
+import {healthSocialSchema} from '../server/products/health/social.js';
+import coach,{healthCoachSchema} from '../server/products/health/coach.js';
+const a=randomUUID(),b=randomUUID(),c=randomUUID();
+const invoke=async(handler,db,uid,path,method='GET',data)=>{let result;await handler({db,path,method,user:{id:uid},url:new URL(path,'http://local'),body:async()=>data,send:(payload,status=200)=>{result={payload,status};return true}});assert.ok(result);return result.payload};
+async function setup(){const db=await openDb();await healthSocialSchema(db);await healthInboxSchema(db);await globalSchema(db);await healthCoachSchema(db);for(const id of [a,b,c])await db.query('INSERT INTO nx2_users(id,email,password,name,created) VALUES(?,?,?,?,?)',[id,id+'@test.invalid','hash',id,new Date().toISOString()]);return db}
+const stamp=ms=>new Date(ms).toISOString();
+test('global events require admin, registration is idempotent, cross-account isolation',async()=>{const db=await setup();try{
+ const call=(u,p='',m,d)=>invoke(globalEvents,db,u,'/api/health/global'+p,m,d);
+ const input={title:'Community 10K',kind:'Challenge',sport:'Run',goal:10,starts:stamp(Date.now()-86400000),ends:stamp(Date.now()+86400000)};
+ await assert.rejects(call(a,'','POST',input),{status:403});await db.query('INSERT INTO nx2_admins(owner) VALUES(?)',[a]);const {id}=await call(a,'','POST',input);
+ await call(b,'/'+id+'/join','POST');await call(b,'/'+id+'/join','POST');assert.equal(Number((await call(b)).items[0].entrants),1);assert.equal((await call(b,'/'+id)).joined,true);assert.equal((await call(c,'/'+id)).joined,false);await call(c,'/'+id+'/join','DELETE');assert.equal((await call(b,'/'+id)).joined,true);await call(b,'/'+id+'/join','DELETE');assert.equal((await call(b,'/'+id)).joined,false);
+ }finally{await db.close()}});
+test('challenge GPS validation excludes overlaps, fake totals, stale and impossible tracks',()=>{const t=Date.now()-3600000;const event={sport:'Run',starts:stamp(t-1000),ends:stamp(t+7200000)},joined=stamp(t-1000);const points=Array.from({length:12},(_,i)=>({lat:12.9+i*.0003,lon:77.5,time:t+i*20000}));const row=(p,source='GPS')=>({data:JSON.stringify({source,type:'Run',distance:999,route:p})});const km=verifiedProgress([row(points)],event,joined);assert.ok(km>0&&km<1);assert.equal(verifiedProgress([row(points),row(points),row(points,'Manual')],event,joined),km);assert.equal(verifiedProgress([row(points.map((p,i)=>({...p,lat:i%2?50:12.9})))],event,joined),0);assert.equal(verifiedProgress([row(points)],event,stamp(t+1)),0)});
+test('request approval is recipient-only and block overrides accepted request',async()=>{const db=await setup();try{
+ const call=(u,p,m,d)=>invoke(inbox,db,u,'/api/health/inbox/'+p,m,d);await assert.rejects(call(a,'threads/'+b,'POST',{body:'Hi'}),{status:403});await call(a,'requests/'+b,'POST',{body:'Hello'});await assert.rejects(call(a,'requests/'+b,'POST',{body:'spam'}),{status:409});assert.equal((await call(b,'requests')).items.length,1);assert.equal((await call(c,'requests')).items.length,0);await assert.rejects(call(c,'requests/'+a,'PATCH'),{status:404});await call(b,'requests/'+a,'PATCH');assert.equal((await call(b,'threads/'+a)).items[0].body,'Hello');await call(a,'threads/'+b,'POST',{body:'Thanks'});await call(b,'threads/'+a);assert.equal((await call(a,'threads/'+b)).items.at(-1).read_at,null);await db.query('INSERT INTO nx2_blocks VALUES(?,?)',[b,a]);await assert.rejects(call(a,'threads/'+b),{status:403});assert.equal((await call(a,'conversations')).items.length,0);
+ }finally{await db.close()}});
+test('coach plan replacement needs confirmation and is isolated by owner',async()=>{const db=await setup();try{const call=(u,m,d)=>invoke(coach,db,u,'/api/health/coach/plan',m,d);const input={goal:'Marathon',days:4,minutes:30,lowRecovery:false,confirmed:true};await call(a,'PUT',input);await assert.rejects(call(a,'PUT',{...input,confirmed:false}));assert.equal((await call(a,'GET')).plan.goal,'Marathon');assert.equal((await call(b,'GET')).plan,null);await call(a,'PUT',{...input,goal:'5K'});assert.equal((await call(a,'GET')).plan.goal,'5K');assert.equal((await invoke(coach,db,a,'/api/health/coach/history')).items[0].plan.goal,'Marathon');assert.equal((await invoke(coach,db,b,'/api/health/coach/history')).items.length,0)}finally{await db.close()}});

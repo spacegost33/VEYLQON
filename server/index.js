@@ -21,6 +21,7 @@ import account from './products/account/routes.js';
 import healthRoutes, {routeSchema} from './products/health/routes.js';
 import healthSocial, {healthSocialSchema} from './products/health/social.js';
 import athletes, {athleteSchema} from './products/health/athletes.js';
+import globalEvents,{globalSchema} from './products/health/global.js';
 import healthInbox, {healthInboxSchema} from './products/health/inbox.js';
 import healthCoach, {healthCoachSchema} from './products/health/coach.js';
 import healthCalendar, {healthCalendarSchema} from './products/health/calendar.js';
@@ -49,6 +50,7 @@ export async function start(port = Number(process.env.PORT || 3000)) {
     await routeSchema(db);
     await athleteSchema(db);
     await healthInboxSchema(db);
+    await globalSchema(db);
     await healthCoachSchema(db);
     await healthCalendarSchema(db);
     await healthSafetySchema(db);
@@ -109,7 +111,7 @@ export async function start(port = Number(process.env.PORT || 3000)) {
                 if(path==='/api/notifications/test') rate('push-test:'+user.id,3,60000);
                 if (path === '/api/ai/chat')
                     rate('ai:' + user.id, 8, 60000);
-                for (const handler of [healthPrivacy, healthImports, healthSafety, healthCalendar, healthCoach, healthInbox, athletes, healthClubs, healthRoutes, healthSocial, ecosystemRoutes, holidayRoutes, notificationRoutes, recordsRoutes, cloud, connect, meet, store, developer, ai, account, admin])
+                for (const handler of [globalEvents, healthPrivacy, healthImports, healthSafety, healthCalendar, healthCoach, healthInbox, athletes, healthClubs, healthRoutes, healthSocial, ecosystemRoutes, holidayRoutes, notificationRoutes, recordsRoutes, cloud, connect, meet, store, developer, ai, account, admin])
                     if (await handler(ctx))
                         return;
                 throw new HttpError(404, 'Endpoint not found');

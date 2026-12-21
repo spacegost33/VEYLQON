@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {globalSchema} from '../server/products/health/global.js';
 import {openDb} from '../server/core/db.js';
 import routes,{routeSchema,buildRoute,destination,distance,km,decodeShape,terrainProfile} from '../server/products/health/routes.js';
 import social,{healthSocialSchema} from '../server/products/health/social.js';
@@ -8,7 +9,7 @@ import athletes from '../server/products/health/athletes.js';
 import {recordsRoutes} from '../server/core/records.js';
 const start={lat:12.96,lon:77.58};
 const user=(id,name)=>[id,id+'@example.test','hash',name,new Date().toISOString()];
-async function setup(){const db=await openDb();await healthSocialSchema(db);await routeSchema(db);for(const [id,name] of [['a','Asha'],['b','Bala'],['c','Chetan']])await db.query('INSERT INTO nx2_users(id,email,password,name,created) VALUES(?,?,?,?,?)',user(id,name));return db}
+async function setup(){const db=await openDb();await healthSocialSchema(db);await routeSchema(db);await globalSchema(db);for(const [id,name] of [['a','Asha'],['b','Bala'],['c','Chetan']])await db.query('INSERT INTO nx2_users(id,email,password,name,created) VALUES(?,?,?,?,?)',user(id,name));return db}
 async function invoke(handler,db,id,path,method='GET',data){let result;await handler({db,path:path.split('?')[0],method,user:{id},url:new URL(path,'http://local'),body:async()=>data,send:(body,status=200)=>{result={body,status};return true}});assert.ok(result);return result.body;}
 const s=(db,id,path,method,data)=>invoke(social,db,id,'/api/health/social/'+path,method,data);
 const r=(db,id,path='',method,data)=>invoke(routes,db,id,'/api/health/routes'+path,method,data);
