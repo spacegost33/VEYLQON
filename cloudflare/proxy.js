@@ -37,8 +37,7 @@ export async function forward({request, env}, call = fetch) {
       method, headers,
       body: ['GET','HEAD'].includes(method) ? undefined : request.body,
       redirect: 'manual',
-      cache: 'no-store',
-      cf: {cacheEverything:false, cacheTtl:0}
+      cache: 'no-store'
     });
     if (response.status >= 300 && response.status < 400 && response.status !== 304)
       return reply(502, 'Unexpected API redirect');
