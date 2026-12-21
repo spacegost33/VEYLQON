@@ -1,3 +1,4 @@
+import {cloudBytes} from '../../core/platform.js';
 import { assert, text, uuid, now, findUser } from '../../core/util.js';
 import { canMoveFolder, FILE_LIMIT, STORAGE_LIMIT } from '../../../web/core/cloud-model.js';
 export default async function cloud(ctx) {
@@ -36,9 +37,10 @@ export default async function cloud(ctx) {
     const f = (await db.query('SELECT * FROM nx2_files WHERE id=? AND (owner=? OR EXISTS(SELECT 1 FROM nx2_shares WHERE file_id=? AND recipient=?))', [id, user.id, id, user.id])).rows[0];
     assert(f, 'File not found', 404);
     if (!op && method === 'GET') {
+        const payload=await cloudBytes(db,ctx.store,f);
         await touch(id);
         res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(f.name)}`, 'Cache-Control': 'no-store' });
-        res.end(Buffer.from(f.data, 'base64'));
+        res.end(payload);
         return true;
     }
     assert(f.owner === user.id, 'Owner only', 403);

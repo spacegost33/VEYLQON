@@ -1,3 +1,4 @@
+import {sharedLimiter,objectStore,reconcileFiles} from './core/platform.js';
 import {createHash as shieldHash} from 'node:crypto';
 import http from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
@@ -35,7 +36,7 @@ const version = JSON.parse(await readFile(new URL('../package.json', import.meta
 const root = fileURLToPath(new URL('../web/', import.meta.url));
 const mime = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.json': 'application/json', '.ico': 'image/x-icon' };
 const rates = new Map();
-function rate(key, max, windowMs) { const time = Date.now(), r = rates.get(key); if (!r || r.until < time) {
+function localRate(key, max, windowMs) { const time = Date.now(), r = rates.get(key); if (!r || r.until < time) {
     rates.set(key, { count: 1, until: time + windowMs });
     return;
 } assert(++r.count <= max, 'Too many requests, try later', 429); }
@@ -57,7 +58,14 @@ export async function start(port = Number(process.env.PORT || 3000)) {
     await healthImportsSchema(db);
     await healthPrivacySchema(db);
     await healthClubsSchema(db);
-    await expireUnqualifiedClubs(db);
+    if(process.env.NOVA_JOBS!=='off')await expireUnqualifiedClubs(db);
+    const limiter=await sharedLimiter(process.env.REDIS_URL,localRate), rate=limiter.check;
+    const storage=await objectStore();
+    let mirroring;
+    function mirror(){
+      if(storage&&!mirroring)mirroring=reconcileFiles(db,storage).catch(()=>console.warn('Object mirror pending retry')).finally(()=>{mirroring=null});
+    }
+    const enableJobs=process.env.NOVA_JOBS!=='off';
     const server = http.createServer(async (req, res) => {
         res.setHeader('X-Content-Type-Options', 'nosniff');
         res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
@@ -71,13 +79,18 @@ export async function start(port = Number(process.env.PORT || 3000)) {
         try {
             const url = new URL(req.url, 'http://local'), path = decodeURIComponent(url.pathname), method = req.method;
             if(path.split('/').some(x=>x.startsWith('.')&&x!=='.well-known')||/\.(jks|keystore|pem|p12|sqlite|env|log|bak)$/i.test(path))return send({error:'Not found'},404);
+            if(path==='/live')return send({status:'ok'});
+            if(path==='/ready'){
+                if(limiter.ready&&!limiter.ready())return send({status:'starting'},503);
+                await db.query('SELECT 1');return send({status:'ok'});
+            }
             if (path === '/health') {
                 await db.query('SELECT 1');
                 return send({ status: 'ok', database: db.dialect, version });
             }
             if (path.startsWith('/api/')) {
-                const ip = process.env.RENDER === 'true' ? (req.headers['x-forwarded-for'] || '').split(',').at(-1).trim() : req.socket.remoteAddress;
-                rate('ip:' + ip, 300, 60000);
+                const ip = process.env.RENDER === 'true' || process.env.NOVA_TRUST_LAST_PROXY==='true' ? (req.headers['x-forwarded-for'] || '').split(',').at(-1).trim() : req.socket.remoteAddress;
+                await rate('ip:' + ip, 300, 60000);
                 if (!['GET', 'HEAD'].includes(method)) {
                     const origin = req.headers.origin;
                     if (origin) {
@@ -87,16 +100,16 @@ export async function start(port = Number(process.env.PORT || 3000)) {
                     assert(req.headers['sec-fetch-site'] !== 'cross-site', 'Cross-site request rejected', 403);
                 }
                 if (['/api/login','/api/register','/api/mobile/login','/api/mobile/register','/api/auth/forgot','/api/auth/reset','/api/auth/verify-email','/api/auth/send-verification','/api/auth/verify-code','/api/auth/send-verification-code'].includes(path))
-                    rate('auth:' + ip, 15, 900000);
-                if (path==='/api/auth/recovery-code') rate('recovery:'+ip, 12, 900000);
-                if (path==='/api/auth/reset-code') rate('reset-code:'+ip, 20, 900000);
+                    await rate('auth:' + ip, 15, 900000);
+                if (path==='/api/auth/recovery-code') await rate('recovery:'+ip, 12, 900000);
+                if (path==='/api/auth/reset-code') await rate('reset-code:'+ip, 20, 900000);
                 if(path==='/api/app-releases'&&method==='GET')return send(await getAppReleases());
-                const user = await getUser(db, req), ctx = { db, req, res, path, method, url, user, send, body: async () => {
+                const user = await getUser(db, req), ctx = { db, store:storage, req, res, path, method, url, user, send, body: async () => {
                     const auth=/^\/api\/(auth\/|(?:mobile\/)?(?:register|login)$)/.test(path);
                     const data=await readJson(req,auth?65536:undefined);
                     if(auth){
                         const account=String(data.identifier??data.email??user?.id??'').trim().toLowerCase().replace(/^@/,'');
-                        if(account)rate('identity:'+path+':'+shieldHash('sha256').update(account).digest('hex'),12,900000);
+                        if(account)await rate('identity:'+path+':'+shieldHash('sha256').update(account).digest('hex'),12,900000);
                     }
                     return data;
                 } };
@@ -108,9 +121,9 @@ export async function start(port = Number(process.env.PORT || 3000)) {
                 if(user.emailRequired&&!user.emailVerified)assert(path.startsWith('/api/account/'),'Verify your email before using NOVA services',403);
                 if(path==='/api/pay/capabilities'&&method==='GET')return send(paymentCapabilities());
                 if(path==='/api/records'&&method==='GET')await finishHolidays(db);
-                if(path==='/api/notifications/test') rate('push-test:'+user.id,3,60000);
+                if(path==='/api/notifications/test') await rate('push-test:'+user.id,3,60000);
                 if (path === '/api/ai/chat' || (method==='POST'&&path.startsWith('/api/health/coach/conversations/')&&path.endsWith('/turns')))
-                    rate('ai:' + user.id, 8, 60000);
+                    await rate('ai:' + user.id, 8, 60000);
                 for (const handler of [globalEvents, healthPrivacy, healthImports, healthSafety, healthCalendar, healthCoach, healthInbox, athletes, healthClubs, healthRoutes, healthSocial, ecosystemRoutes, holidayRoutes, notificationRoutes, recordsRoutes, cloud, connect, meet, store, developer, ai, account, admin])
                     if (await handler(ctx))
                         return;
@@ -145,13 +158,13 @@ export async function start(port = Number(process.env.PORT || 3000)) {
     await new Promise((r, j) => { server.once('error', j); server.listen(port, '0.0.0.0', r); });
     server.requestTimeout=60000;
     server.headersTimeout=15000;
-    let job=null;const runJobs=()=>{if(job)return;job=(async()=>{await finishHolidays(db);await dispatchReminders(db);})().catch(e=>console.error('Background job:',e.message)).finally(()=>{job=null;});};
+    let job=null;const runJobs=()=>{if(!enableJobs||job)return;mirror();job=(async()=>{await finishHolidays(db);await dispatchReminders(db);})().catch(e=>console.error('Background job:',e.message)).finally(()=>{job=null;});};
     const scheduler=setInterval(runJobs,30000);scheduler.unref();
     // Club founding deadlines must be enforced without requiring an API request or restart.
     let clubExpiryJob=null;
-    const expireClubs=()=>{if(clubExpiryJob)return;clubExpiryJob=expireUnqualifiedClubs(db).catch(e=>console.error('Club expiry job:',e.message)).finally(()=>{clubExpiryJob=null;});};
+    const expireClubs=()=>{if(!enableJobs||clubExpiryJob)return;clubExpiryJob=expireUnqualifiedClubs(db).catch(e=>console.error('Club expiry job:',e.message)).finally(()=>{clubExpiryJob=null;});};
     const clubExpiryScheduler=setInterval(expireClubs,60000);clubExpiryScheduler.unref();
-    return { server, db, port: server.address().port, close: async () => { clearInterval(scheduler); clearInterval(clubExpiryScheduler); await new Promise(r => server.close(r)); if(job)await job; if(clubExpiryJob)await clubExpiryJob; await db.close(); } };
+    return { server, db, port: server.address().port, close: async () => { clearInterval(scheduler); clearInterval(clubExpiryScheduler); await new Promise(r => server.close(r)); if(job)await job; if(clubExpiryJob)await clubExpiryJob; if(mirroring)await mirroring;storage?.close();await limiter.close();await db.close(); } };
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
     const app = await start();

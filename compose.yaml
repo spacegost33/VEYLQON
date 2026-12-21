@@ -1,0 +1,40 @@
+name: nova-rehearsal
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: nova
+      POSTGRES_PASSWORD: disposable
+    volumes:
+      - rehearsal-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "nova"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  api:
+    build: .
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    ports: ["127.0.0.1:3300:3000"]
+    environment:
+      NODE_ENV: development
+      APP_ORIGIN: http://127.0.0.1:3300
+      DATABASE_URL: postgresql://nova:disposable@db:5432/nova
+      REDIS_URL: redis://redis:6379
+      NOVA_JOBS: "off"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+volumes:
+  rehearsal-data:

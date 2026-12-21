@@ -37,3 +37,11 @@ export function safeResult(value){
  if(!t)return 'The local model did not produce a response. Try a shorter question.';
  return safetyReply(t)||t;
 }
+export function transferStatus(offset,status){
+ if(offset && (status===200||status===416))return 'restart';
+ if(status===(offset?206:200))return 'verify';
+ return 'error';
+}
+export function runtimeOptions(path){
+ return {model:path,n_ctx:2048,n_batch:128,n_threads:3,n_gpu_layers:0,use_mlock:false,use_mmap:true};
+}

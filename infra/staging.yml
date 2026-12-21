@@ -1,0 +1,227 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: NOVA-X isolated rehearsal API, private Cloud mirror and static hosting
+Parameters:
+  Vpc:
+    Type: AWS::EC2::VPC::Id
+  PublicSubnets:
+    Type: List<AWS::EC2::Subnet::Id>
+  PrivateSubnets:
+    Type: List<AWS::EC2::Subnet::Id>
+  Image:
+    Type: String
+    AllowedPattern: '.+@sha256:[a-f0-9]{64}'
+  ApiHost:
+    Type: String
+    AllowedPattern: 'api-stage\.[a-z0-9.-]+'
+  Zone:
+    Type: AWS::Route53::HostedZone::Id
+  Certificate:
+    Type: String
+    Description: Issued regional ACM ARN matching ApiHost
+  DatabaseSecret:
+    Type: String
+    Description: Staging database URL stored as a single Secrets Manager value
+  RedisSecret:
+    Type: String
+    Description: Isolated rediss URL stored as a single Secrets Manager value
+  ExecutionRole:
+    Type: String
+    Description: Task execution role ARN with read access to both secrets, ECR and logs
+  Jobs:
+    Type: String
+    Default: 'off'
+    AllowedValues: ['on','off']
+Resources:
+  Files:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}
+  SecureFiles:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref Files
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource: [!GetAtt Files.Arn, !Sub '${Files.Arn}/*']
+            Condition:
+              Bool: {'aws:SecureTransport': 'false'}
+  TaskRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: ecs-tasks.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: PrivateCloudObjects
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [s3:GetObject, s3:PutObject, s3:DeleteObject]
+                Resource: !Sub '${Files.Arn}/nova-cloud/v1/*'
+  Edge:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      VpcId: !Ref Vpc
+      GroupDescription: HTTPS listener
+      SecurityGroupIngress:
+        - {IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0}
+  AppNetwork:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      VpcId: !Ref Vpc
+      GroupDescription: Accept only load balancer traffic
+      SecurityGroupIngress:
+        - {IpProtocol: tcp, FromPort: 3000, ToPort: 3000, SourceSecurityGroupId: !Ref Edge}
+  Gateway:
+    Type: AWS::ElasticLoadBalancingV2::LoadBalancer
+    Properties:
+      Scheme: internet-facing
+      Subnets: !Ref PublicSubnets
+      SecurityGroups: [!Ref Edge]
+  Dns:
+    Type: AWS::Route53::RecordSet
+    Properties:
+      HostedZoneId: !Ref Zone
+      Name: !Ref ApiHost
+      Type: A
+      AliasTarget:
+        DNSName: !GetAtt Gateway.DNSName
+        HostedZoneId: !GetAtt Gateway.CanonicalHostedZoneID
+  Targets:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Properties:
+      Protocol: HTTP
+      Port: 3000
+      TargetType: ip
+      VpcId: !Ref Vpc
+      HealthCheckPath: /ready
+      HealthyThresholdCount: 2
+  Https:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties:
+      LoadBalancerArn: !Ref Gateway
+      Port: 443
+      Protocol: HTTPS
+      SslPolicy: ELBSecurityPolicy-TLS13-1-2-2021-06
+      Certificates:
+        - CertificateArn: !Ref Certificate
+      DefaultActions:
+        - Type: forward
+          TargetGroupArn: !Ref Targets
+  Front:
+    Type: AWS::Amplify::App
+    Properties:
+      Name: !Sub '${AWS::StackName}-web'
+      Platform: WEB
+      CustomHeaders: |
+        customHeaders:
+          - pattern: '**/*'
+            headers:
+              - key: X-Content-Type-Options
+                value: "nosniff"
+              - key: Referrer-Policy
+                value: "strict-origin-when-cross-origin"
+              - key: X-Frame-Options
+                value: "DENY"
+              - key: Permissions-Policy
+                value: "camera=(self), microphone=(self), geolocation=(self)"
+              - key: Content-Security-Policy
+                value: "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://www.youtube.com https://s.ytimg.com 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://cdn.jsdelivr.net https://storage.googleapis.com; worker-src 'self' blob:; object-src 'none'; frame-src https://www.youtube.com; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+              - key: Cross-Origin-Resource-Policy
+                value: "same-origin"
+              - key: X-Permitted-Cross-Domain-Policies
+                value: "none"
+              - key: Strict-Transport-Security
+                value: "max-age=31536000"
+      CustomRules:
+        - Source: '/api/<*>'
+          Target: !Sub 'https://${ApiHost}/api/<*>'
+          Status: '200'
+        - Source: /health
+          Target: !Sub 'https://${ApiHost}/health'
+          Status: '200'
+  Stage:
+    Type: AWS::Amplify::Branch
+    Properties:
+      AppId: !GetAtt Front.AppId
+      BranchName: staging
+      EnableAutoBuild: false
+  Cluster:
+    Type: AWS::ECS::Cluster
+  Logs:
+    Type: AWS::Logs::LogGroup
+    Properties: {RetentionInDays: 14}
+  Task:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      Cpu: '512'
+      Memory: '1024'
+      NetworkMode: awsvpc
+      RequiresCompatibilities: [FARGATE]
+      ExecutionRoleArn: !Ref ExecutionRole
+      TaskRoleArn: !GetAtt TaskRole.Arn
+      ContainerDefinitions:
+        - Name: nova
+          Essential: true
+          Image: !Ref Image
+          PortMappings:
+            - ContainerPort: 3000
+          Environment:
+            - {Name: APP_ORIGIN, Value: !Sub 'https://staging.${Front.DefaultDomain}'}
+            - {Name: NOVA_FILES_BUCKET, Value: !Ref Files}
+            - {Name: NOVA_JOBS, Value: !Ref Jobs}
+            - {Name: NOVA_TRUST_LAST_PROXY, Value: 'true'}
+            - {Name: REGISTRATION_ENABLED, Value: 'false'}
+          Secrets:
+            - {Name: DATABASE_URL, ValueFrom: !Ref DatabaseSecret}
+            - {Name: REDIS_URL, ValueFrom: !Ref RedisSecret}
+          LogConfiguration:
+            LogDriver: awslogs
+            Options:
+              awslogs-group: !Ref Logs
+              awslogs-region: !Ref AWS::Region
+              awslogs-stream-prefix: nova
+  Service:
+    Type: AWS::ECS::Service
+    DependsOn: Https
+    Properties:
+      Cluster: !Ref Cluster
+      LaunchType: FARGATE
+      DesiredCount: 1
+      HealthCheckGracePeriodSeconds: 90
+      DeploymentConfiguration:
+        DeploymentCircuitBreaker: {Enable: true, Rollback: true}
+        MinimumHealthyPercent: 0
+        MaximumPercent: 100
+      TaskDefinition: !Ref Task
+      NetworkConfiguration:
+        AwsvpcConfiguration:
+          AssignPublicIp: DISABLED
+          SecurityGroups: [!Ref AppNetwork]
+          Subnets: !Ref PrivateSubnets
+      LoadBalancers:
+        - ContainerName: nova
+          ContainerPort: 3000
+          TargetGroupArn: !Ref Targets
+Outputs:
+  AppId: {Value: !GetAtt Front.AppId}
+  WebOrigin: {Value: !Sub 'https://staging.${Front.DefaultDomain}'}
+  ApiOrigin: {Value: !Sub 'https://${ApiHost}'}
+  TaskSecurityGroup: {Value: !Ref AppNetwork}

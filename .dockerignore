@@ -1,0 +1,17 @@
+**
+!package.json
+!package-lock.json
+!server/
+!server/**
+!web/
+!web/**
+!apps/
+!apps/health-mobile/
+!apps/health-mobile/src/
+!apps/health-mobile/src/**
+**/.env*
+**/node_modules
+**/*.pem
+**/*.sqlite*
+**/*.jks
+**/*.keystore

@@ -24,3 +24,8 @@ apps/health-mobile/ios/
 *.p12
 *keystore*base64*
 *.log
+
+dist-web/
+*.dump
+*.dump.*
+*.apk

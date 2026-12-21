@@ -56,10 +56,10 @@ jobs:
 
       - name: Generate native Android project
         env:
-          EXPO_PUBLIC_API_ORIGIN: https://nova-x-ecosystem.onrender.com
+          EXPO_PUBLIC_API_ORIGIN: ${{ vars.NOVA_API_ORIGIN || 'https://nova-x-ecosystem.onrender.com' }}
           EXPO_PUBLIC_SATELLITE_XYZ: ${{ vars.NOVA_SATELLITE_XYZ }}
           EXPO_PUBLIC_SATELLITE_ATTRIBUTION: ${{ vars.NOVA_SATELLITE_ATTRIBUTION }}
-        run: npx expo prebuild --platform android --clean --non-interactive
+        run: npx expo prebuild --platform android --clean --no-install
 
       - name: Install release signing configuration
         env:
@@ -71,7 +71,7 @@ jobs:
 
       - name: Assemble signed release APK
         env:
-          EXPO_PUBLIC_API_ORIGIN: https://nova-x-ecosystem.onrender.com
+          EXPO_PUBLIC_API_ORIGIN: ${{ vars.NOVA_API_ORIGIN || 'https://nova-x-ecosystem.onrender.com' }}
           EXPO_PUBLIC_SATELLITE_XYZ: ${{ vars.NOVA_SATELLITE_XYZ }}
           EXPO_PUBLIC_SATELLITE_ATTRIBUTION: ${{ vars.NOVA_SATELLITE_ATTRIBUTION }}
         run: |
@@ -79,10 +79,20 @@ jobs:
           chmod +x gradlew
           ./gradlew :app:assembleRelease --no-daemon
 
+      - name: Verify Android signature and name release
+        run: |
+          apk=android/app/build/outputs/apk/release/app-release.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$apk"
+          cp "$apk" NOVA-Health-1.30.0.apk
+
       - name: Upload signed APK
         uses: actions/upload-artifact@v4
         with:
           name: nova-health-signed-apk
-          path: apps/health-mobile/android/app/build/outputs/apk/release/*.apk
+          path: apps/health-mobile/NOVA-Health-1.30.0.apk
           if-no-files-found: error
           retention-days: 14
+
+
+      - name: Enforce 80 MB limit and check native runtime
+        run: python3 ../../scripts/inspect-health-apk.py NOVA-Health-1.30.0.apk

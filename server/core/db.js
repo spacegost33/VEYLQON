@@ -87,5 +87,7 @@ export async function openDb() {
       `CREATE TABLE IF NOT EXISTS nx2_push_devices(endpoint TEXT PRIMARY KEY,owner TEXT NOT NULL REFERENCES nx2_users(id) ON DELETE CASCADE,session TEXT NOT NULL REFERENCES nx2_sessions(token) ON DELETE CASCADE,subscription TEXT NOT NULL,created TEXT NOT NULL)`,
       `CREATE TABLE IF NOT EXISTS nx2_push_delivery(endpoint TEXT NOT NULL REFERENCES nx2_push_devices(endpoint) ON DELETE CASCADE,tag TEXT NOT NULL,created TEXT NOT NULL,PRIMARY KEY(endpoint,tag))`
     ])await query(sql);
+    await query('CREATE TABLE IF NOT EXISTS nx2_object_mirrors(id TEXT PRIMARY KEY,digest TEXT)');
+    await query('CREATE INDEX IF NOT EXISTS nx2_files_owner_created_v130 ON nx2_files(owner,created)');
     return { query, close, dialect, transaction };
 }

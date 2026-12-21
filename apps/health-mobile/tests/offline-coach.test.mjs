@@ -44,3 +44,11 @@ test('installed preferred model is selected automatically; missing model falls b
  assert.equal(preferredInstalledModel({},'qwen-lite'),null);
  assert.equal(preferredInstalledModel({'unknown':true},'unknown'),null);
 });
+test('partial transfers require range support and never accept an appended full file',async()=>{
+ const {transferStatus,runtimeOptions}=await import('../src/offline-coach-model.mjs');
+ assert.equal(transferStatus(0,200),'verify');
+ assert.equal(transferStatus(50,206),'verify');
+ for(const code of [416,200])assert.equal(transferStatus(50,code),'restart');
+ assert.equal(transferStatus(0,403),'error');
+ assert.equal(runtimeOptions('test').n_gpu_layers,0);
+});

@@ -1,0 +1,13 @@
+version: 1
+frontend:
+  phases:
+    preBuild:
+      commands:
+        - npm ci --ignore-scripts --omit=dev
+    build:
+      commands:
+        - npm run web:stage
+  artifacts:
+    baseDirectory: dist-web
+    files:
+      - '**/*'

@@ -2,14 +2,14 @@
   "expo": {
     "name": "NOVA Health",
     "slug": "nova-health",
-    "version": "1.29.1",
+    "version": "1.30.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "scheme": "novahealth",
     "android": {
       "package": "com.novax.health",
-      "versionCode": 41,
+      "versionCode": 42,
       "allowBackup": false,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive.png",
@@ -56,7 +56,8 @@
             "enableMinifyInReleaseBuilds": true,
             "enableShrinkResourcesInReleaseBuilds": true,
             "enableBundleCompression": true,
-            "extraProguardRules": "-keep class com.rnllama.** { *; }\n-keep class com.novax.health.NovaLocalModelModule { *; }"
+            "extraProguardRules": "-keep class com.rnllama.** { *; }\n-keep class com.novax.health.NovaLocalModelModule { *; }",
+            "useLegacyPackaging": true
           }
         }
       ],
@@ -74,7 +75,8 @@
           "enableEntitlements": false,
           "enableOpenCLAndHexagon": false
         }
-      ]
+      ],
+      "./with-lightweight.js"
     ],
     "extra": {
       "eas": {

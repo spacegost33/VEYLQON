@@ -124,7 +124,7 @@ function Sync({owner,token,tab,nav,run,retry}){
  useEffect(()=>{const t=setInterval(()=>refresh(v=>v+1),3000);return()=>clearInterval(t)},[]);
  return <><View style={panel}><T c={cyan} n={26}>{rows.length} waiting to sync</T><T>Last confirmed upload · {local.read(owner,'last','—')}</T><T>Failed uploads · {rows.filter(r=>r.error).length}</T><T c={muted}>Workouts remain on this device until the server confirms each save.</T></View>
  <B primary go={()=>run(async()=>{await retry();refresh(v=>v+1)})}>Retry now</B><B go={()=>{local.remember(owner,'auto',!auto);refresh(v=>v+1)}}>Automatic retry · {auto?'On':'Off'}</B>
- {tab==='Sync'?<><B go={()=>nav('Queue')}>View upload queue</B><View style={panel}><T n={20}>Storage & downloads</T><T>Dashboard data · {(local.size(owner)/1048576).toFixed(2)} MB</T>
+ {tab==='Sync'?<><B go={()=>nav('Queue')}>View upload queue</B><View style={panel}><T n={20}>Storage & downloads</T><B go={()=>nav('ModelPacks')}>Manage offline AI packs</B><T>Dashboard data · {(local.size(owner)/1048576).toFixed(2)} MB</T>
  <B go={()=>run(async()=>{const month=new Date().toISOString().slice(0,7);
  const pack=await Promise.all(['calendar?month='+month,'routes','clubs?scope=mine','clubs','clubs/community','social/feed?filter=Following','social/feed?filter=Discover'].map(k=>request('/api/health/'+k,token)));
  pack.forEach((x,i)=>local.remember(owner,[month,'routes','mine','clubs','events','feedFollowing','feedDiscover'][i],x.items||[]));refresh(v=>v+1);Alert.alert('Offline refresh','Calendar, routes, clubs and feeds refreshed. Maps require a connection.')})}>Download dashboard data</B>
