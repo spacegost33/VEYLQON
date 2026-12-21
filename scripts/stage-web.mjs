@@ -8,3 +8,5 @@ await rm(out,{force:true,recursive:true});
 await cp(web,out,{recursive:true});
 await mkdir(new URL('vendor/',out),{recursive:true});
 await copyFile(new URL('../node_modules/jsqr/dist/jsQR.js',import.meta.url),new URL('vendor/jsqr.js',out));
+
+for (const name of ['_headers','_routes.json']) await copyFile(new URL('../cloudflare/'+name,import.meta.url),new URL(name,out));

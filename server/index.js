@@ -1,3 +1,4 @@
+import {pagesClientIP,pagesOrigin} from './core/pages-bridge.js';
 import {sharedLimiter,objectStore,reconcileFiles} from './core/platform.js';
 import {createHash as shieldHash} from 'node:crypto';
 import http from 'node:http';
@@ -85,17 +86,19 @@ export async function start(port = Number(process.env.PORT || 3000)) {
                 await db.query('SELECT 1');return send({status:'ok'});
             }
             if (path === '/health') {
+                pagesClientIP(req);
                 await db.query('SELECT 1');
                 return send({ status: 'ok', database: db.dialect, version });
             }
             if (path.startsWith('/api/')) {
-                const ip = process.env.RENDER === 'true' || process.env.NOVA_TRUST_LAST_PROXY==='true' ? (req.headers['x-forwarded-for'] || '').split(',').at(-1).trim() : req.socket.remoteAddress;
+                const pagesIP = pagesClientIP(req);
+                const ip = pagesIP || ((process.env.RENDER === 'true' || process.env.NOVA_TRUST_LAST_PROXY==='true') ? (req.headers['x-forwarded-for'] || '').split(',').at(-1).trim() : req.socket.remoteAddress);
                 await rate('ip:' + ip, 300, 60000);
                 if (!['GET', 'HEAD'].includes(method)) {
                     const origin = req.headers.origin;
                     if (origin) {
                         const expected = process.env.APP_ORIGIN || `${process.env.NODE_ENV === 'production' ? 'https' : 'http'}://${req.headers.host}`;
-                        assert(origin === expected, 'Cross-origin request rejected', 403);
+                        assert(origin === expected || (pagesIP && origin === pagesOrigin), 'Cross-origin request rejected', 403);
                     }
                     assert(req.headers['sec-fetch-site'] !== 'cross-site', 'Cross-site request rejected', 403);
                 }
