@@ -48,7 +48,12 @@ async function post(url, headers, body, step) {
         response = await fetch(url, { method: 'POST', headers, body, redirect: 'error',
             signal: AbortSignal.timeout(timeout) });
         data = await response.json().catch(() => null);
-    } catch { failure(step); }
+    } catch (error) {
+        console.error('GMAIL_NETWORK_DIAGNOSTIC',
+            step,
+            error?.name || 'UnknownError');
+        failure(step);
+    }
     if (response.status === 401 && step === 'send') return null;
     if (!response.ok || !data) failure(step, response.status, data?.error?.errors?.[0]?.reason ?? data?.error);
     return data;
