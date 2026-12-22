@@ -3,6 +3,8 @@
 !package-lock.json
 !server/
 !server/**
+!cloudflare/
+!cloudflare/origins.js
 !web/
 !web/**
 !apps/

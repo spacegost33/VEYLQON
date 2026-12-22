@@ -3,6 +3,7 @@ WORKDIR /srv/nova
 COPY --chown=node:node package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts --no-fund --no-audit && npm cache clean --force
 COPY --chown=node:node server ./server
+COPY --chown=node:node cloudflare/origins.js ./cloudflare/origins.js
 COPY --chown=node:node web ./web
 COPY --chown=node:node apps/health-mobile/src ./apps/health-mobile/src
 USER node
