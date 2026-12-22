@@ -1,3 +1,4 @@
+import {deploymentSetting} from '../../cloudflare/origins.js';
 import {createHash} from 'node:crypto';
 import {HttpError,assert} from './util.js';
 export const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
@@ -22,10 +23,10 @@ export async function sharedLimiter(url,local){
  };
 }
 export async function objectStore(env=process.env){
- if(!env.NOVA_FILES_BUCKET)return null;
+ const Bucket=deploymentSetting(env,'FILES_BUCKET');
+ if(!Bucket)return null;
  const {S3Client,PutObjectCommand,GetObjectCommand,DeleteObjectCommand}=await import('@aws-sdk/client-s3');
  const client=new S3Client({region:env.AWS_REGION,maxAttempts:2});
- const Bucket=env.NOVA_FILES_BUCKET;
  const call=cmd=>client.send(cmd,{abortSignal:AbortSignal.timeout(12000)});
  const input=id=>({Bucket,Key:'nova-cloud/v1/'+id});
  return {

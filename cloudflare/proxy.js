@@ -1,4 +1,4 @@
-import {bridgeOrigins} from './origins.js';
+import {bridgeOrigins,deploymentSetting} from './origins.js';
 const hexSecret = /^[a-f0-9]{64}$/;
 const reply = (status, error) => Response.json({error}, {
   status, headers: {'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'}
@@ -20,7 +20,7 @@ export async function forward({request, env}, call = fetch) {
       request.headers.get('Sec-Fetch-Site') === 'cross-site' ||
       (!['GET','HEAD'].includes(method) && origin !== SITE))
     return reply(403, 'Cross-origin request rejected');
-  const secret = env.NOVA_PROXY_SECRET;
+  const secret = deploymentSetting(env, 'PROXY_SECRET');
   const ip = request.headers.get('CF-Connecting-IP');
   if (!hexSecret.test(secret || '') || !ip)
     return reply(503, 'API bridge is not configured');

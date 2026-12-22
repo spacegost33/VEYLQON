@@ -1,3 +1,4 @@
+import {deploymentSetting,defaultPagesOrigin} from '../cloudflare/origins.js';
 import {dispatch} from '../server/api.js';
 import {pagesClientIP,configuredPagesOrigin} from '../server/core/pages-bridge.js';
 import {finishHolidays} from '../server/core/holidays.js';
@@ -51,10 +52,10 @@ export async function serve(request,env,open=withDatabase){
     const proxy=pagesClientIP(incoming(request,url,ip));
     if(!proxy&&(!ip||!isIP(ip)))return json({error:'Missing client address'},403);
     if(!proxy && (request.headers.has('cookie')||request.headers.has('origin')))return json({error:'Use VEYLQON Pages for web access'},403);
-    if(process.env.NODE_ENV!=='production'||process.env.APP_ORIGIN!==configuredPagesOrigin(env.NOVA_PAGES_ORIGIN))
+    if(process.env.NODE_ENV!=='production'||process.env.APP_ORIGIN!==configuredPagesOrigin(deploymentSetting(env,'PAGES_ORIGIN',defaultPagesOrigin)))
       return json({error:'Check production configuration'},503);
     // The runtime binding and process.env must select the same trusted site.
-    if(configuredPagesOrigin(env.NOVA_PAGES_ORIGIN)!==configuredPagesOrigin())
+    if(configuredPagesOrigin(deploymentSetting(env,'PAGES_ORIGIN',defaultPagesOrigin))!==configuredPagesOrigin())
       return json({error:'Check production configuration'},503);
     if(proxy && request.headers.has('origin') && request.headers.get('origin')!==configuredPagesOrigin())
       return json({error:'Cross-origin request rejected'},403);
@@ -79,17 +80,17 @@ export async function serve(request,env,open=withDatabase){
               invalid.push(key);
           }
 
-          if (!/^[a-f0-9]{64}$/.test(process.env.NOVA_PROXY_SECRET || ''))
-            invalid.push('NOVA_PROXY_SECRET');
+          if (!/^[a-f0-9]{64}$/.test(deploymentSetting(process.env,'PROXY_SECRET') || ''))
+            invalid.push('VEYLQON_PROXY_SECRET/NOVA_PROXY_SECRET');
 
           if (invalid.length)
             console.error('INVALID_CONFIG', invalid.join(', '));
-          if(!mailReady()||!/^[a-f0-9]{64}$/.test(process.env.NOVA_PROXY_SECRET||''))return json({status:'configuration_required'},503);
+          if(!mailReady()||!/^[a-f0-9]{64}$/.test(deploymentSetting(process.env,'PROXY_SECRET')||''))return json({status:'configuration_required'},503);
         }
         return json({status:'ok',version,database:'postgres',platform:'cloudflare'});
       });
     }
-    if(env.NOVA_API_ENABLED!=='true'||!mailReady()||!/^[a-f0-9]{64}$/.test(process.env.NOVA_PROXY_SECRET||''))return json({error:'API not enabled'},503);
+    if(deploymentSetting(env,'API_ENABLED')!=='true'||!mailReady()||!/^[a-f0-9]{64}$/.test(deploymentSetting(process.env,'PROXY_SECRET')||''))return json({error:'API not enabled'},503);
     return await open(env,db=>handle(request,db,proxy||ip));
   }catch(e){
     if(e.status>=400&&e.status<=499)return json({error:e.message},e.status);
@@ -100,10 +101,10 @@ export async function serve(request,env,open=withDatabase){
 export default {
   fetch:(request,env)=>serve(request,env),
   async scheduled(event,env){
-    if(env.NOVA_API_ENABLED!=='true')return;
+    if(deploymentSetting(env,'API_ENABLED')!=='true')return;
     await withDatabase(env,async db=>{
       await db.query('DELETE FROM nova_edge.limits WHERE until_at < now()');
-      if(env.NOVA_JOBS!=='on')return;
+      if(deploymentSetting(env,'JOBS')!=='on')return;
       await finishHolidays(db);
       await expireUnqualifiedClubs(db);
       await dispatchReminders(db);

@@ -35,16 +35,16 @@ jobs:
       - run: npm install --prefix "$RUNNER_TEMP/tools" --no-audit --no-fund wrangler@4
       - name: Validate configured site origin
         env:
-          NOVA_PAGES_ORIGIN: ${{ vars.NOVA_PAGES_ORIGIN || 'https://nova-x-ecosystem.pages.dev' }}
+          NOVA_PAGES_ORIGIN: ${{ vars.VEYLQON_LEGACY_PAGES_ORIGIN || vars.NOVA_PAGES_ORIGIN || 'https://nova-x-ecosystem.pages.dev' }}
         run: node --input-type=module -e "import {trustedHttpsOrigin} from './cloudflare/origins.js'; if (!trustedHttpsOrigin(process.env.NOVA_PAGES_ORIGIN)) { console.error('Invalid NOVA_PAGES_ORIGIN'); process.exit(1); }"
       - name: Bundle without publishing
         env:
-          NOVA_PAGES_ORIGIN: ${{ vars.NOVA_PAGES_ORIGIN || 'https://nova-x-ecosystem.pages.dev' }}
+          NOVA_PAGES_ORIGIN: ${{ vars.VEYLQON_LEGACY_PAGES_ORIGIN || vars.NOVA_PAGES_ORIGIN || 'https://nova-x-ecosystem.pages.dev' }}
         run: '"$RUNNER_TEMP/tools/node_modules/.bin/wrangler" deploy --config worker/wrangler.jsonc --dry-run --outdir "$RUNNER_TEMP/nova-worker" --var "APP_ORIGIN:$NOVA_PAGES_ORIGIN" --var "NOVA_PAGES_ORIGIN:$NOVA_PAGES_ORIGIN"'
       - name: Deploy API only
         if: inputs.deploy
         env:
-          NOVA_PAGES_ORIGIN: ${{ vars.NOVA_PAGES_ORIGIN || 'https://nova-x-ecosystem.pages.dev' }}
+          NOVA_PAGES_ORIGIN: ${{ vars.VEYLQON_LEGACY_PAGES_ORIGIN || vars.NOVA_PAGES_ORIGIN || 'https://nova-x-ecosystem.pages.dev' }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: '"$RUNNER_TEMP/tools/node_modules/.bin/wrangler" deploy --config worker/wrangler.jsonc --var "APP_ORIGIN:$NOVA_PAGES_ORIGIN" --var "NOVA_PAGES_ORIGIN:$NOVA_PAGES_ORIGIN"'

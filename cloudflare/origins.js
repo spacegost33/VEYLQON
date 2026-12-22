@@ -15,8 +15,17 @@ export function trustedHttpsOrigin(value) {
   return value;
 }
 
+// An absent setting may use its historical default. Conflicting aliases must
+// never select an origin, secret, or feature flag by accident.
+export function deploymentSetting(env, suffix, fallback) {
+  const next = env['VEYLQON_' + suffix];
+  const legacy = env['NOVA_' + suffix];
+  if (next !== undefined && legacy !== undefined && next !== legacy) return null;
+  return next !== undefined ? next : legacy !== undefined ? legacy : fallback;
+}
+
 export function bridgeOrigins(env = {}) {
-  const site = trustedHttpsOrigin(env.NOVA_PAGES_ORIGIN ?? defaultPagesOrigin);
-  const api = trustedHttpsOrigin(env.NOVA_API_ORIGIN ?? defaultApiOrigin);
+  const site = trustedHttpsOrigin(deploymentSetting(env, 'PAGES_ORIGIN', defaultPagesOrigin));
+  const api = trustedHttpsOrigin(deploymentSetting(env, 'API_ORIGIN', defaultApiOrigin));
   return site && api && site !== api ? {site, api} : null;
 }

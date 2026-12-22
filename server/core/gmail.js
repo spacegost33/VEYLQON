@@ -1,3 +1,4 @@
+import {deploymentSetting} from '../../cloudflare/origins.js';
 import { HttpError, assert } from './util.js';
 
 export const SEND_SCOPE = 'https://www.googleapis.com/auth/gmail.send';
@@ -84,7 +85,7 @@ async function accessToken(config) {
     };
     // Workers cannot share pending cross-invocation I/O promises. Completed
     // token/expiry strings are safe to reuse. Preserve Node's deduplication.
-    if (process.env.NOVA_WORKER_RUNTIME === 'true') return refresh();
+    if (['true',null].includes(deploymentSetting(process.env,'WORKER_RUNTIME'))) return refresh();
     if (!entry.pending) entry.pending = refresh().finally(() => { entry.pending = null; });
     return entry.pending;
 }

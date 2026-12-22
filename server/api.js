@@ -1,3 +1,4 @@
+import {deploymentSetting} from '../cloudflare/origins.js';
 import {pagesClientIP,configuredPagesOrigin} from './core/pages-bridge.js';
 import {createHash as shieldHash} from 'node:crypto';
 import { HttpError, assert, readJson } from './core/util.js';
@@ -32,7 +33,7 @@ import {paymentCapabilities} from '../web/core/payment-model.js';
 export async function dispatch({db,storage,req,res,send,path,url,method,rate,clientIP}) {
     if (path.startsWith('/api/')) {
         const pagesIP = pagesClientIP(req);
-        const ip = pagesIP || clientIP || ((process.env.RENDER === 'true' || process.env.NOVA_TRUST_LAST_PROXY==='true') ? (req.headers['x-forwarded-for'] || '').split(',').at(-1).trim() : req.socket.remoteAddress);
+        const ip = pagesIP || clientIP || ((process.env.RENDER === 'true' || deploymentSetting(process.env,'TRUST_LAST_PROXY')==='true') ? (req.headers['x-forwarded-for'] || '').split(',').at(-1).trim() : req.socket.remoteAddress);
         await rate('ip:' + ip, 300, 60000);
         if (!['GET', 'HEAD'].includes(method)) {
             const origin = req.headers.origin;

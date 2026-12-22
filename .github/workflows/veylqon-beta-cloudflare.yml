@@ -20,8 +20,8 @@ jobs:
       - run: npm install --prefix "$RUNNER_TEMP/tools" --no-audit --no-fund wrangler@4.176.2
       - name: Generate isolated beta config
         env:
-          BETA_DB: ${{ vars.NOVA_BETA_HYPERDRIVE_ID }}
-          BETA_SITE: ${{ vars.NOVA_BETA_PAGES_ORIGIN }}
+          BETA_DB: ${{ (vars.VEYLQON_BETA_HYPERDRIVE_ID || vars.NOVA_BETA_HYPERDRIVE_ID) }}
+          BETA_SITE: ${{ (vars.VEYLQON_BETA_PAGES_ORIGIN || vars.NOVA_BETA_PAGES_ORIGIN) }}
         run: |
           node --input-type=module <<'JS'
           import fs from 'node:fs';
@@ -31,7 +31,7 @@ jobs:
           if (site!=='https://veylqon-beta.pages.dev') throw Error('Wrong beta Pages origin');
           p.name='veylqon-beta-api';
           p.hyperdrive=[{binding:'HYPERDRIVE',id}];
-          p.vars={NOVA_WORKER_RUNTIME:'true',APP_ORIGIN:site,NOVA_PAGES_ORIGIN:site,NOVA_JOBS:'off'};
+          p.vars={VEYLQON_WORKER_RUNTIME:'true',APP_ORIGIN:site,VEYLQON_PAGES_ORIGIN:site,VEYLQON_JOBS:'off'};
           p.triggers={crons:[]};
           p.keep_vars=true;
           fs.writeFileSync('worker/wrangler.beta.json',JSON.stringify(p,null,2));
@@ -39,14 +39,14 @@ jobs:
       - name: Dry run beta Worker
         run: '"$RUNNER_TEMP/tools/node_modules/.bin/wrangler" deploy --config worker/wrangler.beta.json --dry-run --outdir "$RUNNER_TEMP/beta"'
       - name: Deploy beta Worker
-        if: vars.NOVA_BETA_DEPLOY_ENABLED == 'true'
+        if: (vars.VEYLQON_BETA_DEPLOY_ENABLED || vars.NOVA_BETA_DEPLOY_ENABLED) == 'true'
         env:
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_BETA_ACCOUNT_ID }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_BETA_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.VEYLQON_BETA_CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_BETA_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.VEYLQON_BETA_CLOUDFLARE_API_TOKEN || secrets.CLOUDFLARE_BETA_API_TOKEN }}
         run: '"$RUNNER_TEMP/tools/node_modules/.bin/wrangler" deploy --config worker/wrangler.beta.json'
       - name: Deploy beta Pages
-        if: vars.NOVA_BETA_DEPLOY_ENABLED == 'true'
+        if: (vars.VEYLQON_BETA_DEPLOY_ENABLED || vars.NOVA_BETA_DEPLOY_ENABLED) == 'true'
         env:
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_BETA_ACCOUNT_ID }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_BETA_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.VEYLQON_BETA_CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_BETA_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.VEYLQON_BETA_CLOUDFLARE_API_TOKEN || secrets.CLOUDFLARE_BETA_API_TOKEN }}
         run: '"$RUNNER_TEMP/tools/node_modules/.bin/wrangler" pages deploy dist-web --project-name=veylqon-beta --branch=beta --commit-dirty=true'

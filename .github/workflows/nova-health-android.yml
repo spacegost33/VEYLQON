@@ -69,9 +69,9 @@ jobs:
       - name: Generate native Android project
         env:
           AIR_WAKE_ENABLED: ${{ inputs.air_wake && '1' || '0' }}
-          EXPO_PUBLIC_API_ORIGIN: ${{ vars.NOVA_API_ORIGIN || 'https://nova-x-ecosystem.onrender.com' }}
-          EXPO_PUBLIC_SATELLITE_XYZ: ${{ vars.NOVA_SATELLITE_XYZ }}
-          EXPO_PUBLIC_SATELLITE_ATTRIBUTION: ${{ vars.NOVA_SATELLITE_ATTRIBUTION }}
+          EXPO_PUBLIC_API_ORIGIN: ${{ (github.ref == 'refs/heads/beta' && 'https://veylqon-beta-api.spacegostchess7.workers.dev') || vars.VEYLQON_API_ORIGIN || vars.NOVA_API_ORIGIN || 'https://nova-x-ecosystem.onrender.com' }}
+          EXPO_PUBLIC_SATELLITE_XYZ: ${{ vars.VEYLQON_SATELLITE_XYZ || vars.NOVA_SATELLITE_XYZ }}
+          EXPO_PUBLIC_SATELLITE_ATTRIBUTION: ${{ vars.VEYLQON_SATELLITE_ATTRIBUTION || vars.NOVA_SATELLITE_ATTRIBUTION }}
         run: npx expo prebuild --platform android --clean --no-install
 
       - name: Install release signing configuration
@@ -84,9 +84,9 @@ jobs:
 
       - name: Assemble signed release APK
         env:
-          EXPO_PUBLIC_API_ORIGIN: ${{ vars.NOVA_API_ORIGIN || 'https://nova-x-ecosystem.onrender.com' }}
-          EXPO_PUBLIC_SATELLITE_XYZ: ${{ vars.NOVA_SATELLITE_XYZ }}
-          EXPO_PUBLIC_SATELLITE_ATTRIBUTION: ${{ vars.NOVA_SATELLITE_ATTRIBUTION }}
+          EXPO_PUBLIC_API_ORIGIN: ${{ (github.ref == 'refs/heads/beta' && 'https://veylqon-beta-api.spacegostchess7.workers.dev') || vars.VEYLQON_API_ORIGIN || vars.NOVA_API_ORIGIN || 'https://nova-x-ecosystem.onrender.com' }}
+          EXPO_PUBLIC_SATELLITE_XYZ: ${{ vars.VEYLQON_SATELLITE_XYZ || vars.NOVA_SATELLITE_XYZ }}
+          EXPO_PUBLIC_SATELLITE_ATTRIBUTION: ${{ vars.VEYLQON_SATELLITE_ATTRIBUTION || vars.NOVA_SATELLITE_ATTRIBUTION }}
         run: |
           cd android
           chmod +x gradlew
@@ -104,7 +104,7 @@ jobs:
       - name: Upload signed APK
         uses: actions/upload-artifact@v4
         with:
-          name: nova-health-signed-apk
+          name: ${{ github.ref == 'refs/heads/beta' && 'veylqon-health-beta-signed-apk' || 'veylqon-health-production-signed-apk' }}
           path: apps/health-mobile/NOVA-Health-1.32.0.apk
           if-no-files-found: error
           retention-days: 14

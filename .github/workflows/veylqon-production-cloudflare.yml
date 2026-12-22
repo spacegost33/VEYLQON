@@ -1,0 +1,61 @@
+name: VEYLQON Production Cloudflare
+on:
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: Deploy new VEYLQON Worker and Pages (existing NOVA-X stays online)
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency: veylqon-production-deploy
+jobs:
+  production:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - run: node --import ./tests/test-env.mjs --test tests/pages-bridge.test.mjs tests/worker-v131.test.mjs tests/gmail.test.mjs tests/veylqon-env.test.mjs
+      - run: npm run web:stage
+      - run: npm install --prefix "$RUNNER_TEMP/tools" --no-audit --no-fund wrangler@4.176.2
+      - name: Generate new production Worker config
+        env:
+          PRODUCTION_DB: ${{ vars.VEYLQON_PRODUCTION_HYPERDRIVE_ID }}
+          BETA_DB: ${{ vars.VEYLQON_BETA_HYPERDRIVE_ID || vars.NOVA_BETA_HYPERDRIVE_ID }}
+          PRODUCTION_JOBS: ${{ vars.VEYLQON_PRODUCTION_JOBS_ENABLED }}
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          const p=JSON.parse(fs.readFileSync('worker/wrangler.jsonc','utf8'));
+          const id=process.env.PRODUCTION_DB;
+          if (!/^[a-f0-9]{32}$/i.test(id||'') || !/^[a-f0-9]{32}$/i.test(process.env.BETA_DB||'') || [p.hyperdrive[0].id,process.env.BETA_DB].map(v=>v.toLowerCase()).includes(id.toLowerCase())) throw Error('Expected NEW isolated production Hyperdrive, not legacy or beta');
+          const site='https://veylqon.pages.dev';
+          p.name='veylqon-api';
+          p.hyperdrive=[{binding:'HYPERDRIVE',id}];
+          // Production jobs stay off until the new database is initialized and verified.
+          p.vars={VEYLQON_WORKER_RUNTIME:'true',APP_ORIGIN:site,VEYLQON_PAGES_ORIGIN:site,VEYLQON_JOBS:process.env.PRODUCTION_JOBS==='true'?'on':'off'};
+          p.triggers={crons:['* * * * *']};
+          p.keep_vars=true;
+          fs.writeFileSync('worker/wrangler.veylqon-production.json',JSON.stringify(p,null,2));
+          JS
+      - name: Dry run VEYLQON Worker
+        run: '"$RUNNER_TEMP/tools/node_modules/.bin/wrangler" deploy --config worker/wrangler.veylqon-production.json --dry-run --outdir "$RUNNER_TEMP/production"'
+      - name: Deploy new VEYLQON Worker
+        if: inputs.deploy
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.VEYLQON_CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.VEYLQON_CLOUDFLARE_API_TOKEN }}
+        run: '"$RUNNER_TEMP/tools/node_modules/.bin/wrangler" deploy --config worker/wrangler.veylqon-production.json'
+      - name: Deploy new VEYLQON Pages
+        if: inputs.deploy
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.VEYLQON_CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.VEYLQON_CLOUDFLARE_API_TOKEN }}
+        run: '"$RUNNER_TEMP/tools/node_modules/.bin/wrangler" pages deploy dist-web --project-name=veylqon --branch=main --commit-dirty=true'

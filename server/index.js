@@ -1,3 +1,4 @@
+import {deploymentSetting} from '../cloudflare/origins.js';
 import {dispatch} from './api.js';
 import {pagesClientIP,pagesOrigin} from './core/pages-bridge.js';
 import {sharedLimiter,objectStore,reconcileFiles} from './core/platform.js';
@@ -60,14 +61,14 @@ export async function start(port = Number(process.env.PORT || 3000)) {
     await healthImportsSchema(db);
     await healthPrivacySchema(db);
     await healthClubsSchema(db);
-    if(process.env.NOVA_JOBS!=='off')await expireUnqualifiedClubs(db);
+    if(!['off',null].includes(deploymentSetting(process.env,'JOBS')))await expireUnqualifiedClubs(db);
     const limiter=await sharedLimiter(process.env.REDIS_URL,localRate), rate=limiter.check;
     const storage=await objectStore();
     let mirroring;
     function mirror(){
       if(storage&&!mirroring)mirroring=reconcileFiles(db,storage).catch(()=>console.warn('Object mirror pending retry')).finally(()=>{mirroring=null});
     }
-    const enableJobs=process.env.NOVA_JOBS!=='off';
+    const enableJobs=!['off',null].includes(deploymentSetting(process.env,'JOBS'));
     const server = http.createServer(async (req, res) => {
         res.setHeader('X-Content-Type-Options', 'nosniff');
         res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');

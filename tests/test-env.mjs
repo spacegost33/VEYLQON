@@ -6,3 +6,8 @@ for (const key of ['DATABASE_URL', 'GMAIL_SENDER', 'GMAIL_CLIENT_ID', 'GMAIL_CLI
     'GMAIL_REFRESH_TOKEN', 'APP_ORIGIN', 'ADMIN_EMAIL', 'ADMIN_BOOTSTRAP_PASSWORD']) delete process.env[key];
 
 for(const key of ['NOVA_PROXY_SECRET','NOVA_PAGES_ORIGIN','NOVA_API_ORIGIN','NOVA_API_ENABLED','NOVA_FILES_BUCKET','REDIS_URL','NOVA_TRUST_LAST_PROXY','NOVA_JOBS'])delete process.env[key];
+// Clear branded aliases too: tests never inherit real deployment settings.
+for (const suffix of ['PROXY_SECRET','PAGES_ORIGIN','API_ORIGIN','API_ENABLED','FILES_BUCKET','TRUST_LAST_PROXY','JOBS','WORKER_RUNTIME','ROUTING_ORIGIN']) {
+  delete process.env['VEYLQON_'+suffix];
+  delete process.env['NOVA_'+suffix];
+}
