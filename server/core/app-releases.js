@@ -1,4 +1,4 @@
-// One public release registry; no credentials or account information leave NOVA.
+// One public release registry; no credentials or account information leave VEYLQON.
 const repo='https://github.com/spacegost33/nova-x-ecosystem/releases/download/';
 const names={life:'NOVA-X-Life-OS',health:'NOVA-Health',learn:'NOVA-Learn',finance:'NOVA-Finance',pay:'NOVA-Pay',cloud:'NOVA-Cloud',connect:'NOVA-Connect',meet:'NOVA-Meet',store:'NOVA-Store',developer:'NOVA-Developer',ai:'NOVA-AI'};
 export function compareVersions(a,b){const x=a.split('.').map(Number),y=b.split('.').map(Number);for(let i=0;i<3;i++){if(x[i]!==y[i])return x[i]>y[i]?1:-1}return 0}

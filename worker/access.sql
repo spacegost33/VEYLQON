@@ -1,4 +1,4 @@
--- Run ONCE in the existing NOVA database as its owner after reviewing role and table names.
+-- Run ONCE in the existing VEYLQON database as its owner after reviewing role and table names.
 -- Replace the quoted placeholder with the dedicated, non-owner Hyperdrive login.
 BEGIN;
 CREATE SCHEMA IF NOT EXISTS nova_edge;
@@ -16,7 +16,7 @@ BEGIN
      OR EXISTS (SELECT 1 FROM pg_database WHERE datname=current_database() AND pg_get_userbyid(datdba)=target)
   THEN RAISE EXCEPTION 'Use an existing restricted login, not an owner or admin'; END IF;
   IF to_regclass('public.nx2_users') IS NULL OR to_regclass('public.nh_social_posts') IS NULL THEN
-    RAISE EXCEPTION 'Expected initialized NOVA-X schema';
+    RAISE EXCEPTION 'Expected initialized VEYLQON schema';
   END IF;
   EXECUTE format('GRANT USAGE ON SCHEMA public,nova_edge TO %I',target);
   EXECUTE format('GRANT SELECT,INSERT,UPDATE,DELETE ON nova_edge.limits TO %I',target);

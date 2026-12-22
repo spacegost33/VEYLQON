@@ -1,10 +1,12 @@
-**Account email** · [Set up the Gmail API for NOVA-X](docs/GMAIL-SETUP.md) before opening registration.
+**Account email** · [Set up the Gmail API for VEYLQON](docs/GMAIL-SETUP.md) before opening registration.
 
-# NOVA-X — Life OS web: main baseline 1
+# VEYLQON — Life OS web: main baseline 1
 
 Version `1.0.0-main.1` — **release candidate**, not a claim of production verification.
 
 This is the additive update to Developer + AI 1 for the existing `spacegost33/nova-x-ecosystem` repository, not the older `spacegost33/nova-x` project. It preserves the current deployment structure and database. See [main baseline release notes](docs/MAIN-BASELINE-1.md) for scope, known limitations and promotion steps. Earlier release history follows.
+
+**Rebrand compatibility:** VEYLQON is the new public name. Existing account IDs, database names, package IDs, deep links, deployment endpoints and published release asset paths retain their previous technical identifiers until a separate migration. Historical release notes use the name NOVA-X.
 
 ## Developer + AI 1 — latest alpha
 

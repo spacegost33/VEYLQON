@@ -131,7 +131,7 @@ export async function start(port = Number(process.env.PORT || 3000)) {
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
     const app = await start();
-    console.log(`NOVA-X listening on ${app.port} (${app.db.dialect})`);
+    console.log(`VEYLQON listening on ${app.port} (${app.db.dialect})`);
     for (const sig of ['SIGTERM', 'SIGINT'])
         process.once(sig, async () => { await app.close(); process.exit(0); });
 }

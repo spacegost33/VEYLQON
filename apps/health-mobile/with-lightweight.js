@@ -7,8 +7,8 @@ module.exports=config=>{
  });
  return withAppBuildGradle(config,c=>{
   if(c.modResults.language!=='groovy')throw Error('Expected Android Groovy project');
-  if(!c.modResults.contents.includes('// NOVA CPU runtime'))c.modResults.contents+=`
-// NOVA CPU runtime. Keep the generic loader and baseline ARMv8 fallback.
+  if(!c.modResults.contents.includes('// VEYLQON CPU runtime'))c.modResults.contents+=`
+// VEYLQON CPU runtime. Keep the generic loader and baseline ARMv8 fallback.
 // Skip the optional DSP assets on clean Expo prebuilds.
 tasks.matching { it.name == 'syncRNLlamaHtpAssets' }.configureEach { enabled = false }
 android {

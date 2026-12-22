@@ -30,10 +30,10 @@ export default async function healthPrivacy({db,path,method,user,send,body}){
   });return send({settings});
  }
  if(path==='/api/health/privacy/deletion'&&method==='GET'){
-  const r=(await db.query('SELECT requested_at,expires_at,status FROM nh_profile_deletion WHERE owner=?',[owner])).rows[0];return send({deletion:r||null,notice:'NOVA Health profile deletion is separate from your NOVA-X identity. Final erasure is not yet automated.'});
+  const r=(await db.query('SELECT requested_at,expires_at,status FROM nh_profile_deletion WHERE owner=?',[owner])).rows[0];return send({deletion:r||null,notice:'VEYLQON Health profile deletion is separate from your VEYLQON identity. Final erasure is not yet automated.'});
  }
  if(path==='/api/health/privacy/deletion'&&method==='POST'){
-  const b=await body();assert(b.confirm==='DELETE NOVA HEALTH'&&typeof b.password==='string','Type DELETE NOVA HEALTH and enter your password',400);
+  const b=await body();assert(['DELETE VEYLQON HEALTH','DELETE NOVA HEALTH'].includes(b.confirm)&&typeof b.password==='string','Type DELETE VEYLQON HEALTH and enter your password',400);
   const r=(await db.query('SELECT password FROM nx2_users WHERE id=?',[owner])).rows[0];assert(r&&await passwordMatches(b.password,r.password),'Reauthentication failed',403);
   const start=Date.now(),deadline=new Date(start+7*86400000).toISOString();
   await db.query(`INSERT INTO nh_profile_deletion(owner,requested_at,expires_at,status) VALUES(?,?,?,'pending') ON CONFLICT(owner) DO UPDATE SET requested_at=excluded.requested_at,expires_at=excluded.expires_at,status='pending'`,[owner,new Date(start).toISOString(),deadline]);

@@ -1,19 +1,19 @@
 {
   "expo": {
-    "name": "NOVA Health",
+    "name": "VEYLQON Health",
     "slug": "nova-health",
-    "version": "1.30.0",
+    "version": "1.32.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "scheme": "novahealth",
     "android": {
       "package": "com.novax.health",
-      "versionCode": 42,
+      "versionCode": 43,
       "allowBackup": false,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive.png",
-        "backgroundColor": "#0B1426"
+        "backgroundColor": "#20242E"
       },
       "permissions": [
         "android.permission.ACTIVITY_RECOGNITION",
@@ -35,6 +35,13 @@
     "plugins": [
       "./with-reminder.js",
       "expo-secure-store",
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Allow AIR to hear you when you tap the microphone.",
+          "speechRecognitionPermission": "Allow AIR to transcribe your voice commands and coach questions."
+        }
+      ],
       "expo-sqlite",
       [
         "expo-location",
@@ -64,9 +71,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Choose a photo to share with your NOVA Health community.",
-          "cameraPermission": false,
-          "microphonePermission": false
+          "photosPermission": "Choose a photo to share with your VEYLQON Health community.",
+          "cameraPermission": false
         }
       ],
       [
@@ -76,7 +82,8 @@
           "enableOpenCLAndHexagon": false
         }
       ],
-      "./with-lightweight.js"
+      "./with-lightweight.js",
+      "./with-air-wake.js"
     ],
     "extra": {
       "eas": {

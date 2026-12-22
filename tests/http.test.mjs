@@ -11,7 +11,7 @@ async function req(path, method = 'GET', data, cookie, extra = {}) { const r = a
 async function create(kind, data, cookie = A) { const r = await req('/api/records', 'POST', { kind, data }, cookie); assert.equal(r.status, 201, JSON.stringify(r.body)); return r.body; }
 before(async () => { app = await start(0); base = 'http://localhost:' + app.port; });
 after(async () => await app.close());
-test('health and PWA static files', async () => { assert.equal((await req('/health')).body.status, 'ok'); assert.equal((await req('/health')).body.version, '1.0.0-mobile.1'); assert.match((await req('/')).body, /NOVA-X/); assert.equal((await req('/manifest.webmanifest')).status, 200); assert.equal((await req('/server/index.js')).status, 404); });
+test('health and PWA static files', async () => { assert.equal((await req('/health')).body.status, 'ok'); assert.equal((await req('/health')).body.version, '1.0.0-mobile.1'); assert.match((await req('/')).body, /VEYLQON/); assert.equal((await req('/manifest.webmanifest')).status, 200); assert.equal((await req('/server/index.js')).status, 404); });
 test('register accounts and persist authenticated cookie', async () => { for (const [name, address] of [['Alice', 'alice@example.test'], ['Bob', 'bob@example.test'], ['Cara', 'cara@example.test']]) {
     const r = await req('/api/register', 'POST', { name, email: address, username:name.toLowerCase(),phone:'+91900000000'+['Alice','Bob','Cara'].indexOf(name),dob:'2000-01-01',gender:'Prefer not to say',password:'long-password-123',confirmPassword:'long-password-123',timezone:'Asia/Kolkata' });
     assert.equal(r.status, 200, JSON.stringify(r.body));
@@ -153,7 +153,7 @@ test('Learn 2: academic records, MCQ validation, linked assignments and path pro
  const q=await create('nl.questions',{title:'What is a process?',subject:subject.id,format:'MCQ',options:'Program in execution\nFile\nFolder\nCompiler',correctOption:1},B);
  const invalid=await req('/api/records','POST',{kind:'nl.questions',data:{title:'Bad options',subject:subject.id,format:'MCQ',options:'A\nA\nB\nC',correctOption:1}},B);assert.equal(invalid.status,400);
  assert.equal((await req('/api/records','POST',{kind:'nl.questions',data:{title:'Cross account',subject:subject.id}},C)).status,400);
- const task=await create('lo.tasks',{title:'Assignment task',due:'2026-12-24',project:'NOVA Learn'},B);const assignment=await create('nl.assignments',{title:'Assignment',subject:subject.id,task:task.id,due:'2026-12-24'},B);
+ const task=await create('lo.tasks',{title:'Assignment task',due:'2026-12-24',project:'VEYLQON Learn'},B);const assignment=await create('nl.assignments',{title:'Assignment',subject:subject.id,task:task.id,due:'2026-12-24'},B);
  assert.equal((await req('/api/records/'+assignment.id,'PATCH',{revision:0,data:{...assignment,done:true}},B)).status,200);
  const path=await create('nl.roadmaps',{title:'Python',steps:'One\nTwo',completed:1},B);assert.equal(path.completed,1);assert.match(path.steps,/\[x\] One/);
  const result=await create('nl.results',{title:'MCQ practice',subject:subject.id,date:'2026-12-08',mode:'MCQ',correct:2,total:3},B);assert.equal(result.correct,2);

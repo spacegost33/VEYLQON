@@ -1,4 +1,4 @@
-import {pagesClientIP,pagesOrigin} from './core/pages-bridge.js';
+import {pagesClientIP,configuredPagesOrigin} from './core/pages-bridge.js';
 import {createHash as shieldHash} from 'node:crypto';
 import { HttpError, assert, readJson } from './core/util.js';
 import { getUser, authRoutes, bootstrapAdmin } from './core/auth.js';
@@ -11,6 +11,7 @@ import meet from './products/meet/routes.js';
 import store from './products/store/routes.js';
 import developer, { externalApi } from './products/developer/routes.js';
 import ai from './products/ai/routes.js';
+import airDayPlan from './products/life/air-day-plan.js';
 import ecosystemRoutes from './core/ecosystem.js';
 import {getAppReleases} from './core/app-releases.js';
 import account from './products/account/routes.js';
@@ -35,10 +36,10 @@ export async function dispatch({db,storage,req,res,send,path,url,method,rate,cli
         await rate('ip:' + ip, 300, 60000);
         if (!['GET', 'HEAD'].includes(method)) {
             const origin = req.headers.origin;
-            if (clientIP && origin) assert(pagesIP && origin === pagesOrigin, 'Cross-origin request rejected',403);
+            if (clientIP && origin) assert(pagesIP && origin === configuredPagesOrigin(), 'Cross-origin request rejected',403);
             if (origin) {
                 const expected = process.env.APP_ORIGIN || `${process.env.NODE_ENV === 'production' ? 'https' : 'http'}://${req.headers.host}`;
-                assert(origin === expected || (pagesIP && origin === pagesOrigin), 'Cross-origin request rejected', 403);
+                assert(origin === expected || (pagesIP && origin === configuredPagesOrigin()), 'Cross-origin request rejected', 403);
             }
             assert(req.headers['sec-fetch-site'] !== 'cross-site', 'Cross-site request rejected', 403);
         }
@@ -49,7 +50,7 @@ export async function dispatch({db,storage,req,res,send,path,url,method,rate,cli
         if(path==='/api/app-releases'&&method==='GET')return send(await getAppReleases());
         const user = await getUser(db, req), ctx = { db, store:storage, req, res, path, method, url, user, send, body: async () => {
             const auth=/^\/api\/(auth\/|(?:mobile\/)?(?:register|login)$)/.test(path);
-            const data=await readJson(req,auth?65536:undefined);
+            const data=await readJson(req,auth?65536:['/api/ai/life-draft','/api/ai/air-intent'].includes(path)?8192:undefined);
             if(auth){
                 const account=String(data.identifier??data.email??user?.id??'').trim().toLowerCase().replace(/^@/,'');
                 if(account)await rate('identity:'+path+':'+shieldHash('sha256').update(account).digest('hex'),12,900000);
@@ -61,13 +62,13 @@ export async function dispatch({db,storage,req,res,send,path,url,method,rate,cli
         if (await authRoutes(ctx))
             return;
         assert(user, 'Sign in required', 401);
-        if(user.emailRequired&&!user.emailVerified)assert(path.startsWith('/api/account/'),'Verify your email before using NOVA services',403);
+        if(user.emailRequired&&!user.emailVerified)assert(path.startsWith('/api/account/'),'Verify your email before using VEYLQON services',403);
         if(path==='/api/pay/capabilities'&&method==='GET')return send(paymentCapabilities());
         if(path==='/api/records'&&method==='GET')await finishHolidays(db);
         if(path==='/api/notifications/test') await rate('push-test:'+user.id,3,60000);
-        if (path === '/api/ai/chat' || (method==='POST'&&path.startsWith('/api/health/coach/conversations/')&&path.endsWith('/turns')))
+        if (['/api/ai/chat','/api/ai/life-draft','/api/ai/air-intent'].includes(path) || (method==='POST'&&path.startsWith('/api/health/coach/conversations/')&&path.endsWith('/turns')))
             await rate('ai:' + user.id, 8, 60000);
-        for (const handler of [globalEvents, healthPrivacy, healthImports, healthSafety, healthCalendar, healthCoach, healthInbox, athletes, healthClubs, healthRoutes, healthSocial, ecosystemRoutes, holidayRoutes, notificationRoutes, recordsRoutes, cloud, connect, meet, store, developer, ai, account, admin])
+        for (const handler of [globalEvents, healthPrivacy, healthImports, healthSafety, healthCalendar, healthCoach, healthInbox, athletes, healthClubs, healthRoutes, healthSocial, ecosystemRoutes, holidayRoutes, notificationRoutes, airDayPlan, recordsRoutes, cloud, connect, meet, store, developer, ai, account, admin])
             if (await handler(ctx))
                 return;
         throw new HttpError(404, 'Endpoint not found');

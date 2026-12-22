@@ -45,15 +45,17 @@ function failure(step, status, reason) {
 async function post(url, headers, body, step) {
     let response, data;
     try {
-        response = await fetch(url, { method: 'POST', headers, body, redirect: 'error',
+        response = await fetch(url, { method: 'POST', headers, body, redirect: 'manual',
             signal: AbortSignal.timeout(timeout) });
         data = await response.json().catch(() => null);
     } catch (error) {
-        console.error('GMAIL_NETWORK_DIAGNOSTIC',
-            step,
-            error?.name || 'UnknownError');
+        const name = ['TypeError', 'AbortError', 'TimeoutError', 'Error'].includes(error?.name) ? error.name : 'UnknownError';
+        console.error('GMAIL_NETWORK_DIAGNOSTIC', step, name);
         failure(step);
     }
+    // 'manual' works even on older Cloudflare compatibility dates, unlike
+    // redirect:'error'. Never follow redirects carrying credentials or mail.
+    if (response.status >= 300 && response.status < 400) failure(step, response.status);
     if (response.status === 401 && step === 'send') return null;
     if (!response.ok || !data) failure(step, response.status, data?.error?.errors?.[0]?.reason ?? data?.error);
     return data;
@@ -69,17 +71,21 @@ async function accessToken(config) {
     }
     const entry = cache;
     if (entry.until > Date.now()) return entry.token;
-    if (!entry.pending) {
+    const refresh = () => {
         const body = new URLSearchParams({ client_id, client_secret, refresh_token, grant_type: 'refresh_token' });
-        entry.pending = post(TOKEN_ENDPOINT, { 'Content-Type': 'application/x-www-form-urlencoded' }, body, 'refresh')
+        return post(TOKEN_ENDPOINT, { 'Content-Type': 'application/x-www-form-urlencoded' }, body, 'refresh')
             .then(data => {
                 if (!data.access_token || !(Number(data.expires_in) > 0)
                     || (data.scope && !data.scope.split(' ').includes(SEND_SCOPE))) failure('refresh', 'invalid token response');
                 entry.token = data.access_token;
                 entry.until = Date.now() + (data.expires_in - 60) * 1000;
                 return entry.token;
-            }).finally(() => { entry.pending = null; });
-    }
+            });
+    };
+    // Workers cannot share pending cross-invocation I/O promises. Completed
+    // token/expiry strings are safe to reuse. Preserve Node's deduplication.
+    if (process.env.NOVA_WORKER_RUNTIME === 'true') return refresh();
+    if (!entry.pending) entry.pending = refresh().finally(() => { entry.pending = null; });
     return entry.pending;
 }
 
@@ -88,7 +94,7 @@ function encodeMessage(sender, to, subject, text) {
     assert(typeof subject === 'string' && /^[\x20-\x7e]{1,120}$/.test(subject), 'Invalid subject');
     const content = Buffer.from(text, 'utf8').toString('base64').match(/.{1,76}/g).join('\r\n');
     const mime = [
-        'From: NOVA-X <' + sender + '>', 'To: ' + to, 'Subject: ' + subject,
+        'From: VEYLQON <' + sender + '>', 'To: ' + to, 'Subject: ' + subject,
         'Date: ' + new Date().toUTCString(), 'MIME-Version: 1.0',
         'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', content, ''
     ].join('\r\n');

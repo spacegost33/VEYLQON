@@ -8,7 +8,7 @@ export function learningReport(get,from,to,today){
  if(!valid(from)||!valid(to)||from>to||to>today)throw Error('Choose valid dates ending no later than today.');
  const count=Math.round((Date.parse(to)-Date.parse(from))/86400000)+1;if(count>366)throw Error('Choose at most 366 days.');
  const rows=Array.from({length:count},(_,i)=>({date:dayAdd(from,i),studyMinutes:0,practiceMinutes:0,attempts:0,correct:0,questions:0,mcqCorrect:0,mcqQuestions:0})),map=new Map(rows.map(r=>[r.date,r]));
- const tasks=get('lo.tasks'),learnTaskIds=new Set(tasks.filter(t=>t.project==='NOVA Learn').map(t=>t.id));
+ const tasks=get('lo.tasks'),learnTaskIds=new Set(tasks.filter(t=>['VEYLQON Learn','NOVA Learn'].includes(t.project)).map(t=>t.id));
  for(const f of get('lo.focus'))if(f.mode!=='Break'&&learnTaskIds.has(f.task)&&map.has(f.date))map.get(f.date).studyMinutes+=num(f.minutes);
  const results=get('nl.results').filter(r=>map.has(r.date));for(const r of results){const d=map.get(r.date),total=num(r.total),correct=Math.min(total,num(r.correct));d.practiceMinutes+=num(r.minutes);d.attempts++;d.questions+=total;d.correct+=correct;if(r.mode==='MCQ'){d.mcqCorrect+=correct;d.mcqQuestions+=total;}}
  const totals=Object.fromEntries(Object.keys(rows[0]).filter(k=>k!=='date').map(k=>[k,rows.reduce((a,r)=>a+r[k],0)]));

@@ -58,3 +58,41 @@ test('Render HTTP origin policy accepts authenticated Pages writes and preserves
     delete process.env.NOVA_PROXY_SECRET;
   }
 });
+
+test('Explicit custom HTTPS site and API bind only the selected project and upstream',async()=>{
+  const site='https://app.veylqon.example',api='https://api.veylqon.example';
+  const env={NOVA_PAGES_ORIGIN:site,NOVA_API_ORIGIN:api,NOVA_PROXY_SECRET:secret};
+  const req=new Request(site+'/api/session?q=1',{headers:{'CF-Connecting-IP':'192.0.2.1','X-Nova-Proxy-Secret':'spoof',Host:'attacker.example','X-Forwarded-Host':'attacker.example'}});
+  const result=await forward({request:req,env},async(url,opts)=>{
+    assert.equal(url.href,api+'/api/session?q=1');
+    assert.equal(opts.headers.get('X-Nova-Proxy-Secret'),secret);
+    assert.equal(opts.headers.get('Host'),null);
+    assert.equal(opts.headers.get('X-Forwarded-Host'),null);
+    return new Response('{}');
+  });
+  assert.equal(result.status,200);
+  const noCall=()=>assert.fail('unexpected upstream');
+  assert.equal((await forward({request:request(),env},noCall)).status,403);
+  assert.equal((await forward({request:new Request(site+'/api/logout',{method:'POST',headers:{Origin:pagesOrigin,'CF-Connecting-IP':'192.0.2.1'}}),env},noCall)).status,403);
+  for(const value of ['','http://api.example','https://user@api.example','https://api.example/path','https://api.example/','https://api.example#x','https://api.example?x','https://127.0.0.1','https://[::1]','https://2130706433','https://local','https://api.local','https://api.example:444','https://*.example',site]){
+    assert.equal((await forward({request:req,env:{...env,NOVA_API_ORIGIN:value}},noCall)).status,503,value);
+  }
+  assert.equal((await forward({request:req,env:{...env,NOVA_PAGES_ORIGIN:'*'}},noCall)).status,503);
+});
+
+test('Configured Pages origin requires verified bridge credentials for Render, without replacing direct Render origin',async()=>{
+  const {start}=await import('../server/index.js');
+  const site='https://app.veylqon.example',direct='https://nova-x-ecosystem.onrender.com';
+  process.env.APP_ORIGIN=direct;process.env.NOVA_PAGES_ORIGIN=site;process.env.NOVA_PROXY_SECRET=secret;
+  const app=await start(0);
+  try{
+    const base='http://127.0.0.1:'+app.port;
+    const headers={'X-Nova-Proxy-Secret':secret,'X-Nova-Client-IP':'192.0.2.1'};
+    const logout=(origin,extra={})=>fetch(base+'/api/logout',{method:'POST',headers:{Origin:origin,...extra}});
+    assert.equal((await logout(site,headers)).status,200);
+    assert.equal((await logout(site)).status,403);
+    assert.equal((await logout(site,{...headers,'X-Nova-Proxy-Secret':'b'.repeat(64)})).status,403);
+    assert.equal((await logout(pagesOrigin,headers)).status,403);
+    assert.equal((await logout(direct)).status,200);
+  }finally{await app.close();delete process.env.APP_ORIGIN;delete process.env.NOVA_PAGES_ORIGIN;delete process.env.NOVA_PROXY_SECRET;}
+});

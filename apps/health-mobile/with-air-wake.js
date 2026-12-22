@@ -1,0 +1,37 @@
+const {withMainApplication,withAndroidManifest,withAppBuildGradle,AndroidConfig}=require('expo/config-plugins');
+const fs=require('node:fs'),path=require('node:path');
+module.exports=config=>{
+ if(process.env.AIR_WAKE_ENABLED!=='1') return config;
+ const src=path.join(__dirname,'air-wake-assets');
+ const files=['sherpa-onnx.aar','encoder.onnx','decoder.onnx','joiner.onnx','tokens.txt','keywords.txt','sherpa-license.txt','onnx-license.txt','onnx-notices.txt','model-readme.txt'];
+ for(const f of files)if(!fs.existsSync(path.join(src,f)))throw Error('AIR wake enabled but missing verified asset '+f);
+ config=AndroidConfig.Permissions.withPermissions(config,['android.permission.RECORD_AUDIO','android.permission.FOREGROUND_SERVICE','android.permission.FOREGROUND_SERVICE_MICROPHONE','android.permission.POST_NOTIFICATIONS']);
+ config=withAndroidManifest(config,c=>{
+   const app=c.modResults.manifest.application[0];app.service??=[];
+   if(!app.service.some(x=>x.$['android:name']==='.AirWakeService'))app.service.push({$:{'android:name':'.AirWakeService','android:exported':'false','android:foregroundServiceType':'microphone','android:stopWithTask':'true'}});
+   return c;
+ });
+ config=withAppBuildGradle(config,c=>{
+   const libs=path.join(c.modRequest.platformProjectRoot,'app/libs');fs.mkdirSync(libs,{recursive:true});fs.copyFileSync(path.join(src,'sherpa-onnx.aar'),path.join(libs,'sherpa-onnx.aar'));
+   const dst=path.join(c.modRequest.platformProjectRoot,'app/src/main/assets/air-kws');fs.mkdirSync(dst,{recursive:true});
+   for(const f of files.slice(1))fs.copyFileSync(path.join(src,f),path.join(dst,f));
+   if(!c.modResults.contents.includes('libs/sherpa-onnx.aar'))c.modResults.contents+=`
+// AIR optional keyword JNI uses only libonnxruntime and libsherpa-onnx-jni.
+// Inspected official ARM64 DT_NEEDED dependencies; no C API libraries needed.
+dependencies { implementation files('libs/sherpa-onnx.aar') }
+android { packagingOptions { jniLibs { excludes += ['**/libsherpa-onnx-c-api.so', '**/libsherpa-onnx-cxx-api.so'] } } }
+`;
+   const proguard=path.join(c.modRequest.platformProjectRoot,'app/proguard-rules.pro');
+   const keep='-keep class com.k2fsa.sherpa.onnx.** { *; }';
+   if(!fs.existsSync(proguard)||!fs.readFileSync(proguard,'utf8').includes(keep))fs.appendFileSync(proguard,'\n'+keep+'\n');
+   return c;
+ });
+ return withMainApplication(config,c=>{
+   const key='PackageList(this).packages.apply {';
+   if(!c.modResults.contents.includes(key))throw Error('Unexpected Expo MainApplication');
+   if(!c.modResults.contents.includes('add(AirWakePackage())'))c.modResults.contents=c.modResults.contents.replace(key,key+'\n          add(AirWakePackage())');
+   const dir=path.join(c.modRequest.platformProjectRoot,'app/src/main/java/com/novax/health');fs.mkdirSync(dir,{recursive:true});
+   fs.copyFileSync(path.join(__dirname,'native/AirWake.kt'),path.join(dir,'AirWake.kt'));
+   return c;
+ });
+};

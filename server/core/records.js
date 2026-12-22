@@ -173,7 +173,7 @@ async function saveFocusSession(db,owner,b,kind='lo.focus'){
         if(kind==='nh.workouts')assert(data.source==='Camera'&&data.reps>0&&data.sets===1&&!data.setDetails,'Camera repetition session required');
         const count=await tx.query('SELECT COUNT(*) AS n FROM nx2_records WHERE owner=?',[owner]);assert(Number(count.rows[0].n)<5000,'Record quota reached',409);
         await tx.query('INSERT INTO nx2_records(id,owner,kind,data,created,updated,revision,deleted) VALUES(?,?,?,?,?,?,0,0)',[id,owner,kind,JSON.stringify(data),stamp,stamp]);
-        if(kind==='nh.activities'){
+        if(kind==='nh.activities' && b.privateOnly!==true){
             const profile=(await tx.query('SELECT visibility FROM nh_athlete_profiles WHERE owner=?',[owner])).rows[0]?.visibility||'Public';
             const pref=await effectiveHealthPrivacy(tx,owner);
             const rank={'Only Me':0,Followers:1,Public:2},audience=Object.hasOwn(rank,pref.activity_visibility)&&rank[pref.activity_visibility]<rank[profile]?pref.activity_visibility:profile;

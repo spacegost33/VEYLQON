@@ -7,7 +7,7 @@ import { authorize } from '../scripts/setup-gmail.mjs';
 import { start } from '../server/index.js';
 import { codeHash } from '../server/core/identity.js';
 
-const sample = { to: 'someone+test@example.test', subject: 'NOVA-X', text: 'Hello, Bengaluru! ನಮಸ್ಕಾರ' };
+const sample = { to: 'someone+test@example.test', subject: 'VEYLQON', text: 'Hello, Bengaluru! ನಮಸ್ಕಾರ' };
 test('configuration requires all four Gmail settings and a canonical HTTPS origin', t => {
     const { config } = mockGoogle(t);
     assert.equal(mailReady(), true);
@@ -27,7 +27,33 @@ test('Gmail preserves UTF-8 and shares one refresh across concurrent sends', asy
     await Promise.all([sendMail(sample), sendMail(sample), sendMail(sample)]);
     assert.equal(g.refreshes, 1);
     assert.equal(g.messages.length, 3);
-    assert.deepEqual(g.messages[0], { ...sample, from: 'NOVA-X <demo.sender@gmail.com>' });
+    assert.deepEqual(g.messages[0], { ...sample, from: 'VEYLQON <demo.sender@gmail.com>' });
+});
+
+test('Workers never share an in-flight refresh between invocations', async t => {
+    const g=mockGoogle(t), previous=process.env.NOVA_WORKER_RUNTIME;
+    process.env.NOVA_WORKER_RUNTIME='true';
+    t.after(()=>{if(previous===undefined)delete process.env.NOVA_WORKER_RUNTIME;else process.env.NOVA_WORKER_RUNTIME=previous;});
+    let release;
+    const barrier=new Promise(resolve=>{release=resolve;});
+    g.onRefresh=async()=>{if(g.refreshes===3)release();await barrier;return Response.json({access_token:'mock-3',scope:SEND_SCOPE,expires_in:3600});};
+    await Promise.all([sendMail(sample),sendMail(sample),sendMail(sample)]);
+    assert.equal(g.refreshes,3);
+    assert.equal(g.messages.length,3);
+    await sendMail(sample);
+    assert.equal(g.refreshes,3); // only completed token values are shared
+});
+
+test('OAuth and Gmail redirects fail closed without revealing destination or resubmitting', async t => {
+    const g=mockGoogle(t),logs=t.mock.method(console,'error',()=>{});
+    g.onRefresh=()=>new Response('',{status:302,headers:{Location:'https://host.invalid/private'}});
+    await assert.rejects(sendMail(sample),{status:503});
+    assert.equal(g.calls,0);
+    g.onRefresh=null;
+    g.onSend=()=>new Response('',{status:307,headers:{Location:'https://host.invalid/mail'}});
+    await assert.rejects(sendMail(sample),{status:503});
+    assert.equal(g.calls,1);
+    assert.doesNotMatch(JSON.stringify(logs.mock.calls),/host.invalid|dummy-client-secret/);
 });
 
 test('reject multi-address and injected headers before submitting any request', async t => {

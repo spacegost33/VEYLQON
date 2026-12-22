@@ -4,10 +4,11 @@
   "workers_dev": true,
   "preview_urls": false,
   "compatibility_date": "2025-12-01",
-  "compatibility_flags": ["nodejs_compat","nodejs_compat_populate_process_env"],
+  "compatibility_flags": ["nodejs_compat","nodejs_compat_populate_process_env","fetch_redirect_error"],
   "keep_vars": true,
+  "observability": {"enabled": true, "head_sampling_rate": 1},
   "define": {"process.env.NODE_ENV": "\"production\""},
-  "vars": {"APP_ORIGIN":"https://nova-x-ecosystem.pages.dev"},
+  "vars": {"NOVA_WORKER_RUNTIME":"true","APP_ORIGIN":"https://nova-x-ecosystem.pages.dev"},
   "hyperdrive": [{"binding":"HYPERDRIVE","id":"e8289b65af99465398f93de858155ce0"}],
   "triggers": {"crons":["* * * * *"]}
 }

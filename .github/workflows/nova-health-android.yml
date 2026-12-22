@@ -1,8 +1,13 @@
 
-name: NOVA Health Android APK
+name: VEYLQON Health Android APK
 
 on:
   workflow_dispatch:
+    inputs:
+      air_wake:
+        description: Build optional local AIR wake detector (80 MB gate still applies)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -54,8 +59,16 @@ jobs:
       - name: Run mobile tests
         run: npm test
 
+      - name: Prepare pinned AIR wake model and runtime
+        if: inputs.air_wake
+        run: |
+          python3 -m venv "${RUNNER_TEMP}/air-wake-venv"
+          "${RUNNER_TEMP}/air-wake-venv/bin/pip" install --disable-pip-version-check sentencepiece==0.2.0
+          "${RUNNER_TEMP}/air-wake-venv/bin/python" scripts/prepare-air-wake.py
+
       - name: Generate native Android project
         env:
+          AIR_WAKE_ENABLED: ${{ inputs.air_wake && '1' || '0' }}
           EXPO_PUBLIC_API_ORIGIN: ${{ vars.NOVA_API_ORIGIN || 'https://nova-x-ecosystem.onrender.com' }}
           EXPO_PUBLIC_SATELLITE_XYZ: ${{ vars.NOVA_SATELLITE_XYZ }}
           EXPO_PUBLIC_SATELLITE_ATTRIBUTION: ${{ vars.NOVA_SATELLITE_ATTRIBUTION }}
@@ -83,16 +96,15 @@ jobs:
         run: |
           apk=android/app/build/outputs/apk/release/app-release.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$apk"
-          cp "$apk" NOVA-Health-1.30.0.apk
+          cp "$apk" NOVA-Health-1.32.0.apk
+
+      - name: Enforce 80 MB limit and check native runtime
+        run: python3 ../../scripts/inspect-health-apk.py NOVA-Health-1.32.0.apk
 
       - name: Upload signed APK
         uses: actions/upload-artifact@v4
         with:
           name: nova-health-signed-apk
-          path: apps/health-mobile/NOVA-Health-1.30.0.apk
+          path: apps/health-mobile/NOVA-Health-1.32.0.apk
           if-no-files-found: error
           retention-days: 14
-
-
-      - name: Enforce 80 MB limit and check native runtime
-        run: python3 ../../scripts/inspect-health-apk.py NOVA-Health-1.30.0.apk

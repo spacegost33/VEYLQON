@@ -37,8 +37,8 @@ export async function issueMailToken(db, user, kind) {
     const link = process.env.APP_ORIGIN + '/#' + (verify ? 'verify-email' : 'reset-password') + '/' + token;
     await deliver(db, tokenHash, {
         to: user.email,
-        subject: verify ? 'Verify your NOVA-X email' : 'Reset your NOVA-X password',
-        text: (verify ? 'Verify your NOVA-X email' : 'Reset your NOVA-X password') +
+        subject: verify ? 'Verify your VEYLQON email' : 'Reset your VEYLQON password',
+        text: (verify ? 'Verify your VEYLQON email' : 'Reset your VEYLQON password') +
             ' using this link within 30 minutes.\r\n\r\n' + link +
             '\r\n\r\nIf you did not request this email, you can ignore it.'
     });
@@ -62,7 +62,7 @@ export async function issueMobileCode(db, user, kind='verify-code') {
         // Invalidate any older link for the same purpose.
         await tx.query('DELETE FROM nx2_mail_tokens WHERE owner=? AND kind=?',[user.id,kind==='reset-code'?'reset':'verify']);
     });
-    await deliver(db,hash,{to:user.email,subject:kind==='reset-code'?'Your NOVA-X recovery code':'Your NOVA-X verification code',text:'Your NOVA-X '+(kind==='reset-code'?'password recovery':'email verification')+' code is '+code+'. It expires in 5 minutes. Do not share this code. If you did not request this, ignore this email.'});
+    await deliver(db,hash,{to:user.email,subject:kind==='reset-code'?'Your VEYLQON recovery code':'Your VEYLQON verification code',text:'Your VEYLQON '+(kind==='reset-code'?'password recovery':'email verification')+' code is '+code+'. It expires in 5 minutes. Do not share this code. If you did not request this, ignore this email.'});
     return {expiresAt:expires,resendAt:new Date(time+60000).toISOString()};
 }
 export async function redeemCode(db,owner,kind,code,apply) {

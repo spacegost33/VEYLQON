@@ -4,9 +4,9 @@ import {readFileSync} from 'node:fs';
 const source=readFileSync(new URL('../apps/life-os-mobile/App.js',import.meta.url),'utf8');
 const app=JSON.parse(readFileSync(new URL('../apps/life-os-mobile/app.json',import.meta.url)));
 const pkg=JSON.parse(readFileSync(new URL('../apps/life-os-mobile/package.json',import.meta.url)));
-test('Life OS v0.1.3 retains package identity and increments Android code',()=>{
- assert.equal(app.expo.version,'0.1.3');assert.equal(pkg.version,'0.1.3');
- assert.equal(app.expo.android.versionCode,4);assert.equal(app.expo.android.package,'com.novax.lifeos');
+test('VEYLQON Life OS v0.1.4 retains package identity and increments Android code',()=>{
+ assert.equal(app.expo.version,'0.1.4');assert.equal(pkg.version,'0.1.4');
+ assert.equal(app.expo.android.versionCode,5);assert.equal(app.expo.android.package,'com.novax.lifeos');
 });
 test('Chronos handles empty and invalid date filters without constructing an invalid month',()=>{
  assert.match(source,/parseDay\(selected\)\|\|new Date\(\)/);

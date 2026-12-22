@@ -1,5 +1,5 @@
 import {dispatch} from '../server/api.js';
-import {pagesClientIP,pagesOrigin} from '../server/core/pages-bridge.js';
+import {pagesClientIP,configuredPagesOrigin} from '../server/core/pages-bridge.js';
 import {finishHolidays} from '../server/core/holidays.js';
 import {dispatchReminders} from '../server/core/notifications.js';
 import {expireUnqualifiedClubs} from '../server/products/health/clubs.js';
@@ -7,7 +7,7 @@ import {mailReady,validMailbox} from '../server/core/gmail.js';
 import {isIP} from 'node:net';
 import {withDatabase,limiter} from './db.mjs';
 
-const version='1.31.0';
+const version='1.32.0';
 const baseHeaders={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff',
   'Referrer-Policy':'strict-origin-when-cross-origin','X-Frame-Options':'DENY',
   'Strict-Transport-Security':'max-age=31536000','Content-Security-Policy':"default-src 'none'; frame-ancestors 'none'"};
@@ -50,9 +50,14 @@ export async function serve(request,env,open=withDatabase){
     const ip=request.headers.get('cf-connecting-ip');
     const proxy=pagesClientIP(incoming(request,url,ip));
     if(!proxy&&(!ip||!isIP(ip)))return json({error:'Missing client address'},403);
-    if(!proxy && (request.headers.has('cookie')||request.headers.has('origin')))return json({error:'Use NOVA-X Pages for web access'},403);
-    if(process.env.NODE_ENV!=='production'||process.env.APP_ORIGIN!==pagesOrigin)
+    if(!proxy && (request.headers.has('cookie')||request.headers.has('origin')))return json({error:'Use VEYLQON Pages for web access'},403);
+    if(process.env.NODE_ENV!=='production'||process.env.APP_ORIGIN!==configuredPagesOrigin(env.NOVA_PAGES_ORIGIN))
       return json({error:'Check production configuration'},503);
+    // The runtime binding and process.env must select the same trusted site.
+    if(configuredPagesOrigin(env.NOVA_PAGES_ORIGIN)!==configuredPagesOrigin())
+      return json({error:'Check production configuration'},503);
+    if(proxy && request.headers.has('origin') && request.headers.get('origin')!==configuredPagesOrigin())
+      return json({error:'Cross-origin request rejected'},403);
     if(path==='/health'||path==='/ready'){
       return await open(env,async db=>{
         await db.query('SELECT 1');
@@ -88,7 +93,7 @@ export async function serve(request,env,open=withDatabase){
     return await open(env,db=>handle(request,db,proxy||ip));
   }catch(e){
     if(e.status>=400&&e.status<=499)return json({error:e.message},e.status);
-    console.error('NOVA API failure',/^[0-9A-Z_]{3,24}$/.test(e.code||'')?e.code:'internal');
+    console.error('VEYLQON API failure',/^[0-9A-Z_]{3,24}$/.test(e.code||'')?e.code:'internal');
     return json({error:'Service temporarily unavailable'},503);
   }
 }

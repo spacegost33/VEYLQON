@@ -6,7 +6,7 @@ export async function isAdmin(db, user) { return !!user && !!(await db.query('SE
 export async function bootstrapAdmin(db) { const address = process.env.ADMIN_EMAIL, pass = process.env.ADMIN_BOOTSTRAP_PASSWORD; if (!address || !pass)
     return; const normalized = email(address); assert(pass.length >= 12 && pass.length <= 128, 'ADMIN_BOOTSTRAP_PASSWORD must be 12–128 characters'); let row = (await db.query('SELECT * FROM nx2_users WHERE email=?', [normalized])).rows[0]; if (!row) {
     row = { id: uuid() };
-    await db.query('INSERT INTO nx2_users(id,email,password,name,created) VALUES(?,?,?,?,?)', [row.id, normalized, await passwordHash(pass), 'NOVA Administrator', now()]);
+    await db.query('INSERT INTO nx2_users(id,email,password,name,created) VALUES(?,?,?,?,?)', [row.id, normalized, await passwordHash(pass), 'VEYLQON Administrator', now()]);
 }
 else {
     assert(await passwordMatches(pass, row.password), 'Admin bootstrap password does not match existing account', 403);

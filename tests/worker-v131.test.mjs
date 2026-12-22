@@ -53,3 +53,25 @@ test('Production fails closed before activation, rejects spoofed headers and che
  assert.equal((await serve(request('/test-auth'),env,deny)).status,404);
  assert.equal((await serve(request('/health'),env,(_,fn)=>fn({query:async()=>({})}))).status,200);
 });
+
+test('Worker accepts explicit Pages origin only when the deployment configuration is consistent',async()=>{
+ const site='https://app.veylqon.example';
+ const old={node:process.env.NODE_ENV,app:process.env.APP_ORIGIN,pages:process.env.NOVA_PAGES_ORIGIN,proxy:process.env.NOVA_PROXY_SECRET};
+ process.env.NODE_ENV='production';process.env.APP_ORIGIN=site;process.env.NOVA_PAGES_ORIGIN=site;process.env.NOVA_PROXY_SECRET=secret;
+ const env={NOVA_PAGES_ORIGIN:site};
+ const check=(_,fn)=>fn({query:async()=>({})});
+ const deny=()=>assert.fail('unexpected database use');
+ try{
+   assert.equal((await serve(request('/health'),env,check)).status,200);
+   const headers={'x-nova-proxy-secret':secret,'x-nova-client-ip':ip,origin:pagesOrigin};
+   assert.equal((await serve(request('/health',{headers}),env,deny)).status,403);
+   assert.equal((await serve(request('/health',{headers:{...headers,origin:site}}),env,check)).status,200);
+   assert.equal((await serve(request('/health',{headers:{Origin:site}}),env,deny)).status,403);
+   assert.equal((await serve(request('/health'),{NOVA_PAGES_ORIGIN:pagesOrigin},deny)).status,503);
+   process.env.APP_ORIGIN=pagesOrigin;
+   assert.equal((await serve(request('/health'),env,deny)).status,503);
+ }finally{
+   for(const [k,v] of [['NODE_ENV',old.node],['APP_ORIGIN',old.app],['NOVA_PAGES_ORIGIN',old.pages],['NOVA_PROXY_SECRET',old.proxy]])
+     if(v===undefined)delete process.env[k];else process.env[k]=v;
+ }
+});

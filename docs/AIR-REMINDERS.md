@@ -1,0 +1,11 @@
+# AIR reminder delivery
+Open Life OS → Reminders → Device alerts → AIR spoken reminders. Click Allow AIR to speak reminders; browser notification access is required. Click Turn off AIR speech to revoke. Permission is off by default, scoped to the signed-in account and current tab, and cleared on sign-out or tab close; it does not grant microphone access, workout control, notification access on another device or call access. Spoken alerts occur only for a fresh due reminder (2-minute window), a visible tab, granted browser notifications, and outside existing quiet hours. They are skipped if an alarm or other utterance is already speaking. Private reminder wording never goes to the speech engine. Browser speech availability, sound settings and DND behavior remain device-dependent; there is no override or guarantee of locked-screen delivery. Existing background push remains separate; it shows a generic due notification rather than speaking personal details. Health's native scheduled training notification is also generic; this change does not add speech from the native background scheduler. Test in a supported visible browser after granting notification permission, including revocation, tab hiding, account switching and quiet hours.
+
+## Actual calls
+PSTN calls and call-like app alerts are **not enabled** in this release. They are different delivery modes. A real call would require:
+- a chosen voice provider account, authorized spend/budget, verified destination number, provisioned caller identity, regional permission to make the intended automated calls, and compliance/consent review;
+- server-only credentials and provider verification/webhook handling; no credentials or phone numbers in browser code;
+- explicit, revocable and independently verified permission for the user's chosen destination, an opt-in flag on individual important reminders, quiet-hour enforcement, frequency caps, and idempotent jobs which don't retry ambiguous outcomes;
+- generic reminder wording on calls, no call recording by default, opt-out handling and real-device/provider testing before launch.
+
+Until those requirements are met, keep calls unavailable. A successful app notification, an alarm or a text-to-speech request does not prove a phone call was placed or answered.

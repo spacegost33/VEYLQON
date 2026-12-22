@@ -1,5 +1,5 @@
 // Pure, timezone-independent training aggregation. Dates are local YYYY-MM-DD values
-// supplied by the NOVA account timezone; never infer workout verification from distance.
+// supplied by the VEYLQON account timezone; never infer workout verification from distance.
 const iso = /^\d{4}-\d{2}-\d{2}$/;
 export function validDate(s) { if(typeof s!=='string'||!iso.test(s))return false;const d=new Date(s+'T12:00:00Z');return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===s; }
 export function shiftDate(s,n){if(!validDate(s)||!Number.isInteger(n))throw Error('Invalid calendar date');const d=new Date(s+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)}

@@ -1,8 +1,9 @@
+import {mineralPaint,mineralObject,mineralTheme} from './theme.mjs';
 import React,{useEffect,useRef,useState} from 'react';
 import {AccessibilityInfo,Animated,Easing,Text,View,useWindowDimensions} from 'react-native';
 import {counterParts,counterText} from './chrome-model.mjs';
-export const chrome={black:'#000000',panel:'#0B191D',edge:'#31545B',light:'#6DA4AB',cyan:'#00F5FF',lime:'#ADFF00',muted:'#A3BEC4'};
-export const chromeCard={backgroundColor:chrome.panel,borderRadius:20,borderWidth:1,borderColor:chrome.edge,borderTopColor:chrome.light,borderBottomColor:'#245C65',shadowColor:chrome.cyan,shadowOpacity:.14,shadowRadius:9,shadowOffset:{width:0,height:3},elevation:4};
+export const chrome=mineralObject(()=>{const p=mineralTheme();return {black:p.bg,panel:p.card,edge:p.subtleLine,light:p.card,cyan:p.cyan,lime:p.green,muted:p.muted}});
+export const chromeCard=mineralObject(()=>{const p=mineralTheme();return {backgroundColor:p.card,borderRadius:17,borderWidth:1,borderColor:p.subtleLine,shadowColor:p.shadow,shadowOpacity:.08,shadowRadius:5,shadowOffset:{width:0,height:2},elevation:1}});
 const watchers=new Set();
 export function notifyChromeScroll(){for(const f of watchers)f();}
 export function Counter({value,style}){

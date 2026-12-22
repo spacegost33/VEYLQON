@@ -1,0 +1,249 @@
+/* VEYLQON visual layer — loaded after styles.css, without changing behavior.
+ * Keep the surface palette restrained; preserve strong readable foregrounds
+ * and meaningful status colors. The application controls theme on body.light.
+ */
+:root {
+  --veylqon-bg:#181b22;
+  --veylqon-panel:#20242e;
+  --veylqon-elevated:#282d38;
+  --veylqon-accent:#88bcb8;
+  --veylqon-text:#eef0f4;
+  --veylqon-muted:#b1b6c2;
+  --veylqon-line:#393f4d;
+  --veylqon-control-line:#747987;
+  --veylqon-focus:#b6d9d5;
+  --veylqon-shadow:0 4px 14px #080b1222;
+}
+body {
+  --bg:var(--veylqon-bg);
+  --panel:var(--veylqon-panel);
+  --panel2:var(--veylqon-elevated);
+  --surface:var(--veylqon-panel);
+  --accent:var(--veylqon-accent);
+  --brand:var(--veylqon-accent);
+  --line:var(--veylqon-line);
+  --text:var(--veylqon-text);
+  --muted:var(--veylqon-muted);
+  --nav-bg:#20242ef5;
+  --surface-glow:#88bcb808;
+  --radius:16px;
+  --shadow:var(--veylqon-shadow);
+  color-scheme:dark;
+  font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  background:var(--bg);
+  color:var(--text);
+}
+body.light {
+  color-scheme:light;
+  --veylqon-bg:#eff0f3;
+  --veylqon-panel:#f9fafc;
+  --veylqon-elevated:#e8eaf0;
+  --veylqon-accent:#346b68;
+  --veylqon-text:#222633;
+  --veylqon-muted:#606675;
+  --veylqon-line:#d7d9e1;
+  --veylqon-control-line:#7d818e;
+  --veylqon-focus:#2c706b;
+  --veylqon-shadow:0 3px 12px #25293c0a;
+  --nav-bg:#f9fafcf7;
+  --surface-glow:#346b6808;
+}
+body[data-product] {--radius:16px;--shadow:var(--veylqon-shadow)}
+h1,h2,h3,body[data-product] .page-head h1,body[data-product] h2 {
+  font-family:Inter,system-ui,sans-serif;
+  letter-spacing:-.034em;
+  font-weight:650;
+}
+h1 {line-height:1.13}
+h2 {line-height:1.35}
+.eyebrow {font:650 11px/1.5 Inter,system-ui,sans-serif;letter-spacing:.12em;color:var(--accent)}
+.brand-highlight,.brand .x,.light .brand-highlight,.light .eyebrow {color:var(--accent)}
+.brand img {filter:none}
+a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,summary:focus-visible {
+  outline:2px solid var(--veylqon-focus);
+  outline-offset:3px;
+}
+.shell,.super-shell,body[data-product] .super-shell {background:var(--bg)}
+.sidebar,.workspace-side {background:var(--bg)}
+.topbar,.super-topbar,body[data-product] .super-topbar {
+  background:var(--nav-bg);border-bottom:1px solid var(--line);
+  box-shadow:none;backdrop-filter:none;
+}
+.workspace,.super-workspace,body[data-product] .super-workspace {
+  gap:24px;
+}
+.card,.metric,.service-tile,body[data-product] .card,body[data-product] .service-tile {
+  background:var(--panel);border:1px solid var(--line);box-shadow:none;
+}
+.card {border-radius:16px;gap:16px}
+.metric {border-radius:13px}
+.metric strong {font:650 clamp(23px,2.2vw,29px)/1.2 Inter,system-ui,sans-serif;letter-spacing:-.025em}
+.grid,.metrics,.service-grid {gap:16px}
+.service-tile,.landing-tile {border-radius:15px;box-shadow:none;transform:none}
+.service-tile:hover,.service-tile:focus-visible,.landing-tile:hover,body[data-product] .service-tile:hover {
+  border-color:var(--veylqon-control-line);background:var(--panel2);transform:none;
+}
+.product-icon,.tool-icon {
+  background:color-mix(in srgb,var(--accent) 10%,var(--panel2));
+  border-color:var(--line);box-shadow:none;
+}
+.tool-icon,.light .tool-icon {color:var(--accent)}
+.product-icon img,.tool-icon img {filter:saturate(.72)}
+.nav button.active,.product-link.active {
+  color:var(--text);background:color-mix(in srgb,var(--accent) 11%,var(--panel));
+  box-shadow:none;border-color:var(--line);
+}
+.product-link.active {font-weight:650}
+.primary-nav,.light .primary-nav {
+  background:var(--panel);
+  border:1px solid var(--line);border-radius:14px;box-shadow:none;
+}
+.primary-nav button,.primary-nav button.active,.light .primary-nav button.active {
+  color:var(--muted);background:transparent;border-radius:9px;
+}
+.primary-nav button.active,.primary-nav button:hover,.light .primary-nav button.active {
+  color:var(--text);background:color-mix(in srgb,var(--accent) 14%,var(--panel));
+}
+.primary-nav button.active:after {display:none;animation:none;box-shadow:none}
+.primary-nav .nav-glow-line {display:none!important;box-shadow:none}
+.primary-nav button:active {transform:none}
+.btn,.btn.small {border-color:var(--veylqon-control-line);border-radius:9px;background:var(--panel2);color:var(--text);box-shadow:none}
+.btn.primary,.light .btn.primary {background:var(--accent);border-color:transparent;color:#132224;box-shadow:none}
+.light .btn.primary {color:#fff}
+.btn.danger {color:#f7b1bd}
+.light .btn.danger {color:#942f45}
+.btn:hover {filter:none;background:color-mix(in srgb,var(--panel2) 88%,var(--accent))}
+.btn.primary:hover {background:color-mix(in srgb,var(--accent) 93%,white)}
+.light .btn.primary:hover {background:color-mix(in srgb,var(--accent) 93%,black)}
+.avatar {border-color:var(--veylqon-control-line);color:var(--accent)}
+input,select,textarea,.product-switch select {
+  border-color:var(--veylqon-control-line);background:var(--bg);color:var(--text);box-shadow:none;
+}
+input::placeholder,textarea::placeholder {color:var(--muted);opacity:1}
+input[type=checkbox],input[type=radio] {accent-color:var(--accent)}
+.hero,.home-hero,.learn-hero,.learn-cover {
+  background:linear-gradient(120deg,var(--panel),color-mix(in srgb,var(--accent) 6%,var(--panel2)));
+  border:1px solid var(--line);box-shadow:none;
+}
+.hero:after {border-color:var(--line);box-shadow:none;opacity:.25}
+.home-hero {min-height:198px}
+.hero-orbit,.scene-3d img {filter:drop-shadow(0 8px 10px #0003);animation:none;transform:none}
+.landing,.landing.immersive,.auth {
+  background:linear-gradient(160deg,var(--panel),var(--bg) 65%);
+}
+.landing.immersive:before,.orbit-depth,.cosmic-core,.scene-3d:before,.scene-3d:after {opacity:.1;box-shadow:none;animation:none}
+.immersive .landing-hero {perspective:none;gap:18px}
+.scene-3d {transform-style:flat;perspective:none;height:245px;width:min(320px,72vw)}
+.landing-hero h1 {font-size:clamp(42px,6vw,76px);line-height:1.08;letter-spacing:-.052em}
+.landing-tile .product-icon {transform:none}
+.landing-products .grid {gap:16px}
+dialog,#toast {border-color:var(--line);box-shadow:0 12px 40px #0004;background:var(--panel)}
+dialog::backdrop {background:#12151e99;backdrop-filter:none}
+.notice {border-left-color:var(--accent);background:var(--panel)}
+.pill,.empty {border-color:var(--line)}
+.good,body:not(.light) .finance-positive {color:#98ceb0}
+.light .good,.light .finance-positive {color:#287448}
+.error {color:#f2acb9}
+.light .error {color:#9c344b}
+body[data-product=learn] {--product-accent:#bd9d7e}
+body[data-product=health] {--product-accent:#83b49c}
+body[data-product=money],body[data-product=pay],body[data-product=finance] {--product-accent:#89b5b2}
+body[data-product=cloud] {--product-accent:#91a7c6}
+body[data-product=connect],body[data-product=meet],body[data-product=ai] {--product-accent:var(--accent)}
+body[data-product=store] {--product-accent:#bba681}
+body[data-product=developer],body[data-product=life] {--product-accent:#c09aa9}
+body[data-product] .page-head h1::before {height:3px;background:color-mix(in srgb,var(--product-accent,var(--accent)) 75%,var(--line))}
+body[data-product] .metric {border-top:1px solid var(--line)}
+body[data-product=learn] .learn-hero,body[data-product=learn] .learn-cover {
+  background:linear-gradient(120deg,var(--panel),var(--panel2));border:1px solid var(--line);
+}
+body[data-product=money] .local-tools .service-tile,body[data-product=health] .local-tools .service-tile {border-color:var(--line)}
+.learn-lesson.active {background:var(--panel2);border-color:var(--veylqon-control-line)}
+.learn-lesson-num {background:var(--panel2);color:var(--accent)}
+@media (max-width:800px) {
+  .super-topbar {gap:8px;padding-inline:14px}
+  .primary-nav,.light .primary-nav {
+    margin:0 12px calc(8px + env(safe-area-inset-bottom));
+    padding:5px;background:var(--nav-bg);backdrop-filter:none;border-radius:17px;
+  }
+  .primary-nav button {min-height:46px;padding:6px 3px}
+  .super-shell.main-route {padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+  .workspace,.super-workspace,body[data-product] .super-workspace {gap:18px}
+  .grid,.metrics,.service-grid {gap:11px}
+  .metric strong {font-size:21px}
+  .card {gap:13px;padding:16px}
+  .home-hero {min-height:155px;padding:18px}
+  .scene-3d {height:175px;width:min(240px,60vw)}
+  .auth-hero .scene-3d {height:120px;width:min(160px,60vw)}
+  .landing-hero h1 {font-size:clamp(35px,9vw,55px)}
+}
+@media (prefers-reduced-motion:reduce) {
+  .primary-nav *, .service-tile,.landing-tile,.scene-3d * {transition:none!important;animation:none!important}
+}
+
+/* Liquid chrome control surfaces, muted teal active state, clear interaction feedback. */
+.btn,.btn.small,.air-mode,.primary-nav button,.product-link,.service-tile {
+  transition:background-color 140ms ease,border-color 140ms ease,box-shadow 140ms ease,transform 100ms ease;
+}
+.btn:not(.primary):not(.danger),.btn.small:not(.primary):not(.danger) {
+  background:linear-gradient(158deg,color-mix(in srgb,var(--panel2) 92%,#c7cfd4) 0%,var(--panel2) 46%,color-mix(in srgb,var(--panel2) 98%,#0b1217) 100%);
+  box-shadow:inset 0 1px 0 #d7e2e812,0 2px 5px #1018201a;
+  color:var(--text);
+}
+.btn.primary,.light .btn.primary {
+  background:linear-gradient(157deg,color-mix(in srgb,var(--accent) 91%,#e0e8ed),var(--accent) 58%,color-mix(in srgb,var(--accent) 95%,#142128));
+  box-shadow:inset 0 1px 0 #eef7fa24,0 2px 8px color-mix(in srgb,var(--accent) 15%,transparent);
+}
+.btn:not(:disabled):hover,.service-tile:hover {
+  border-color:var(--accent);
+  box-shadow:0 0 9px color-mix(in srgb,var(--accent) 16%,transparent);
+}
+.btn.primary:not(:disabled):hover {box-shadow:0 2px 12px color-mix(in srgb,var(--accent) 27%,transparent)}
+.btn:not(:disabled):active,.service-tile:active,.primary-nav button:active,.product-link:active {
+  transform:translateY(1px);
+  box-shadow:inset 0 2px 4px #11171c35;
+  background-color:color-mix(in srgb,var(--accent) 11%,var(--panel2));
+}
+.primary-nav button.active,.light .primary-nav button.active,.air-mode[aria-pressed=true] {
+  background:color-mix(in srgb,var(--accent) 14%,var(--panel));
+  color:var(--text);
+  border-color:var(--line);
+}
+.air-launch,.super-topbar .air-launch {
+  color:var(--text)!important;border:1px solid var(--veylqon-control-line)!important;
+  background:linear-gradient(145deg,var(--panel2),color-mix(in srgb,var(--accent) 13%,var(--panel2)))!important;
+}
+.air-coach-turn {border-inline-start:2px solid var(--accent)!important}
+body[data-product] .btn:not(:disabled),body[data-product] .service-tile,body[data-product] .primary-nav button,body[data-product] .product-link {
+  transition:background-color 140ms ease,border-color 140ms ease,box-shadow 140ms ease,transform 100ms ease!important;
+}
+@media(prefers-reduced-motion:reduce) {
+  .btn,.air-mode,.primary-nav button,.service-tile,.product-link,
+  body[data-product] .btn:not(:disabled),body[data-product] .service-tile,body[data-product] .primary-nav button,body[data-product] .product-link {transition:none!important}
+}
+body.reduced .btn,body.reduced .service-tile,body.reduced .primary-nav button,body.reduced .product-link {transition:none!important;animation:none!important}
+
+/* Explicit semantic aliases beat the base .light selector regardless of load order. */
+body.light {
+ --bg:var(--veylqon-bg);--panel:var(--veylqon-panel);--panel2:var(--veylqon-elevated);
+ --surface:var(--veylqon-panel);--text:var(--veylqon-text);--muted:var(--veylqon-muted);
+ --line:var(--veylqon-line);--accent:var(--veylqon-accent);--brand:var(--veylqon-accent);
+ --shadow:var(--veylqon-shadow);
+}
+
+/* Remove the old orbit's purple decorative traces; the approved mark supplies identity. */
+.hero-orbit::before,.hero-orbit::after,.orbit-depth {display:none!important}
+.hero-orbit {width:clamp(120px,17vw,215px);min-height:0;aspect-ratio:1;isolation:auto}
+.landing.immersive::before {background-image:none}
+@media(max-width:800px){.hero-orbit{width:80px}}
+
+
+/* Final Monolith integration: remove the previous brand's remaining halo and satellites. */
+.scene-3d .satellite,.scene-3d .cosmic-core {display:none!important}
+.scene-3d img,.hero-orbit img {filter:drop-shadow(0 14px 20px #0b111933) drop-shadow(0 0 15px #88bcb820)!important}
+.product-icon img,.tool-icon img {filter:grayscale(.72) saturate(.62)}
+.air-dialog {scroll-padding-top:70px}
+.air-dialog > .row:first-child {position:sticky;top:0;z-index:4;padding:8px 0;background:var(--panel);border-bottom:1px solid var(--line)}
+.air-status{padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:color-mix(in srgb,var(--accent) 6%,var(--panel));color:var(--text)}
+.air-day-plan-dialog{width:min(530px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;scroll-padding-top:70px}
+.air-day-plan-dialog>.row:first-child{position:sticky;top:0;z-index:4;padding:8px 0;background:var(--panel);border-bottom:1px solid var(--line)}

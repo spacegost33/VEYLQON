@@ -1,5 +1,5 @@
 import { el, box, row, card, btn, muted, modal, toast, empty, pill, progress, today, download, money, link } from './ui.js';
-const noticeCourse=()=>el('div',{class:'notice'},'One lesson per line: title | YouTube HTTPS video or playlist URL. Only supported embeds play inside NOVA Classroom. For an older manual course, adding a lesson list replaces manual counts with checked lessons.');
+const noticeCourse=()=>el('div',{class:'notice'},'One lesson per line: title | YouTube HTTPS video or playlist URL. Only supported embeds play inside VEYLQON Classroom. For an older manual course, adding a lesson list replaces manual counts with checked lessons.');
 export function recordEditor(ctx, kind, existing = null, preset = {}) {
     if(ctx.openService?.(kind))return;
     const schema = ctx.schemas[kind], controls = {};
@@ -34,7 +34,7 @@ export function recordEditor(ctx, kind, existing = null, preset = {}) {
         if(kind==='nf.budgets')fieldLayout=box(fieldLayout,hints);else{
             const basic=['title','type','amount',kind==='nf.transactions'?'date':'nextDue','account','destination','category'];
             const more=fieldEntries.filter(([k])=>!basic.includes(k)&&k!=='payment').map(([k])=>byKey[k]);
-            fieldLayout=box(el('div',{class:'form-grid'},...basic.map(k=>byKey[k])),hints,el('details',{class:'task-advanced'},el('summary',{},'Additional details'),el('div',{class:'form-grid'},more)),existing?.payment||preset.payment?muted('Linked manual NOVA Pay record; amount, direction and date must match.'):null);
+            fieldLayout=box(el('div',{class:'form-grid'},...basic.map(k=>byKey[k])),hints,el('details',{class:'task-advanced'},el('summary',{},'Additional details'),el('div',{class:'form-grid'},more)),existing?.payment||preset.payment?muted('Linked manual VEYLQON Pay record; amount, direction and date must match.'):null);
             const toggle=()=>{byKey.destination.style.display=controls.type.value==='Transfer'?'':'none';};controls.type.onchange=toggle;toggle();
         }
     }

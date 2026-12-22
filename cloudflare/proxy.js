@@ -1,13 +1,15 @@
-const SITE = 'https://nova-x-ecosystem.pages.dev';
-const BACKEND = 'https://nova-x-ecosystem.onrender.com';
+import {bridgeOrigins} from './origins.js';
 const hexSecret = /^[a-f0-9]{64}$/;
 const reply = (status, error) => Response.json({error}, {
   status, headers: {'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'}
 });
 
 export async function forward({request, env}, call = fetch) {
+  const configured = bridgeOrigins(env);
+  if (!configured) return reply(503, 'API bridge origin is not configured');
+  const {site: SITE,api: BACKEND} = configured;
   const url = new URL(request.url);
-  if (url.origin !== SITE) return reply(403, 'Use the production NOVA-X website');
+  if (url.origin !== SITE) return reply(403, 'Use the production VEYLQON website');
   if (!(url.pathname.startsWith('/api/') || url.pathname === '/health'))
     return reply(404, 'Endpoint not found');
   const method = request.method;

@@ -24,7 +24,7 @@ export function mockGoogle(t) {
         if (String(url).startsWith('http://localhost:') || String(url).startsWith('http://127.0.0.1:'))
             return original(url, opts);
         assert.equal(opts.method, 'POST');
-        assert.equal(opts.redirect, 'error');
+        assert.equal(opts.redirect, 'manual');
         if (url === TOKEN_ENDPOINT) {
             fixture.refreshes++;
             assert.deepEqual(Object.fromEntries(opts.body), {
