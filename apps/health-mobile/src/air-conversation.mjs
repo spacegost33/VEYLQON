@@ -2,7 +2,7 @@ import {airLanguages,detectAirLanguage,normalizeVoiceCommand} from './air-langua
 // Small deterministic conversational abilities; no network, private records or
 // fabricated answers. Unsupported general questions still need a real model.
 const phrases=[
- ['greeting',/^(?:hello|hi|hey|good morning|good evening|good afternoon|namaskara|namaste|namaskar|ನಮಸ್ಕಾರ|ಹಲೋ|ಹಾಯ್|ನಮಸ್ಕಾರ ಏರ್|नमस्ते|नमस्कार|हैलो|हेलो|हाय)(?: air)?$/iu],
+ ['greeting',/^(?:hello|hi|hey|air|air wake up|wake up|good morning|good evening|good afternoon|namaskara|namaste|namaskar|ನಮಸ್ಕಾರ|ಹಲೋ|ಹಾಯ್|ನಮಸ್ಕಾರ ಏರ್|नमस्ते|नमस्कार|हैलो|हेलो|हाय)(?: air)?$/iu],
  ['identity',/^(?:who are you|what are you|what(?:'s| is) your name|who is air|what is air|are you air|ನೀನು ಯಾರು|ನಿನ್ನ ಹೆಸರು ಏನು|ನೀವು ಯಾರು|ninu yaaru|neevu yaaru|ninna hesaru enu|तुम कौन हो|आप कौन हैं|तुम्हारा नाम क्या है|आपका नाम क्या है|tum kaun ho|aap kaun ho|tumhara naam kya hai)$/iu],
  ['capabilities',/^(?:open air|open the air assistant|what can you do|how can you help me|what can air do|help|show me your commands|ನೀನು ಏನು ಮಾಡಬಹುದು|ನೀವು ಏನು ಮಾಡಬಹುದು|ನನಗೆ ಹೇಗೆ ಸಹಾಯ ಮಾಡುತ್ತೀಯ|neenu enu maadbahudu|ninu enu maduve|तुम क्या कर सकते हो|आप क्या कर सकते हैं|मेरी क्या मदद कर सकते हो|tum kya kar sakte ho|aap kya kar sakte hain)$/iu],
  ['thanks',/^(?:thank you|thanks|thanks air|thank you air|dhanyavada|dhanyavadagalu|ಧನ್ಯವಾದ|ಧನ್ಯವಾದಗಳು|शुक्रिया|धन्यवाद|shukriya|dhanyavad)$/iu],

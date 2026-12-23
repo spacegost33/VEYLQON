@@ -10,11 +10,13 @@ import {parsePhoneCommand,phoneCommandPreview,executePhoneCommand} from './src/p
 import {airSignIn,airDisconnect,origin} from './src/api';
 import {createVeylqonMessenger,isVeylqonMessageIntent,parseVeylqonMessage} from './src/veylqon-message.mjs';
 import Silk from './src/Silk';
-import {wakeKey,nonceFromUrl,validNonce,healthReview,spokenText} from './src/standalone-model.mjs';
+import OwnerVoiceSettings,{setOwnerVoiceAccount,ownerVoiceModule} from '../health-mobile/src/owner-voice-settings';
+import {wakeKey,ownerProfileKey,preferenceStorageKey,nonceFromUrl,validNonce,healthReview,spokenText} from './src/standalone-model.mjs';
 
 const bridge=NativeModules.AirWake;
 const phone=NativeModules.AirPhoneControls;
-const account=wakeKey(origin);
+const assistantRole=NativeModules.AirAssistantRole;
+const defaultLocal=()=>({language:'en',health:false,cloud:false,veylqonMessageUser:false});
 const inboxMessenger=createVeylqonMessenger({origin,fetcher:streamingFetch});
 const KEY='veylqon-air-local-v1';
 const LOGIN='veylqon-air-login-v1';
@@ -30,39 +32,45 @@ const saveSecure=(key,value)=>SecureStore.setItemAsync(key,JSON.stringify(value)
 
 function AIR(){
  const [diag,setDiag]=useState({}),[prefs,setPrefs]=useState({}),[mode,setMode]=useState('off'),[settings,setSettings]=useState(false);
- const [local,setLocal]=useState({language:'en',health:false,cloud:false,veylqonMessageUser:false}),[login,setLogin]=useState(null),[loaded,setLoaded]=useState(false),[error,setError]=useState('');
+ const [local,setLocal]=useState(defaultLocal),[login,setLogin]=useState(null),[loaded,setLoaded]=useState(false),[error,setError]=useState('');
+ const account=wakeKey(origin,login?.user?.id), ownerAccount=ownerProfileKey(origin,login?.user?.id);
+ const localKey=preferenceStorageKey(origin,login?.user?.id);
  const [busy,setBusy]=useState(false),[speaking,setSpeaking]=useState(false),[draft,setDraft]=useState(''),[answer,setAnswer]=useState(''),[heard,setHeard]=useState('');
+ const [assistantStatus,setAssistantStatus]=useState({});
  const [voices,setVoices]=useState([]),[username,setUsername]=useState(''),[password,setPassword]=useState('');
  const mounted=useRef(true),busyRef=useRef(false),context=useRef(null),seen=useRef(new Set()),abort=useRef(null);
- context.current={local,login,loaded};
+ context.current={local,login,loaded,account,localKey};
+ useEffect(()=>{if(loaded)setOwnerVoiceAccount(ownerAccount).catch(()=>{});return()=>{if(ownerAccount)ownerVoiceModule?.cancelCapture(ownerAccount).catch(()=>{});}},[ownerAccount,loaded]);
  const fail=e=>{if(mounted.current)setError(e?.message||String(e||'AIR could not complete the request'))};
  const refresh=useCallback(async()=>{
   if(!mounted.current||!bridge)return;
-  try{const d=await bridge.diagnostics(account);if(mounted.current){setDiag(d);setMode(d.mode||'off')}}catch(e){fail(e)}
+  try{const d=await bridge.diagnostics(account);if(mounted.current&&context.current.account===account){setDiag(d);setMode(d.mode||'off')}}catch(e){fail(e)}
   try{const p=await phone?.getPermissions();if(mounted.current&&p)setPrefs(p)}catch{}
- },[]);
+  try{if(assistantRole){const v=await assistantRole.getStatus();if(mounted.current)setAssistantStatus(v)}}catch{}
+ },[account]);
  const arm=useCallback(async()=>{
-  if(!bridge||AppState.currentState!=='active'||!context.current?.loaded||busyRef.current)return;
+  if(!bridge||!account||AppState.currentState!=='active'||!context.current?.loaded||context.current.account!==account||busyRef.current)return;
   try{const m=await bridge.preference(account);const d=await bridge.diagnostics(account);if(m==='off')return;
    if(!d.microphone||!d.notifications){await refresh();return}
    const state=await bridge.status();
+   if(context.current.account!==account||!context.current.loaded)return;
    if(state==='off'){await bridge.start(account,m);return}
    // A suspended phase can contain an issued nonce. Resume only after consuming it.
   }catch(e){if(e?.code!=='BUSY')fail(e)}
- },[refresh]);
+ },[refresh,account]);
  async function setLocalField(k,v){
   const next={...context.current.local,[k]:v};
-  if(k==='cloud'&&!v){abort.current?.abort();bridge?.stopReply().catch(()=>{})}
+  if(k==='cloud'&&!v){abort.current?.abort();bridge?.stopReply().catch(()=>{});bridge?.sleepConversation(account).catch(()=>{})}
   // Revocation takes effect before storage. Failed enable stays disabled.
   if(v===false){context.current.local=next;if(mounted.current)setLocal(next)}
-  await saveSecure(KEY,next);context.current.local=next;if(mounted.current)setLocal(next);
+  const key=context.current.localKey;if(!key)throw Error('Invalid account preferences');await saveSecure(key,next);if(context.current.localKey===key){context.current.local=next;if(mounted.current)setLocal(next);}
  }
  async function wakeMode(next){
   setError('');
   if(!bridge){fail('Native AIR wake engine missing');return}
   try{
    if(next!=='off'){
-    if(!await ask('Enable AIR microphone?',next==='background'?'AIR continuously checks for your selected wake phrase locally while active in the background. The microphone service shows an ongoing notification. Your conversations are not stored.':'AIR checks for wake phrases only when the AIR app is visible.'))return;
+    if(!await ask('Enable AIR microphone?',next==='background'?'AIR continuously checks for your selected wake phrase locally while active in the background. The microphone service shows an ongoing notification. Once awakened, AIR listens for follow-up questions for up to 90 seconds or six turns. Say “go to sleep” or remain silent to end the conversation. Your conversations are not stored.':'AIR checks for wake phrases only when AIR is visible. After wake it listens for up to six questions or 90 seconds; say “go to sleep” or remain silent to end the conversation.'))return;
     if(await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.RECORD_AUDIO)!==PermissionsAndroid.RESULTS.GRANTED)throw Error('Microphone permission was not granted.');
     if(Platform.Version>=33&&await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS)!==PermissionsAndroid.RESULTS.GRANTED)throw Error('Allow notifications for the visible microphone service.');
    }
@@ -82,8 +90,12 @@ function AIR(){
  }
  async function policy(k,v){
   if(k==='onlineSpeech'&&v&&!await ask('Android speech service','Your speech will be handled by the Android recognizer, which may send audio to its provider. Offline recognition remains the first choice. Enable this fallback?'))return;
-  if(k==='bareWake'&&v&&!await ask('Enable “wake up” alone?','This phrase may occur in ordinary conversation and cause false wake-ups. You can disable it here.'))return;
+  if(k==='bareWake'&&v&&!await ask('Enable “AIR” and “wake up” alone?','These short phrases can trigger in ordinary conversation or words sounding like AIR. They only wake listening, never execute a command. Wait for AIR to acknowledge before speaking. You can disable them here.'))return;
   try{await bridge.setRecognitionPolicy(account,k==='onlineSpeech'?v:!!diag.onlineSpeech,k==='bareWake'?v:!!diag.bareWake,k==='voice'?v:diag.voice||'');await refresh()}catch(e){fail(e)}
+ }
+ async function sensitivity(v){
+  if(v&&!await ask('Enhanced wake sensitivity','This may help short wake phrases but may also wake from ordinary speech. It does not verify the speaker. Enable experimentally?'))return;
+  try{if(!await bridge.setSensitiveWake(account,v))throw Error('Wake sensitivity could not be changed.');await refresh()}catch(e){fail(e)}
  }
  async function chooseLanguage(language){
   try{await bridge.setSpeechLanguage(account,language);await setLocalField('language',language);setVoices(await bridge.offlineVoices(airLanguages[language]||'en-IN'))}catch(e){fail(e)}
@@ -93,7 +105,7 @@ function AIR(){
   setSpeaking(true);
   try{return await bridge.speakReply(account,spokenText(text),airLanguages[language]||'en-IN')}finally{if(mounted.current)setSpeaking(false)}
  }
- async function run(raw){
+ async function run(raw,voiceTurn=false){
   if(!raw||busyRef.current||!mounted.current||AppState.currentState!=='active')return;
   const fullRaw=raw.trim();
   const inboxIntent=isVeylqonMessageIntent(fullRaw);
@@ -101,17 +113,19 @@ function AIR(){
   busyRef.current=true;setBusy(true);setHeard(inboxIntent?'VEYLQON inbox message (private draft)':raw);setAnswer('');setError('');
   const controller=new AbortController();abort.current=controller;
   let didSuspend=false;
-  const live=()=>mounted.current&&!controller.signal.aborted&&AppState.currentState==='active';
+  let keepListening=voiceTurn;
+  const live=()=>mounted.current&&context.current.account===account&&context.current.loaded&&!controller.signal.aborted&&AppState.currentState==='active';
   let replyLanguage=detectAirLanguage(raw,context.current.local.language==='en'?'auto':context.current.local.language);
   async function reply(text){if(live()){setAnswer(text);await speech(text,replyLanguage)}}
   try{
    if(await bridge?.status()!=='off'){
-    didSuspend=await bridge.suspendWake(account);if(!didSuspend)throw Error('Wake microphone could not pause safely. Try again.');
+    didSuspend=voiceTurn?await bridge.holdVoiceTurn(account):await bridge.suspendWake(account);if(!didSuspend)throw Error('Wake microphone could not pause safely. Try again.');
    }
    if(!live())return;
    // Own-account inbox messaging is a separate explicit command, never a model
    // fallback. Do not retain the draft in conversation history or share it with AI.
    if(inboxIntent){
+    keepListening=false;
     const command=parseVeylqonMessage(fullRaw);
     if(!command){await reply('Sir, say “send VEYLQON message to @username saying” followed by the exact message.');return}
     const currentSession=context.current.login;
@@ -145,6 +159,7 @@ function AIR(){
    }
    const namedHealth=healthReview(raw);
    if(namedHealth){
+    keepListening=false;
     if(!context.current.local.health){await reply('Sir, allow the Health connection in permissions first.');return}
     if(namedHealth.review&&!await ask('Health review',namedHealth.label+'? Health will still ask you to review the requested action.')){await reply('Cancelled, sir.');return}
     if(live()&&context.current.local.health){await bridge.openHealthReview(namedHealth.review);if(live())setAnswer('Opening VEYLQON Health for review.')}
@@ -156,6 +171,7 @@ function AIR(){
     // Phone controls module validates all permissions, inputs and destination.
     // Message actions never send directly; confirmation precedes composer launch.
     if(command.type==='message'){
+      keepListening=false;
       if(!command.number){
         if(!(await phone.getPermissions()).message)throw Error('Enable message draft permission first.');
         const selected=await phone.pickRecipient();
@@ -172,7 +188,7 @@ function AIR(){
    if(localAirTime(raw)){await reply(airTime(replyLanguage));return}
    const localAnswer=localAirConversation(raw,replyLanguage);
    if(localAnswer?.reply){
-    if(/^(?:hello|hi|hey|wake up)(?: air)?[.!]?$/i.test(raw)&&replyLanguage==='en')await reply("Hello, sir. How can I help?");
+    if(/^(?:(?:hello|hi|hey|wake up)(?: air)?|air(?: wake up)?)[.!]?$/i.test(raw)&&replyLanguage==='en')await reply("Hello, sir. How can I help?");
     else await reply(localAnswer.reply);
     return;
    }
@@ -191,7 +207,10 @@ function AIR(){
    if(output&&!spoken&&live())await speech(output,replyLanguage);
   }catch(e){if(live()){fail(e);await reply('I could not complete that request, sir. Please check the status below.')}}finally{
    busyRef.current=false;if(mounted.current)setBusy(false);abort.current=null;
-   if(didSuspend&&AppState.currentState==='active')await bridge?.resumeWake(account).catch(()=>false);
+   if(didSuspend&&AppState.currentState==='active'){
+    if(voiceTurn)await bridge?.completeVoiceTurn(account,keepListening&&live()).catch(()=>false);
+    else await bridge?.resumeWake(account).catch(()=>false);
+   }
    if(mounted.current){await refresh();await arm()}
   }
  }
@@ -202,12 +221,22 @@ function AIR(){
   if(!context.current?.loaded){pending.current=nonce;return}
   // Deduplicate the native event and the deep link. Native consumes once.
   seen.current.add(nonce);if(seen.current.size>40)seen.current.delete(seen.current.values().next().value);
-  try{const data=await bridge.consumeHandoff(account,nonce);if(typeof data?.transcript==='string'&&data.transcript.trim())await runRef.current(data.transcript);else if(data){setSettings(true);await bridge.resumeWake(account);await refresh()}}catch(e){fail(e)}
+  try{const data=await bridge.consumeHandoff(account,nonce);if(typeof data?.transcript==='string'&&data.transcript.trim())await runRef.current(data.transcript,true);else if(data){setSettings(true);await bridge.resumeWake(account);await refresh()}}catch(e){fail(e)}
  }
  const pending=useRef(null),consumeRef=useRef(consume);consumeRef.current=consume;
  useEffect(()=>{
   mounted.current=true;
-  Promise.all([loadSecure(KEY,{language:'en',health:false,cloud:false,veylqonMessageUser:false}),loadSecure(LOGIN,null)]).then(([p,s])=>{if(mounted.current){setLocal(p);setLogin(s?.origin===origin?s:null);setLoaded(true)}}).catch(fail);
+  let cancelled=false;
+  (async()=>{const cached=await loadSecure(LOGIN,null);const session=cached?.origin===origin&&ownerProfileKey(origin,cached?.user?.id)?cached:null;
+    const key=preferenceStorageKey(origin,session?.user?.id);
+    const initial=defaultLocal();
+    // Never import an old device-global cloud or workout permission into an account.
+    const stored=await loadSecure(key,initial);
+    if(!cancelled&&mounted.current){setLocal({...initial,...stored});setLogin(session);setLoaded(true);}
+  })().catch(fail);
+  return()=>{cancelled=true;mounted.current=false;abort.current?.abort();bridge?.stopReply().catch(()=>{})};
+ },[]);
+ useEffect(()=>{
   const ev=bridge?new NativeEventEmitter(bridge):null;
   const subscriptions=[
    ev?.addListener('AirWakeDiagnostic',refresh),
@@ -221,28 +250,52 @@ function AIR(){
   ];
   Linking.getInitialURL().then(url=>{const n=nonceFromUrl(url);if(n)consumeRef.current(n)}).catch(()=>{});
   const timer=setInterval(()=>{if(AppState.currentState==='active'){refresh();arm()}},2500);
-  return()=>{mounted.current=false;abort.current?.abort();bridge?.stopReply().catch(()=>{});subscriptions.forEach(x=>x?.remove());clearInterval(timer)};
- },[arm,refresh]);
+  return()=>{subscriptions.forEach(x=>x?.remove());clearInterval(timer)};
+ },[arm,refresh,account]);
  useEffect(()=>{if(loaded){refresh();arm();if(pending.current){const n=pending.current;pending.current=null;consumeRef.current(n)}}},[loaded,arm,refresh]);
+ async function stopForAccountSwitch(){
+  // Stop old mic and invalidate its native handoff BEFORE making another account active.
+  context.current.loaded=false;setLoaded(false);abort.current?.abort();await setOwnerVoiceAccount('');
+  await bridge?.stopReply();await bridge?.sleepConversation(context.current.account);await bridge?.stop();
+  // A disconnected account must not implicitly restore unverified guest wake.
+  await bridge?.setPreference(wakeKey(origin),'off');
+  // Native phone-control grants are device-local in this build; revoke them on
+  // account switch rather than silently letting another account inherit them.
+  if(phone){for(const [scope] of scopes){if(!await phone.setPermission(scope,false))throw Error('Could not revoke old phone permission: '+scope);}}
+  pending.current=null;seen.current.clear();setDiag({});setMode('off');setHeard('');setAnswer('');setDraft('');setPassword('');
+ }
+ async function closeSettings(){
+  if(ownerAccount)await ownerVoiceModule?.cancelCapture(ownerAccount).catch(()=>{});
+  setSettings(false);
+  await bridge?.resumeWake(account).catch(()=>false);await refresh();await arm();
+ }
  async function signIn(){
-  try{setError('');const session=await airSignIn(username.trim(),password);await saveSecure(LOGIN,session);setLogin(session);setPassword('');if(session.user?.emailRequired&&!session.user?.emailVerified)setError('Verify your email through VEYLQON before connected model answers.')}catch(e){fail(e)}
+  try{setError('');await stopForAccountSwitch();const session=await airSignIn(username.trim(),password);
+    if(!ownerProfileKey(origin,session.user?.id))throw Error('Account has no verified identifier.');
+    const prefs=await loadSecure(preferenceStorageKey(origin,session.user.id),defaultLocal());
+    await saveSecure(LOGIN,session);setLocal({...defaultLocal(),...prefs});setLogin(session);setLoaded(true);
+    if(session.user?.emailRequired&&!session.user?.emailVerified)setError('Verify your email through VEYLQON before connected model answers.');
+  }catch(e){setLoaded(true);fail(e)}
  }
  async function signOut(){
   const token=context.current.login?.token;
-  abort.current?.abort();await bridge?.stopReply();
-  context.current.login=null;setLogin(null);setPassword('');
-  await SecureStore.deleteItemAsync(LOGIN);await setLocalField('cloud',false);await setLocalField('veylqonMessageUser',false);
-  if(!await airDisconnect(token)&&mounted.current)setError('Account disconnected locally. Server logout could not be confirmed.');
+  try{
+    await stopForAccountSwitch();
+    await SecureStore.deleteItemAsync(LOGIN);
+    context.current.login=null;setLogin(null);setLocal(defaultLocal());setLoaded(true);
+    if(!await airDisconnect(token)&&mounted.current)setError('Account disconnected locally. Server logout could not be confirmed.');
+  }catch(e){setLoaded(true);fail(e)}
  }
- const phase=speaking?'speaking':busy?'thinking':diag.phase==='command'||diag.phase==='release'?'listening':diag.phase==='greeting'||diag.phase==='reply'?'speaking':'rest';
+ const phase=speaking?'speaking':busy?'thinking':diag.phase==='command'||diag.phase==='release'||diag.phase==='followup'?'listening':diag.phase==='greeting'||diag.phase==='reply'?'speaking':'rest';
  return <SafeAreaView style={styles.root}>
  <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
   <View style={{alignItems:'center',gap:8}}>
    <Pressable accessibilityRole="button" accessibilityLabel="Silk, open AIR or manage wake" disabled={busy} onPress={async()=>{if(mode==='off')setSettings(true);else if(!await bridge?.requestTurn(account)){setSettings(true);setError('Wake microphone is not ready. Check diagnostics.')}}}><Silk phase={phase}/></Pressable>
-   <Text style={styles.title}>VEYLQON AIR</Text><Text style={styles.muted}>{mode==='off'?'Wake disabled – configure in settings':diag.phase==='wake'?'Listening for your wake phrase – locally':diag.phase==='command'?'Listening – speak now':busy?'Processing your request':diag.phase==='greeting'?'Hello, sir…':'Wake engine: '+(diag.phase||'off')}</Text>
-   <Button label="Permissions and settings" onPress={()=>setSettings(true)}/>
+   <Text style={styles.title}>VEYLQON AIR</Text><Text style={styles.muted}>{mode==='off'?'Wake disabled – configure in settings':diag.phase==='wake'?'Listening for your wake phrase – locally':diag.phase==='followup'?'Ready for your next question':diag.phase==='command'?'Listening – speak now':busy?'Processing your request':diag.phase==='greeting'?'Hello, sir…':'Wake engine: '+(diag.phase||'off')}</Text>
+   <Button label="Permissions and settings" onPress={()=>{bridge?.sleepConversation(account).catch(()=>{});setSettings(true)}}/>
+   {mode!=='off'&&diag.phase!=='wake'&&<Button label="Go to sleep" onPress={()=>{abort.current?.abort();bridge?.stopReply().catch(()=>{});bridge?.sleepConversation(account).catch(()=>{})}}/>}
   </View>
-  <View style={styles.panel}><Text style={styles.text}>Hello, sir. How can I help?</Text><Text style={styles.muted}>Say “Hey AIR”, “Hi AIR”, “Hello AIR” or “Wake up AIR” after enabling voice. Wait for Silk to open and acknowledge.</Text></View>
+  <View style={styles.panel}><Text style={styles.text}>Hello, sir. How can I help?</Text><Text style={styles.muted}>Say “Hey AIR”, “Hi AIR”, “Hello AIR” “Wake up AIR” or “AIR wake up” after enabling voice. Wait for Silk to open and acknowledge. After a response, ask again without the wake word. Say “Go to sleep” or stop speaking to return to wake-only listening. Sessions are limited to 6 questions or 90 seconds.</Text></View>
   {!!heard&&<View style={styles.panel}><Text style={styles.muted}>Your latest command</Text><Text style={styles.text}>{heard}</Text></View>}
   {!!answer&&<View style={styles.panel}><Text style={styles.muted}>AIR · {speaking?'Speaking':'Response'}</Text><Text style={styles.text}>{answer}</Text></View>}
   {!!error&&<Text accessibilityLiveRegion="polite" style={styles.warning}>{error}</Text>}
@@ -253,14 +306,24 @@ function AIR(){
   </View>
   <Text style={styles.muted}>Local processing by default. No conversation history is saved. Stop AIR from its notification or settings.</Text>
  </ScrollView>
- <Modal visible={settings} animationType="slide" onRequestClose={()=>setSettings(false)}>
+ <Modal visible={settings} animationType="slide" onRequestClose={closeSettings}>
   <SafeAreaView style={styles.root}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
-    <View style={styles.row}><Text style={styles.title}>AIR settings</Text><Button label="Done" onPress={()=>setSettings(false)}/></View>
+    <View style={styles.row}><Text style={styles.title}>AIR settings</Text><Button label="Done" onPress={closeSettings}/></View>
     <View style={styles.panel}>
       <Text style={styles.text}>Wake and floating assistant</Text><Text style={styles.muted}>Voice is off by default. Background wake requires a visible microphone notification. AIR never restarts a new microphone service from the background or at reboot.</Text>
       {[['off','Off'],['in_app','Inside AIR only'],['background','Background wake']].map(([k,l])=><Button key={k} label={(mode===k?'✓ ':'')+l} disabled={busy} onPress={()=>wakeMode(k)}/>)}
       <Button disabled={mode!=='background'||busy} label={diag.overlay?'Disable floating AIR':diag.overlayGranted?'Enable floating AIR':'Open display-over-apps permission'} onPress={overlay}/>
-      <View style={styles.row}><Text style={[styles.muted,{flex:1}]}>Optional bare “wake up” (may false-trigger)</Text><Switch value={!!diag.bareWake} onValueChange={v=>policy('bareWake',v)}/></View>
+      <View style={styles.row}><Text style={[styles.muted,{flex:1}]}>Optional “AIR” / “wake up” (may false-trigger)</Text><Switch value={!!diag.bareWake} onValueChange={v=>policy('bareWake',v)}/></View>
+      <View style={styles.panel}><OwnerVoiceSettings account={loaded?ownerAccount:''} disabled={busy||speaking} colors={{text:'#eef1e8',muted:'#c2cfc0',button:'#526a58'}} stopWake={async()=>{
+       abort.current?.abort();await bridge?.stopReply();await bridge?.sleepConversation(account);
+       if(await bridge?.status()!=='off'&&!await bridge?.suspendWake(account))throw Error('Wake microphone could not pause safely.');
+      }} resumeWake={async()=>{await bridge?.resumeWake(account).catch(()=>false);await refresh();await arm()}}/></View>
+      {assistantRole&&<View style={styles.panel}><Text style={styles.text}>Android digital assistant</Text>
+       <Text style={styles.muted}>{assistantStatus.selected?'AIR is selected as your default Android assistant.':'Optional: select AIR for supported Android assistant gestures/buttons.'} This does not grant microphone or phone-control permissions.</Text>
+       {assistantStatus.available&&!assistantStatus.selected&&<Button label="Set AIR as Android assistant" disabled={busy||speaking} onPress={async()=>{try{if(await ask('Default assistant','Replace your current Android digital assistant with AIR? This opens AIR on supported Android assist gestures; voice permissions remain separate.')) {await assistantRole.requestRole();await refresh()}}catch(e){fail(e)}}}/>}
+       <Button label="Manage Android default assistant" disabled={busy||speaking} onPress={()=>assistantRole.openDefaultApps().catch(fail)}/></View>}
+
+      <View style={styles.row}><Text style={[styles.muted,{flex:1}]}>Enhanced wake sensitivity (experimental; may false-trigger)</Text><Switch disabled={busy||speaking} value={!!diag.sensitiveWake} onValueChange={sensitivity}/></View>
       <Text style={styles.muted}>State: {diag.phase||'off'} · Model: {diag.assets?'ready':'not available'} · Microphone: {diag.microphone?'allowed':'not allowed'} · Notification: {diag.notifications?'allowed':'not allowed'} · Overlay: {diag.overlayGranted?'allowed':'not allowed'}</Text>
       <Text style={styles.muted}>Offline speech: {diag.offlineSpeech?'available':'unavailable'} · Android speech: {diag.platformSpeech?'available':'unavailable'} · Battery exempt: {diag.batteryExempt?'yes':'no'}</Text>
       {!!diag.lastWakeMs&&<Text style={styles.muted}>Last wake: {new Date(diag.lastWakeMs).toLocaleTimeString()}</Text>}

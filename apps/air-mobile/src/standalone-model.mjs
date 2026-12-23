@@ -1,7 +1,9 @@
 import {classifyAirIntent,permitsAirModelAction} from '../../health-mobile/src/air-model.mjs';
 // Exact local origin, and tightly bounded app handoffs.
 export const DEVICE='local-device';
-export function wakeKey(origin){return /^https:\/\/[a-z0-9.-]+(?::\d+)?$/i.test(origin)?origin+'|'+DEVICE:''}
+export function wakeKey(origin,userId){const account=userId==null?DEVICE:String(userId);return /^https:\/\/[a-z0-9.-]+(?::\d+)?$/i.test(origin)&&/^[A-Za-z0-9_-]{1,160}$/.test(account)&&(!userId||account!==DEVICE)?origin+'|'+account:''}
+export function ownerProfileKey(origin,userId){return userId==null||userId===''||userId===DEVICE?'':wakeKey(origin,userId)}
+export function preferenceStorageKey(origin,userId){const key=wakeKey(origin,userId);return key?'veylqon-air-local-v2.'+Array.from(key,c=>c.charCodeAt(0).toString(16).padStart(2,'0')).join(''):''}
 export function nonceFromUrl(url){return /^veylqonair:\/\/air\?wake=([a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})$/i.exec(url||'')?.[1]||null}
 export function validNonce(value){return typeof value==='string'&&!!nonceFromUrl('veylqonair://air?wake='+value)}
 export function healthReview(text){

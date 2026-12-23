@@ -50,14 +50,17 @@ with tempfile.TemporaryDirectory() as tmp:
     processor=spm.SentencePieceProcessor(model_file=str(t/'bpe.model'))
     tokens={line.rsplit(maxsplit=1)[0] for line in (t/'tokens.txt').read_text().splitlines() if line.strip()}
     phrases=[]
-    for keyword in ['HEY AIR','HELLO AIR','HI AIR','WAKE UP AIR','WAKE UP']:
+    named=['HEY AIR','HELLO AIR','HI AIR','WAKE UP AIR','AIR WAKE UP']
+    short=['AIR','WAKE UP']
+    for keyword in named+short:
         pieces=processor.encode(keyword,out_type=str)
         if not pieces or any(piece not in tokens or piece=='<unk>' for piece in pieces):raise SystemExit('Could not tokenize '+keyword)
         phrases.append(' '.join(pieces)+' @'+keyword.replace(' ','_'))
     if phrases[:2]!=['▁HE Y ▁A IR @HEY_AIR','▁HE LL O ▁A IR @HELLO_AIR']:raise SystemExit('Unexpected model tokenization; refusing to build')
-    # A bare WAKE UP match can win before WAKE UP AIR. Keep it out of the
-    # default spotter entirely unless the account explicitly enables it.
-    (t/'keywords.txt').write_text('\n'.join(phrases[:-1])+'\n')
+    # A short alias can win before a longer phrase has finished. The default
+    # spotter excludes both short aliases; the opt-in spotter treats every
+    # match as a wake-only event, never as an action or captured command.
+    (t/'keywords.txt').write_text('\n'.join(phrases[:len(named)])+'\n')
     (t/'keywords-bare.txt').write_text('\n'.join(phrases)+'\n')
     out.mkdir(parents=True,exist_ok=True)
     for f in ['sherpa-onnx.aar','encoder.onnx','decoder.onnx','joiner.onnx','tokens.txt','keywords.txt','keywords-bare.txt','sherpa-license.txt','onnx-license.txt','onnx-notices.txt','model-readme.txt']:shutil.copyfile(t/f,out/f)

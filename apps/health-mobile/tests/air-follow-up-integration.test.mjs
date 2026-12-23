@@ -1,0 +1,132 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {createRequire} from 'node:module';
+import * as session from '../src/air-session-state.mjs';
+import * as language from '../src/air-language.mjs';
+import * as permissions from '../src/air-permissions.mjs';
+import * as lumenState from '../src/lumen-state.mjs';
+
+// Exercise the actual React component entry points with native Android/Expo
+// boundaries mocked. Hook timing, pending TTS, recognizer events and UI
+// callbacks are driven explicitly; the test does not pretend to emulate audio.
+const req=createRequire(import.meta.url),babel=req('@babel/core');
+function hooks(){
+ let instance=null;
+ const react={
+  createElement(type,props,...children){return {type,props:{...(props||{}),children}}},
+  useState(initial){const i=instance.cursor++,owner=instance;if(!(i in owner.slots))owner.slots[i]=typeof initial==='function'?initial():initial;return [owner.slots[i],value=>{const next=typeof value==='function'?value(owner.slots[i]):value;if(!Object.is(next,owner.slots[i])){owner.slots[i]=next;owner.dirty=true;}}]},
+  useRef(initial){const i=instance.cursor++;return instance.slots[i]??(instance.slots[i]={current:initial})},
+  useEffect(fn,deps){const i=instance.cursor++,owner=instance,old=owner.slots[i];if(!old||!deps||old.deps.length!==deps.length||deps.some((x,j)=>!Object.is(x,old.deps[j])))owner.effects.push(()=>{old?.cleanup?.();owner.slots[i]={deps,cleanup:fn()}})}
+ };
+ function render(Component,props){
+  const r={slots:[],cursor:0,effects:[],props,dirty:true,tree:null,update(next){this.props={...this.props,...next};this.dirty=true;},async flush(){for(let i=0;i<40;i++){await Promise.resolve();if(!this.dirty)continue;this.dirty=false;this.cursor=0;this.effects=[];instance=this;this.tree=Component(this.props);instance=null;for(const effect of this.effects)effect();}},close(){for(const slot of this.slots)slot?.cleanup?.();}};
+  return r;
+ }
+ return {react,render}
+}
+function timers(){
+ let id=0,now=0;const jobs=new Map();
+ const set=(fn,ms)=>{jobs.set(++id,{fn,at:now+ms});return id};
+ const clear=id=>jobs.delete(id);
+ function advance(ms){const end=now+ms;while(true){const next=[...jobs.entries()].filter(([,j])=>j.at<=end).sort((a,b)=>a[1].at-b[1].at)[0];if(!next)break;jobs.delete(next[0]);now=next[1].at;next[1].fn()}now=end}
+ return {set,clear,advance};
+}
+function component(file,modules,time){
+ const raw=fs.readFileSync(new URL('../src/'+file,import.meta.url),'utf8');
+ const code=babel.transformSync(raw,{babelrc:false,configFile:false,plugins:[req.resolve('@babel/plugin-transform-react-jsx'),req.resolve('@babel/plugin-transform-modules-commonjs')]}).code;
+ const mod={exports:{}};
+ new Function('require','module','exports','setTimeout','clearTimeout',code)(name=>{if(!(name in modules))throw Error('Unknown mock '+name);return modules[name]},mod,mod.exports,time.set,time.clear);
+ return mod.exports
+}
+function platform(){
+ const subs=new Set();
+ const app={currentState:'active',addEventListener(_type,fn){subs.add(fn);return {remove:()=>subs.delete(fn)}},change(state){this.currentState=state;for(const f of subs)f(state)}};
+ const rn={AppState:app,Platform:{OS:'android',Version:33},BackHandler:{addEventListener(){return {remove(){}}}},Keyboard:{dismiss(){}},Linking:{},StyleSheet:{create:x=>x,absoluteFillObject:{}}};
+ for(const tag of ['View','Text','Pressable','TextInput','ScrollView'])rn[tag]=tag;
+ return rn;
+}
+function find(root,predicate){if(!root||typeof root!=='object')return null;if(Array.isArray(root)){for(const node of root){const hit=find(node,predicate);if(hit)return hit}return null}if(predicate(root))return root;return find(root.props?.children,predicate)}
+const theme={mineralPaint:x=>x,mineralObject:f=>f};
+function panelFixture({remembered=true,workout=true,allowFollowUp=true,initialTranscript=''}={}){
+ const h=hooks(),time=timers(),rn=platform(),speeches=[],readiness=[],actions=[],AirMic=()=>null;
+ const mods={react:h.react,'react-native':rn,'@expo/vector-icons':{Ionicons:'Icon'},'expo-sqlite':{openDatabaseSync:()=>({execSync(){},getFirstSync(sql){return sql.includes('FROM grants')?{settings:JSON.stringify({microphone:remembered,workout})}:null},runSync(){}})},
+ './theme.mjs':theme,'./air-language.mjs':language,'./air-permissions.mjs':permissions,'./air-session-state.mjs':session,'./lumen-state.mjs':lumenState,'./lumen':{default:'Lumen',__esModule:true},
+ './air-core.mjs':{airIntent:x=>x==='record my run'?'health.run.start':null,airScopes:{'health.run.start':'health.recordWorkout'},invokeAir:async(id,params)=>{assert.ok(params.grants.has('health.recordWorkout'));actions.push(id);return 'Recording started.'}},
+ './air-model.mjs':{classifyAirIntent:()=>null,localAirConversation:()=>null,permitsAirModelAction:()=>false},
+ './air-wake':{AirWakeSettings:'WakeSettings',setAirWakeSpeechLanguage:async()=>true},
+ './owner-voice-settings':{default:'OwnerSettings',ownerVoicePolicy:async()=>({enabled:false}),setOwnerVoiceAccount:async()=>{},ownerVoiceModule:null,__esModule:true},
+ './air-wake-model.mjs':{wakeAccountKey:(origin,id)=>origin+'|'+id},
+ './air-voice':{AirMic,speakAir:(text)=>new Promise(resolve=>speeches.push({text,resolve})),stopAirSpeech(){},downloadOfflineSpeech(){},getAirVoices:async()=>[],warmAirVoice(){}}
+ };
+ const Panel=component('air-panel.js',mods,time).default;
+ const r=h.render(Panel,{account:'u',origin:'https://test.local',activation:1,initialTranscript,allowFollowUp,onWakeReady:v=>readiness.push(v),stopWake:async()=>true,handlers:{},close(){}});
+ return {r,time,rn,speeches,readiness,actions,mic:()=>find(r.tree,e=>e.type===AirMic)?.props,button:label=>find(r.tree,e=>e.type==='Pressable'&&!!find(e.props.children,child=>child.type==='Text'&&child.props.children.includes(label)))?.props,async transcript(text){this.mic().onListening(true);await r.flush();this.mic().onListening(false);this.mic().onTranscript(text,{uncertain:false});await r.flush()},async reply(){assert.ok(speeches.length);speeches.at(-1).resolve(true);await r.flush()}};
+}
+test('actual Health panel schedules a new mic only after each finished spoken reply; silence and sleep rearm wake',async()=>{
+ const p=panelFixture();try{
+  await p.r.flush();assert.equal(p.mic().autoToken,1);assert.equal(p.readiness.at(-1),false);assert.ok(p.mic().wakeGreeting);
+  await p.transcript('what time is it');assert.equal(p.mic().autoToken,1);assert.equal(p.mic().disabled,true);
+  await p.reply();assert.equal(p.mic().autoToken,2);assert.equal(p.mic().autoListen,true);assert.equal(p.mic().wakeGreeting,null);assert.equal(p.readiness.at(-1),false);
+  await p.transcript('what time is it');await p.reply();assert.equal(p.mic().autoToken,3);
+  p.mic().onNoSpeech();await p.r.flush();assert.equal(p.mic().autoListen,false);assert.equal(p.readiness.at(-1),true);
+  p.r.update({activation:2});await p.r.flush();assert.equal(p.mic().autoToken,1);assert.ok(p.mic().wakeGreeting);assert.equal(p.readiness.at(-1),false);
+  await p.transcript('go to sleep');assert.match(p.speeches.at(-1).text,/whenever/);assert.equal(p.mic().autoListen,false);
+  await p.reply();assert.equal(p.readiness.at(-1),true);assert.equal(p.actions.length,0);
+ }finally{p.r.close()}
+});
+test('actual panel one-time permission does not silently renew after a reply',async()=>{
+ const p=panelFixture({remembered:false});try{
+  await p.r.flush();const gate=p.mic().beforeListen();await p.r.flush();
+  assert.ok(p.button('Allow this time'));p.button('Allow this time').onPress();await p.r.flush();assert.equal((await gate).offlineOnly,true);
+  await p.transcript('what time is it');await p.reply();
+  assert.equal(p.mic().autoListen,false);assert.equal(p.readiness.at(-1),true);
+ }finally{p.r.close()}
+});
+test('cross-app workout review still requires confirmation and never opens follow-up mic',async()=>{
+ const p=panelFixture({allowFollowUp:false,initialTranscript:'record my run'});try{
+  await p.r.flush();assert.equal(p.mic().autoListen,false);assert.equal(p.actions.length,0);
+  assert.ok(p.button('Confirm'));p.button('Confirm').onPress();await p.r.flush();
+  assert.deepEqual(p.actions,['health.run.start']);await p.reply();assert.equal(p.mic().autoListen,false);assert.equal(p.readiness.at(-1),true);
+ }finally{p.r.close()}
+});
+test('actual panel backgrounding cancels follow-up even when a TTS result is pending',async()=>{
+ const p=panelFixture();try{
+  await p.r.flush();await p.transcript('what time is it');p.rn.AppState.change('background');await p.r.flush();await p.reply();
+  p.rn.AppState.change('active');await p.r.flush();assert.equal(p.mic().autoListen,false);assert.equal(p.readiness.at(-1),true);
+ }finally{p.r.close()}
+});
+test('actual AirMic repeats one-shot capture per new token and silence releases ownership',async()=>{
+ const h=hooks(),time=timers(),rn=platform(),listeners=new Map(),starts=[],transcripts=[],idle=[];
+ let state='inactive';
+ const rec={supportsOnDeviceRecognition:()=>true,isRecognitionAvailable:()=>true,requestPermissionsAsync:async()=>({granted:true}),getStateAsync:async()=>state,start(opts){assert.equal(state,'inactive');state='recognizing';starts.push(opts)},abort(){state='inactive'}};
+ const events={ExpoSpeechRecognitionModule:rec,useSpeechRecognitionEvent(name,fn){h.react.useEffect(()=>{listeners.set(name,fn);return()=>{if(listeners.get(name)===fn)listeners.delete(name)}},[name,fn])}};
+ const Speech={getAvailableVoicesAsync:async()=>[],stop:async()=>{},speak(_text,options){options.onDone()}};
+ const Mic=component('air-voice.js',{'react':h.react,'react-native':rn,'expo-speech-recognition':events,'expo-speech':Speech,'./theme.mjs':theme,'./air-language.mjs':language,'./air-session-state.mjs':session},time).AirMic;
+ const r=h.render(Mic,{autoListen:true,autoToken:1,hideTrigger:true,beforeListen:async()=>({offlineOnly:true}),onTranscript:text=>transcripts.push(text),onNoSpeech:()=>idle.push(true)});
+ try{
+  await r.flush();time.advance(25);await r.flush();assert.equal(starts.length,1);assert.equal(starts[0].continuous,false);
+  listeners.get('result')({isFinal:true,results:[{transcript:'first',confidence:.99}]});state='inactive';listeners.get('end')();await r.flush();assert.deepEqual(transcripts,['first']);
+  r.update({disabled:true});await r.flush();r.update({disabled:false});await r.flush();time.advance(25);await r.flush();assert.equal(starts.length,1);
+  r.update({autoToken:2});await r.flush();time.advance(25);await r.flush();assert.equal(starts.length,2);
+  time.advance(session.AIR_CONVERSATION_IDLE_MS);await r.flush();assert.equal(state,'inactive');assert.equal(idle.length,1);
+  r.update({captureAllowed:false});await r.flush();time.advance(25);await r.flush();assert.equal(starts.length,2);
+  r.update({captureAllowed:true,autoToken:3});await r.flush();time.advance(25);await r.flush();assert.equal(starts.length,3);
+  rn.AppState.change('background');await r.flush();assert.equal(state,'inactive');
+ }finally{r.close()}
+});
+
+test('owner voice capture returns only verified commands; mismatch never falls back to platform ASR',async()=>{
+ const h=hooks(),time=timers(),rn=platform(),starts=[],transcripts=[],failures=[],spoken=[];
+ const replies=[{status:'voice_mismatch',text:'untrusted command'},{status:'verified',text:'what time is it'}];
+ rn.NativeModules={AirOwnerVoice:{captureCommand:async()=>replies.shift(),cancelCapture:async()=>true}};
+ const rec={supportsOnDeviceRecognition:()=>false,isRecognitionAvailable:()=>false,requestPermissionsAsync:async()=>({granted:true}),getStateAsync:async()=>'inactive',start(opts){starts.push(opts)},abort(){}};
+ const events={ExpoSpeechRecognitionModule:rec,useSpeechRecognitionEvent(){}};
+ const Speech={getAvailableVoicesAsync:async()=>[],stop:async()=>{},speak(text,o){spoken.push(text);o.onDone()}};
+ const Mic=component('air-voice.js',{'react':h.react,'react-native':rn,'expo-speech-recognition':events,'expo-speech':Speech,'./theme.mjs':theme,'./air-language.mjs':language,'./air-session-state.mjs':session},time).AirMic;
+ const r=h.render(Mic,{autoListen:true,autoToken:1,hideTrigger:true,beforeListen:async()=>({offlineOnly:true,ownerAccount:'https://test.local|u'}),onTranscript:text=>transcripts.push(text),onCaptureFailure:()=>failures.push(true)});
+ try{
+  await r.flush();time.advance(25);await r.flush();assert.deepEqual(transcripts,[]);assert.equal(starts.length,0);assert.equal(failures.length,1);assert.ok(spoken.some(x=>x.includes('Voice mismatch')));
+  r.update({autoToken:2});await r.flush();time.advance(25);await r.flush();assert.deepEqual(transcripts,['what time is it']);assert.equal(starts.length,0);
+ }finally{r.close()}
+});

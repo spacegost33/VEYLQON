@@ -68,7 +68,7 @@ const [homeSearch,HS]=useState(0),[verificationTiming,VT]=useState(null);
 const [onboardingStep,OBS]=useState(0);
 const [profileSection,ProfileSection]=useState('Overview');
 const [airReview,AirReview]=useState('');
-const [airOpen,AirOpen]=useState(false),[wakeTurn,WakeTurn]=useState(0),[wakeLink,WakeLink]=useState(null),[airReady,AirReady]=useState(false),[airExpand,AirExpand]=useState(0),[airTranscript,AirTranscript]=useState('');
+const [airOpen,AirOpen]=useState(false),[wakeTurn,WakeTurn]=useState(0),[wakeLink,WakeLink]=useState(null),[airReady,AirReady]=useState(false),[airExpand,AirExpand]=useState(0),[airTranscript,AirTranscript]=useState(''),[airFollowUp,AirFollowUp]=useState(false);
 const [mapPage,MAPAGE]=useState('explore'),[mapKey,MAPKEY]=useState(0),[plannedRoute,PLANROUTE]=useState(null),[autoPause,AUTO]=useState(false),[summary,SUMMARY]=useState(false),[followRequests,FOLLOWREQ]=useState([]),[recordProfile,RPROFILE]=useState('Only Me'),[recordAudience,RAUDIENCE]=useState(null),[returnRecord,RETURNREC]=useState(false);
 
 setPalette(mode);
@@ -84,7 +84,7 @@ const V=React.useCallback(next=>{
  currentTab.current=next;setScreen(next);
 },[]);
 useEffect(()=>{trail.current=[];ProfileSection('Overview');setHomeSection('Progress');POSTID(null);HS(0);AirOpen(false);AirReady(false);AirTranscript('')},[user?.id]);
-useAirWake({account:user?.id,retainBackground:false,enabled:!!user?.id&&(!user.emailRequired||user.emailVerified)&&onboardingReady&&(!airOpen||airReady)&&!['Coach','AirCoach','PlanBuilder','OfflineCoach','ModelPacks'].includes(tab),onWake:(transcript)=>{AirReady(false);AirTranscript(typeof transcript==='string'?transcript:'');WakeTurn(v=>v+1);AirOpen(true);},onError:E});
+useAirWake({account:user?.id,retainBackground:false,enabled:!!user?.id&&(!user.emailRequired||user.emailVerified)&&onboardingReady&&(!airOpen||airReady)&&!['Coach','AirCoach','PlanBuilder','OfflineCoach','ModelPacks'].includes(tab),onWake:(transcript)=>{AirReady(false);AirFollowUp(true);AirTranscript(typeof transcript==='string'?transcript:'');WakeTurn(v=>v+1);AirOpen(true);},onError:E});
 useEffect(()=>{
  const sub=BackHandler.addEventListener('hardwareBackPress',()=>{
  if(!user)return false;
@@ -156,14 +156,14 @@ useEffect(()=>{
  let current=true;
  consumeAirWakeLink(user.id,wakeLink).then(ok=>{
    if(!current)return;WakeLink(null);
-   if(ok){suspendAirWake(user.id);AirReady(false);AirTranscript(wakeTranscript(ok));WakeTurn(v=>v+1);AirOpen(true)}
+   if(ok){suspendAirWake(user.id);AirReady(false);AirFollowUp(true);AirTranscript(wakeTranscript(ok));WakeTurn(v=>v+1);AirOpen(true)}
    else setLink({page:'AIR'});
  }).catch(()=>{if(current)WakeLink(null)});
  return()=>{current=false}
 },[wakeLink,user?.id,onboardingReady,user?.emailVerified]);
 useEffect(()=>{
  if(!airReview||!user?.id||!onboardingReady||(user.emailRequired&&!user.emailVerified))return;
- let live=true; (async()=>{try{await suspendAirWake(user.id);if(!live)return;AirReview('');AirReady(false);AirTranscript(airReview);WakeTurn(v=>v+1);AirOpen(true);}catch(e){if(live){AirReview('');E(e.message)}}})();
+ let live=true; (async()=>{try{await suspendAirWake(user.id);if(!live)return;AirReview('');AirReady(false);AirFollowUp(false);AirTranscript(airReview);WakeTurn(v=>v+1);AirOpen(true);}catch(e){if(live){AirReview('');E(e.message)}}})();
  return()=>{live=false};
 },[airReview,user?.id,onboardingReady,user?.emailVerified]);
 useEffect(()=>{(async()=>{const started=Date.now();try{const raw=await SecureStore.getItemAsync(KEY);if(raw){const s=JSON.parse(raw);if(s.origin===origin&&s.token&&s.user){active.current=s.token;T(s.token);U(s.user);const recovered=await rec.recover(s.user.id);if(recovered?.id)recoveredAtLaunch.current=recovered.id;D(recovered);OBR(await onboardingDone(s.user.id));R(local.read(s.user.id,'history',[]));sync(s.token).catch(networkError=>{if(active.current!==s.token)return;if(networkError.status===401){local.clear(s.user.id);active.current='';U(null);T('');R([]);OBR(false);SecureStore.deleteItemAsync(KEY).catch(()=>{});E('Please sign in again.');return}E('Offline: cloud synchronization unavailable. Your local recording draft is preserved.')})}}}catch(e){E(e.message)}finally{await new Promise(resolve=>setTimeout(resolve,Math.max(0,650-(Date.now()-started))));B(false)}})()},[]);
@@ -196,7 +196,7 @@ const airRun=async action=>{
  });}
  finally{lock.current=false;Q(false);D(rec.draft(user.id));}
 };
-const openAir=airVoiceSupported?async()=>{try{AirReady(false);await suspendAirWake(user.id);if(!airOpen){WakeTurn(v=>v+1);AirTranscript('');AirOpen(true);}AirExpand(v=>v+1);}catch(e){E(e.message||'AIR microphone is unavailable.')}}:undefined;
+const openAir=airVoiceSupported?async()=>{try{AirReady(false);await suspendAirWake(user.id);if(!airOpen||airReady){AirFollowUp(true);WakeTurn(v=>v+1);AirTranscript('');AirOpen(true);}AirExpand(v=>v+1);}catch(e){E(e.message||'AIR microphone is unavailable.')}}:undefined;
 const airHandlers={
  'health.run.start':()=>airRun('start'),
  'health.run.pause':()=>airRun('pause'),
@@ -234,7 +234,7 @@ if(!user || (user.emailRequired&&!user.emailVerified) || !onboardingReady)return
  onComplete={async data=>{await saveOnboarding(user.id,data);OBR(true)}}
  onLogout={async()=>{if(user?.id)local.clear(user.id);await SecureStore.deleteItemAsync(KEY);active.current='';U(null);T('');OBR(false);E('')}}
 />;
-const withAir=screen=><View style={{flex:1}}>{screen}{!airOpen&&openAir&&<RestingLumen onOpen={openAir}/>}{airOpen&&<AirPanel key={user.id} activation={wakeTurn} initialTranscript={airTranscript} expandSignal={airExpand} onWakeReady={AirReady} stopWake={async()=>{AirReady(false);await suspendAirWake(user.id)}} account={user.id} origin={origin} request={(path,method='GET',data)=>request(path,token,method,data)} handlers={airHandlers} openModels={()=>{AirOpen(false);AirReady(false);V('ModelPacks')}} close={()=>{AirOpen(false);AirReady(false);AirTranscript('')}}/>}</View>;
+const withAir=screen=><View style={{flex:1}}>{screen}{!airOpen&&openAir&&<RestingLumen onOpen={openAir}/>}{airOpen&&<AirPanel key={user.id} activation={wakeTurn} initialTranscript={airTranscript} allowFollowUp={airFollowUp} expandSignal={airExpand} onWakeReady={AirReady} stopWake={async()=>{AirReady(false);await suspendAirWake(user.id)}} account={user.id} origin={origin} request={(path,method='GET',data)=>request(path,token,method,data)} handlers={airHandlers} openModels={()=>{AirOpen(false);AirReady(false);V('ModelPacks')}} close={()=>{AirOpen(false);AirReady(false);AirFollowUp(false);AirTranscript('')}}/>}</View>;
 if(tab==='OfflineCoach'||tab==='ModelPacks')return withAir(<SafeAreaView style={{flex:1,backgroundColor:mineralPaint("#000","background")}}><StatusBar barStyle={mode==='light'?'dark-content':'light-content'} backgroundColor={C.bg}/><OfflineCoach manager={tab==='ModelPacks'} key={user.id+tab} user={user} activities={activities} today={today} registerBack={registerBack} exit={()=>{const prev=trail.current.pop()||'Coach';currentTab.current=prev;setScreen(prev)}}/><Dock tab="Home" go={t=>{ED(null);SEL(null);if(t==='Maps')openMaps();else V(t)}}/></SafeAreaView>);
 if(['Coach','PlanBuilder','AirCoach'].includes(tab))return withAir(<SafeAreaView style={{flex:1,backgroundColor:mineralPaint("#000","background")}}><StatusBar barStyle={mode==='light'?'dark-content':'light-content'} backgroundColor={C.bg}/><CoachExperience key={user.id} initial={tab} registerBack={registerBack} token={token} user={user} activities={activities} today={today} nav={V} exit={()=>{const prev=trail.current.pop()||'Home';currentTab.current=prev;setScreen(prev)}} onRecord={type=>{if(!draft)SP(['Run','Walk','Cycle','Swim','Hike','Workout'].includes(type)?type:type==='Strength'?'Workout':'Run');V('Track')}}/><Dock tab="Home" go={t=>{ED(null);SEL(null);if(t==='Maps')openMaps();else V(t)}}/></SafeAreaView>);
 const full=tab==='Track'&&draft&&!summary&&!draft.finished&&!draft.submitted;

@@ -1,8 +1,8 @@
 import {mineralPaint,mineralObject} from './theme.mjs';
 import {airLanguages,detectAirLanguage} from './air-language.mjs';
-import {uncertainVoice} from './air-session-state.mjs';
+import {uncertainVoice,AIR_CONVERSATION_IDLE_MS} from './air-session-state.mjs';
 import React, {useEffect, useRef, useState} from 'react';
-import {AppState, Platform, Pressable, Text, View} from 'react-native';
+import {AppState, Platform, NativeModules, Pressable, Text, View} from 'react-native';
 import {ExpoSpeechRecognitionModule as Recognizer, useSpeechRecognitionEvent} from 'expo-speech-recognition';
 import * as Speech from 'expo-speech';
 
@@ -53,12 +53,12 @@ async function mixedOptions(language,offlineOnly){
         return {androidRecognitionServicePackage:service,androidIntentOptions:{EXTRA_ENABLE_LANGUAGE_SWITCH:'balanced',EXTRA_LANGUAGE_SWITCH_ALLOWED_LANGUAGES:locales}};
     }catch{return {}}
 }
-export function AirMic({label='Tap to speak', disabled, onTranscript, onListening, language='en',autoListen=false,beforeListen,onNoSpeech,wakeGreeting,onGreeting,hideTrigger=false,voice}) {
+export function AirMic({label='Tap to speak', disabled, onTranscript, onListening, language='en',autoListen=false,autoToken=1,captureAllowed=true,beforeListen,onNoSpeech,onCaptureFailure,wakeGreeting,onGreeting,hideTrigger=false,voice}) {
     const [phase,setPhase]=useState('idle'),[error,setError]=useState('');
-    const current=useRef(null),alive=useRef(true),timeout=useRef(null),autoStarted=useRef(false);
+    const current=useRef(null),alive=useRef(true),timeout=useRef(null),autoStarted=useRef(null);
     const greetingCallback=useRef(onGreeting);greetingCallback.current=onGreeting;
-    const callback=useRef(onTranscript), listening=useRef(onListening), gate=useRef(beforeListen),idle=useRef(onNoSpeech);
-    callback.current=onTranscript; listening.current=onListening; gate.current=beforeListen;idle.current=onNoSpeech;
+    const callback=useRef(onTranscript), listening=useRef(onListening), gate=useRef(beforeListen),idle=useRef(onNoSpeech),failure=useRef(onCaptureFailure);
+    callback.current=onTranscript; listening.current=onListening; gate.current=beforeListen;idle.current=onNoSpeech;failure.current=onCaptureFailure;
     function clear() {
         clearTimeout(timeout.current);
         if(recognitionOwner===current.current)recognitionOwner=null;
@@ -67,24 +67,47 @@ export function AirMic({label='Tap to speak', disabled, onTranscript, onListenin
     }
     function abort() {
         const capture=current.current;
-        clear();
-        if(capture?.started){try{Recognizer.abort();}catch{}}
+        if(capture?.ownerAccount){try{NativeModules?.AirOwnerVoice?.cancelCapture(capture.ownerAccount).catch(()=>{})}catch{};if(!capture.started)stopAirSpeech();clear();return}
+        if(!capture?.started){clear();return}
+        // Discard late results before stopping, but keep wake blocked until the
+        // platform recognizer has released the microphone (bounded fallback).
+        clearTimeout(timeout.current);current.current=null;
+        try{Recognizer.abort()}catch{}
+        const release=async()=>{
+            for(let i=0;i<10;i++){
+                try{if(await Recognizer.getStateAsync()==='inactive')break}catch{break}
+                await new Promise(resolve=>setTimeout(resolve,100));
+            }
+            if(recognitionOwner===capture)recognitionOwner=null;
+            if(alive.current&&!current.current){setPhase('idle');listening.current?.(false);greetingCallback.current?.(false)}
+        };
+        release();
     }
     useEffect(()=>{
         alive.current=true;
         const sub=AppState.addEventListener('change',state=>{
-            if(state!=='active'&&current.current?.started){stopAirSpeech();abort();}
+            if(state!=='active'&&current.current){if(!current.current.started)stopAirSpeech();abort();}
         });
         return ()=>{
             alive.current=false;sub.remove();if(current.current&&!current.current.started)stopAirSpeech();abort();
         };
     },[]);
-    useEffect(()=>{if(autoListen&&airVoiceSupported&&!disabled&&!autoStarted.current){const t=setTimeout(()=>{autoStarted.current=true;listen(true)},25);return()=>clearTimeout(t);}},[autoListen,disabled]);
+    useEffect(()=>{
+        if(!captureAllowed&&current.current){if(!current.current.started)stopAirSpeech();abort()}
+    },[captureAllowed]);
+    // A new token means another one-shot recognizer turn, not a continuous
+    // microphone. It is opened only after the previous spoken reply finishes.
+    useEffect(()=>{
+        if(autoListen&&captureAllowed&&airVoiceSupported&&!disabled&&autoStarted.current!==autoToken){
+            const t=setTimeout(()=>{autoStarted.current=autoToken;listen(true)},25);
+            return()=>clearTimeout(t)
+        }
+    },[autoListen,autoToken,captureAllowed,disabled]);
     useSpeechRecognitionEvent('result',event=>{
-        if(current.current?.started&&event.isFinal){current.current.text=event.results[0]?.transcript?.trim()||'';current.current.uncertain=uncertainVoice(event.results);}
+        if(current.current?.started&&!current.current.ownerAccount&&event.isFinal){current.current.text=event.results[0]?.transcript?.trim()||'';current.current.uncertain=uncertainVoice(event.results);}
     });
     useSpeechRecognitionEvent('error',event=>{
-        if(!current.current?.started)return;
+        if(!current.current?.started||current.current.ownerAccount)return;
         current.current.failed=true;current.current.noSpeech=event.error==='no-speech';
         if(!['aborted','canceled'].includes(event.error)){
             const reason=String(event.error||'unknown').replace(/[^a-z-]/gi,'').slice(0,40);
@@ -93,27 +116,29 @@ export function AirMic({label='Tap to speak', disabled, onTranscript, onListenin
     });
     useSpeechRecognitionEvent('end',()=>{
         const item=current.current;
-        if(!item?.started)return;
+        if(!item?.started||item.ownerAccount)return;
         clear();
         if(!alive.current||AppState.currentState!=='active')return;
         if(item.noSpeech){idle.current?.();return;}
-        if(item.failed)return;
+        if(item.failed){failure.current?.();return;}
         if(item.text)callback.current(item.text,{uncertain:item.uncertain===true});
         else {setError('No speech heard. Say a wake phrase again.');idle.current?.();}
     });
     async function listen(fromWake=false){
         if(phase==='listening'){abort();return;}
-        if(disabled||current.current)return;
-        if(recognitionOwner){setError('Another AIR voice turn is active. Wait for it to finish.');return;}
+        if(disabled||!captureAllowed||current.current)return;
+        if(recognitionOwner){setError('Another AIR voice turn is active. Wait for it to finish.');failure.current?.();return;}
         const item={started:false,text:''};current.current=item;recognitionOwner=item;
         setError('');setPhase('permission');listening.current?.(true);
         try {
             const policy=gate.current?await gate.current():{};
             if(!alive.current||current.current!==item)return;
-            if(!policy){clear();return;}
+            if(!policy){clear();failure.current?.();return;}
             const offlineOnly=policy.offlineOnly===true;
-            if(offlineOnly&&!Recognizer.supportsOnDeviceRecognition())throw Error('Offline speech recognition is unavailable on this device. Type a command or grant Android online speech in AIR permissions.');
-            if(!offlineOnly&&!Recognizer.isRecognitionAvailable())throw Error('No Android speech recognition service is available. Type instead.');
+            const owner=policy.ownerAccount;
+            if(owner&&!NativeModules?.AirOwnerVoice)throw Error('Owner voice unavailable. No voice command will be executed.');
+            if(!owner&&offlineOnly&&!Recognizer.supportsOnDeviceRecognition())throw Error('Offline speech recognition is unavailable on this device. Type a command or grant Android online speech in AIR permissions.');
+            if(!owner&&!offlineOnly&&!Recognizer.isRecognitionAvailable())throw Error('No Android speech recognition service is available. Type instead.');
             const p=await Recognizer.requestPermissionsAsync();
             if(!alive.current||current.current!==item)return;
             if(!p.granted)throw Error('Allow microphone access in Android settings to use voice.');
@@ -122,31 +147,46 @@ export function AirMic({label='Tap to speak', disabled, onTranscript, onListenin
             speechGeneration++;
             await Speech.stop().catch(()=>{});
             if(!alive.current||current.current!==item||AppState.currentState!=='active'){if(current.current===item)clear();return;}
-            let state=await Recognizer.getStateAsync();
-            for(let attempt=0;state!=='inactive'&&attempt<8;attempt++){await new Promise(resolve=>setTimeout(resolve,250));if(!alive.current||current.current!==item||AppState.currentState!=='active'){if(current.current===item)clear();return;}state=await Recognizer.getStateAsync();}
-            if(!alive.current||current.current!==item||AppState.currentState!=='active'){if(current.current===item)clear();return;}
-            if(state!=='inactive')throw Error('The microphone is busy. Wait for the current voice session to finish.');
+            if(!owner){
+                let state=await Recognizer.getStateAsync();
+                for(let attempt=0;state!=='inactive'&&attempt<8;attempt++){await new Promise(resolve=>setTimeout(resolve,250));if(!alive.current||current.current!==item||AppState.currentState!=='active'){if(current.current===item)clear();return;}state=await Recognizer.getStateAsync();}
+                if(!alive.current||current.current!==item||AppState.currentState!=='active'){if(current.current===item)clear();return;}
+                if(state!=='inactive')throw Error('The microphone is busy. Wait for the current voice session to finish.');
+            }
             if(fromWake===true&&wakeGreeting){
                 greetingCallback.current?.(true);
-                await speakAir(wakeGreeting,language,2600,voice);
+                await speakAir(owner?'Listening. Please say a full command.':wakeGreeting,language,2600,voice);
                 greetingCallback.current?.(false);
                 if(!alive.current||current.current!==item||AppState.currentState!=='active'){if(current.current===item)clear();return;}
                 await Speech.stop().catch(()=>{});
             }
+            if(owner){
+                item.ownerAccount=owner;item.started=true;setPhase('listening');
+                const result=await NativeModules.AirOwnerVoice.captureCommand(owner,language==='en'?'auto':language);
+                if(!alive.current||current.current!==item||AppState.currentState!=='active')return;
+                if(result?.status==='verified'&&typeof result.text==='string'&&result.text.trim()){
+                    clear();callback.current(result.text,{uncertain:false,ownerVerified:true});return;
+                }
+                const reason=result?.status==='voice_mismatch'?'Voice mismatch. No command executed.':result?.status==='insufficient_audio'?'Voice was too short or unclear. No command executed.':'Owner voice could not be verified. No command executed.';
+                setError(reason);
+                if(result?.status!=='cancelled')await speakAir(reason,language,3500,voice);
+                if(current.current===item){clear();failure.current?.()}
+                return;
+            }
             const mixed=await Promise.race([mixedOptions(language,offlineOnly),new Promise(resolve=>setTimeout(()=>resolve({}),550))]);
             if(!alive.current||current.current!==item||AppState.currentState!=='active'){if(current.current===item)clear();return;}
             item.started=true;setPhase('listening');
-            Recognizer.start({lang:airLanguages[language]||'en-IN',continuous:false,interimResults:false,maxAlternatives:3,requiresOnDeviceRecognition:offlineOnly,...mixed,contextualStrings:language==='kn'?['AIR','ನನ್ನ ಓಟ ದಾಖಲಿಸು','ಓಟ ನಿಲ್ಲಿಸು','ಓಟ ಮುಂದುವರಿಸು']:language==='hi'?['AIR','मेरी दौड़ रिकॉर्ड करो','दौड़ रोक दो','दौड़ फिर शुरू करो']:['Hey AIR','Hello AIR','Hi AIR','wake up AIR','record my run','pause my run','resume my run','finish my run','open my feed','open coach','open my map']});
+            Recognizer.start({lang:airLanguages[language]||'en-IN',continuous:false,interimResults:false,maxAlternatives:3,requiresOnDeviceRecognition:offlineOnly,...mixed,contextualStrings:language==='kn'?['AIR','ನನ್ನ ಓಟ ದಾಖಲಿಸು','ಓಟ ನಿಲ್ಲಿಸು','ಓಟ ಮುಂದುವರಿಸು']:language==='hi'?['AIR','मेरी दौड़ रिकॉर्ड करो','दौड़ रोक दो','दौड़ फिर शुरू करो']:['Hey AIR','Hello AIR','Hi AIR','wake up AIR','go to sleep','stop listening','record my run','pause my run','resume my run','finish my run','open my feed','open coach','open my map']});
             timeout.current=setTimeout(()=>{
                 if(current.current===item){abort();setError('Listening timed out. Say a wake phrase again.');idle.current?.();}
-            },15000);
+            },AIR_CONVERSATION_IDLE_MS);
         } catch(e) {
-            if(current.current===item){abort();setError(e.message||'The microphone could not start.');}
+            if(current.current===item){abort();setError(e.message||'The microphone could not start.');failure.current?.();}
         }
     }
     if(!airVoiceSupported)return null;
     return <View style={{gap:5}}>{hideTrigger?<Text accessibilityLiveRegion="polite" style={{color:mineralPaint('#E7EFF0','color'),fontWeight:'700'}}>{phase==='listening'?'Listening…':phase==='permission'?'Preparing voice…':'Say Hey AIR, Hello AIR, Hi AIR or Wake up AIR'}</Text>:<Pressable accessibilityRole="button" accessibilityLabel={phase==='listening'?'Cancel listening':label}
-        disabled={phase==='permission'||(disabled&&phase!=='listening')} onPress={()=>listen(false)}
+        disabled={!captureAllowed||phase==='permission'||(disabled&&phase!=='listening')} onPress={()=>listen(false)}
         style={{minHeight:44,paddingHorizontal:13,paddingVertical:9,justifyContent:'center',borderRadius:18,backgroundColor:phase==='listening'?mineralPaint("#346B68","background"):mineralPaint("#17414A","background")}}>
         <Text style={{color:mineralPaint("#F8FAFF","color"),fontWeight:'800'}}>{phase==='listening'?'Listening… tap to cancel':phase==='permission'?'Opening microphone…':label}</Text>
     </Pressable>}{!!error&&<Text accessibilityLiveRegion="polite" style={{color:mineralPaint("#FFD0D4","color")}}>{error}</Text>}</View>;

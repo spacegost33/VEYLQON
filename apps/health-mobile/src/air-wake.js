@@ -177,26 +177,39 @@ export function AirWakeSettings({account,enabled=true}){
         }catch(e){if(mounted.current&&latest.current===key)setError(e.message||'Could not update wake phrase');}
         finally{if(mounted.current&&latest.current===key)setBusy(false);}
     }
+    async function sensitivityChoice(){
+        if(!key||busy||!diag||typeof bridge.setSensitiveWake!=='function')return;
+        setError('');setBusy(true);
+        try{if(!await bridge.setSensitiveWake(key,!diag.sensitiveWake))throw Error('Could not save wake sensitivity.');
+          if(mounted.current&&latest.current===key)setDiag(await bridge.diagnostics(key));
+        }catch(e){if(mounted.current&&latest.current===key)setError(e.message||'Could not change wake sensitivity');}
+        finally{if(mounted.current&&latest.current===key)setBusy(false);}
+    }
     const option=(k,label,description)=><Pressable key={k} accessibilityRole="radio" accessibilityState={{selected:choice===k,disabled:busy}} disabled={busy} onPress={()=>setChoice(k)} style={{padding:14,borderRadius:14,backgroundColor:choice===k?accent():fill(),gap:5}}>
         <Text style={{color:ink(),fontWeight:'700'}}>{choice===k?'◉  ':'○  '}{label}</Text><Text style={{color:ink()}}>{description}</Text>
     </Pressable>;
     return <View style={{padding:12,gap:8}}>
         <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center',gap:12}}>
-            <View style={{flex:1,gap:3}}><Text style={{color:ink(),fontWeight:'700'}}>Hey AIR / Hello AIR / Hi AIR / Wake up AIR</Text>
+            <View style={{flex:1,gap:3}}><Text style={{color:ink(),fontWeight:'700'}}>Hey AIR / Hello AIR / Hi AIR / Wake up AIR / AIR wake up</Text>
             <Text style={{color:muted()}}>{!supported?'Wake engine not included in this build.':mode==='off'?'Wake word off':running===mode?(diag?.phase==='wake'?'Listening locally · ':'Wake enabled · ')+labels[mode]:'Saved · '+labels[mode]+' · microphone paused'}</Text></View>
             {supported&&<Pressable accessibilityRole="button" accessibilityLabel="Manage AIR wake permissions" disabled={!key} onPress={()=>{setChoice(mode);setOpen(true);setError('');}} style={{padding:12,borderRadius:12,backgroundColor:fill()}}><Text style={{color:ink(),fontWeight:'700'}}>Manage</Text></Pressable>}
         </View>
         {!!error&&!open&&<Text accessibilityLiveRegion="polite" style={{color:mineralPaint("#FFD0D4","color")}}>{error}</Text>}
         <Modal visible={open} transparent animationType="fade" onRequestClose={()=>{if(!busy)setOpen(false);}}><View style={{flex:1,justifyContent:'center',padding:18,backgroundColor:'#0009'}}><ScrollView style={{flexGrow:0,maxHeight:'96%',borderRadius:22,backgroundColor:panel()}} contentContainerStyle={{padding:18,gap:12}}>
             <Text style={{fontSize:22,fontWeight:'800',color:ink()}}>Wake word permissions</Text>
-            <Text style={{color:muted()}}>Health AIR listens locally for Hey AIR, Hello AIR, Hi AIR or Wake up AIR only while Health is open. For phone-wide wake use the separate VEYLQON AIR app. No wake audio is uploaded or saved. Your choice will be remembered on this device for this account.</Text>
+            <Text style={{color:muted()}}>Health AIR listens locally for Hey AIR, Hello AIR, Hi AIR, Wake up AIR or AIR wake up only while Health is open. For phone-wide wake use the separate VEYLQON AIR app. No wake audio is uploaded or saved. Your choice will be remembered on this device for this account.</Text>
             {option('off','Off','Stop wake listening and revoke this preference.')}
-            {option('in_app','Only while Health is open','Wake AIR and automatically listen for the next command. Re-arm when AIR is minimized and idle, or closed.')}
+            {option('in_app','Only while Health is open','Wake AIR, listen again after each spoken reply, and automatically re-arm after silence, a sleep command or an ended conversation. A conversation is capped at eight replies or two minutes.')}
             <Text style={{color:muted()}}>Microphone and notification permissions are required. Workout control and cloud AI are separate permissions.</Text>
             {diag&&<View style={{gap:7,padding:12,borderRadius:14,backgroundColor:fill()}}>
-                <Text style={{color:ink(),fontWeight:'800'}}>Optional short phrase: Wake up</Text>
-                <Text style={{color:muted()}}>Allow plain “wake up” without saying AIR. Ordinary conversations can trigger it accidentally. No audio is stored.</Text>
-                <Pressable accessibilityRole="button" disabled={busy} onPress={bareChoice} style={{padding:12,borderRadius:12,backgroundColor:accent()}}><Text style={{color:ink(),fontWeight:'800'}}>{diag.bareWake?'Disable plain wake up':'Enable plain wake up'}</Text></Pressable>
+                <Text style={{color:ink(),fontWeight:'800'}}>Optional short phrases: AIR / Wake up</Text>
+                <Text style={{color:muted()}}>Allow “AIR” or “wake up” alone. Both may wake AIR accidentally in everyday conversations, including words that sound like AIR. Wake phrases only open listening; they do not execute commands. No audio is stored. Wait for the acknowledgment before speaking a command.</Text>
+                <Pressable accessibilityRole="button" disabled={busy} onPress={bareChoice} style={{padding:12,borderRadius:12,backgroundColor:accent()}}><Text style={{color:ink(),fontWeight:'800'}}>{diag.bareWake?'Disable short phrases':'Enable both short phrases'}</Text></Pressable>
+            </View>}
+            {diag&&typeof bridge?.setSensitiveWake==='function'&&<View style={{gap:7,padding:12,borderRadius:14,backgroundColor:fill()}}>
+                <Text style={{color:ink(),fontWeight:'800'}}>Experimental wake sensitivity</Text>
+                <Text style={{color:muted()}}>Helps with short or softly spoken wake phrases. Ordinary speech may trigger AIR by mistake; this does not verify who is speaking. Turn it off if that happens.</Text>
+                <Pressable accessibilityRole="button" disabled={busy} onPress={sensitivityChoice} style={{padding:12,borderRadius:12,backgroundColor:accent()}}><Text style={{color:ink(),fontWeight:'800'}}>{diag.sensitiveWake?'Return to standard sensitivity':'Enable enhanced wake sensitivity'}</Text></Pressable>
             </View>}
             {diag&&<View style={{gap:5,padding:12,borderRadius:14,backgroundColor:fill()}}>
                 <Text style={{color:ink(),fontWeight:'800'}}>Wake engine status</Text>

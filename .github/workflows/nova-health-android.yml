@@ -8,6 +8,10 @@ on:
         description: Include local Health-only AIR wake (recommended; 80 MB size gate)
         type: boolean
         default: true
+      air_owner_experimental:
+        description: Private owner-voice research APK (requires local wake; not for public release)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -16,6 +20,9 @@ jobs:
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    env:
+      AIR_OWNER_EXPERIMENTAL: ${{ inputs.air_owner_experimental && '1' || '0' }}
+      APK_NAME: ${{ inputs.air_owner_experimental && 'VEYLQON-Health-1.33.1-OwnerTest.apk' || 'VEYLQON-Health-1.33.1.apk' }}
 
     defaults:
       run:
@@ -102,24 +109,24 @@ jobs:
         run: |
           apk=android/app/build/outputs/apk/release/app-release.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$apk"
-          cp "$apk" VEYLQON-Health-1.33.0.apk
+          cp "$apk" "$APK_NAME"
 
       - name: Enforce 80 MB limit and check native runtime
         env:
           AIR_WAKE_REQUIRED: ${{ inputs.air_wake && '1' || '0' }}
-        run: python3 ../../scripts/inspect-health-apk.py VEYLQON-Health-1.33.0.apk
+        run: python3 ../../scripts/inspect-health-apk.py "$APK_NAME"
 
       - name: Verify signed APK includes Health-only AIR service
         if: inputs.air_wake
         run: |
           AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
-          if "$AAPT" dump permissions VEYLQON-Health-1.33.0.apk | grep -F android.permission.SYSTEM_ALERT_WINDOW; then echo "Health must not request overlay permission"; exit 1; fi
-          "$AAPT" dump xmltree VEYLQON-Health-1.33.0.apk AndroidManifest.xml | grep -F AirWakeService
+          if "$AAPT" dump permissions "$APK_NAME" | grep -F android.permission.SYSTEM_ALERT_WINDOW; then echo "Health must not request overlay permission"; exit 1; fi
+          "$AAPT" dump xmltree "$APK_NAME" AndroidManifest.xml | grep -F AirWakeService
 
       - name: Upload signed APK
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ github.ref == 'refs/heads/beta' && 'veylqon-health-beta-signed-apk' || 'veylqon-health-production-signed-apk' }}
-          path: apps/health-mobile/VEYLQON-Health-1.33.0.apk
+          name: ${{ inputs.air_owner_experimental && 'veylqon-health-owner-experimental-signed-apk' || (github.ref == 'refs/heads/beta' && 'veylqon-health-beta-signed-apk' || 'veylqon-health-production-signed-apk') }}
+          path: apps/health-mobile/${{ env.APK_NAME }}
           if-no-files-found: error
           retention-days: 14

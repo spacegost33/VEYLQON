@@ -15,6 +15,7 @@ import com.facebook.react.bridge.*
 import com.facebook.react.modules.core.DeviceEventManagerModule
 import com.facebook.react.uimanager.ViewManager
 import com.k2fsa.sherpa.onnx.*
+import com.veylqon.ownervoice.OwnerVoiceRuntime
 import java.util.concurrent.atomic.AtomicBoolean
 
 // The preference is account-and-origin scoped. Session state and handoff
@@ -52,8 +53,10 @@ private object WakeSession {
         if(ok)event("AirWakeOverlayChanged",key)
         return ok
     }
-    fun bareWake(ctx:Context,key:String)=validAccount(key)&&prefs(ctx).getBoolean("bare:$key",false)
-    fun setBareWake(ctx:Context,key:String,value:Boolean)=validAccount(key)&&prefs(ctx).edit().putBoolean("bare:$key",value).commit()
+    fun bareWake(ctx:Context,key:String)=validAccount(key)&&prefs(ctx).getBoolean("short-aliases-v2:$key",false)
+    fun sensitiveWake(ctx:Context,key:String)=validAccount(key)&&prefs(ctx).getBoolean("sensitive:$key",false)
+    fun saveSensitiveWake(ctx:Context,key:String,value:Boolean)=validAccount(key)&&prefs(ctx).edit().putBoolean("sensitive:$key",value).commit()
+    fun setBareWake(ctx:Context,key:String,value:Boolean)=validAccount(key)&&prefs(ctx).edit().putBoolean("short-aliases-v2:$key",value).commit()
     fun language(ctx:Context,key:String)=prefs(ctx).getString("language:$key","en-IN")?.takeIf{it in setOf("en-IN","kn-IN","hi-IN")}?: "en-IN"
     fun setLanguage(ctx:Context,key:String,locale:String)=validAccount(key)&&locale in setOf("en-IN","kn-IN","hi-IN")&&prefs(ctx).edit().putString("language:$key",locale).commit()
     fun overlayGranted(ctx:Context)=Build.VERSION.SDK_INT>=26&&Settings.canDrawOverlays(ctx)
@@ -71,7 +74,7 @@ private object WakeSession {
         putBoolean("batteryExempt",Build.VERSION.SDK_INT<23||(ctx.getSystemService(Context.POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(ctx.packageName))
         putDouble("lastWakeMs",if(lastWakeAccount==key)lastWake.toDouble() else 0.0)
         putString("lastWakeLabel",if(lastWakeAccount==key)lastWakeLabel else "")
-        putBoolean("bareWake",bareWake(ctx,key))
+        putBoolean("sensitiveWake",sensitiveWake(ctx,key));putBoolean("bareWake",bareWake(ctx,key))
     }
     fun validAccount(key:String)=key.length in 1..512 && key.contains("|")
     fun validMode(mode:String)=mode=="off"||mode=="in_app"
@@ -133,6 +136,12 @@ class AirWakeModule(private val ctx:ReactApplicationContext):ReactContextBaseJav
     @ReactMethod fun setBareWake(account:String,value:Boolean,promise:Promise){
         if(value&&(!WakeSession.visible||ctx.currentActivity==null)){promise.reject("VISIBLE","Open Health to enable this wake phrase");return}
         val saved=WakeSession.setBareWake(ctx,account,value)
+        if(saved){if(WakeSession.account==account&&WakeSession.mode!="off")stopService();WakeSession.event("AirWakePreferenceChanged",account)}
+        promise.resolve(saved)
+    }
+    @ReactMethod fun setSensitiveWake(account:String,value:Boolean,promise:Promise){
+        if(!WakeSession.visible||ctx.currentActivity==null){promise.reject("VISIBLE","Open Health to change wake sensitivity");return}
+        val saved=WakeSession.saveSensitiveWake(ctx,account,value)
         if(saved){if(WakeSession.account==account&&WakeSession.mode!="off")stopService();WakeSession.event("AirWakePreferenceChanged",account)}
         promise.resolve(saved)
     }
@@ -354,8 +363,9 @@ class AirWakeService:Service(){
         return START_NOT_STICKY
     }
     private fun startDetector(retry:Int=0){
+        if(OwnerVoiceRuntime.setupBusy()){if(valid()){paused.set(true);setStatus("suspended","AIR · Owner voice setup active")};return}
         if(!valid()||paused.get()||sessionMode=="in_app"&&!WakeSession.visible)return
-        if(WakeSession.workerBusy){
+        if(WakeSession.workerBusy||OwnerVoiceRuntime.captureBusy()){
             if(retry<20)main.postDelayed({startDetector(retry+1)},150L) else WakeSession.problem("Previous microphone is still settling")
             return
         }
@@ -382,6 +392,7 @@ class AirWakeService:Service(){
         Handler(Looper.getMainLooper()).postDelayed({awaitRelease(done,attempt+1)},80L)
     }
     fun resumeTurn():Boolean{
+        if(OwnerVoiceRuntime.setupBusy())return false
         if(sessionMode!="background"||!valid())return false
         if(WakeSession.phase=="handoff"||WakeSession.phase=="greeting"||WakeSession.phase=="command"||WakeSession.phase=="reply"||WakeSession.phase=="starting"||WakeSession.phase=="wake")return true
         if(!paused.getAndSet(false))return true
@@ -514,10 +525,10 @@ class AirWakeService:Service(){
         try{
             val dir="air-kws"
             val model=OnlineModelConfig(transducer=OnlineTransducerModelConfig(encoder="$dir/encoder.onnx",decoder="$dir/decoder.onnx",joiner="$dir/joiner.onnx"),tokens="$dir/tokens.txt",modelType="zipformer2")
-            // Use upstream default .25; actual wake rates need physical-phone testing.
+            // Default .25; experimental .20 only with explicit opt-in. Actual wake rates need phone testing.
             // Device false-positive and miss rates still need validation.
             val keywordsFile=if(WakeSession.bareWake(this,account))"$dir/keywords-bare.txt" else "$dir/keywords.txt"
-            val engine=KeywordSpotter(assets,KeywordSpotterConfig(modelConfig=model,keywordsFile=keywordsFile,keywordsThreshold=0.25f))
+            val engine=KeywordSpotter(assets,KeywordSpotterConfig(modelConfig=model,keywordsFile=keywordsFile,keywordsThreshold=if(WakeSession.sensitiveWake(this,account))0.20f else 0.25f,numTrailingBlanks=1))
             kws=engine
             val input=engine.createStream();stream=input
             failure="Android microphone unavailable or busy"
@@ -530,7 +541,7 @@ class AirWakeService:Service(){
             rec.startRecording()
             if(rec.recordingState!=AudioRecord.RECORDSTATE_RECORDING)throw IllegalStateException("Microphone not recording")
             main.post{if(valid()&&!paused.get()&&seq==detectorSeq)setStatus("wake","AIR · Hey AIR")}
-            val buffer=ShortArray(1600)
+            val buffer=ShortArray(800) // 50 ms: wake processing cadence, not a model accuracy guarantee
             var count=0
             var zeroReads=0
             val healthyStart=SystemClock.elapsedRealtime()
@@ -546,7 +557,7 @@ class AirWakeService:Service(){
                     }
                     if(!healthyReported&&SystemClock.elapsedRealtime()-healthyStart>=10000L){healthyReported=true;main.post{if(valid()&&seq==detectorSeq)micRetryCount=0}}
                     val audio=FloatArray(n){buffer[it]/32768f}
-                    try{input.acceptWaveform(audio,16000);while(engine.isReady(input)){engine.decode(input);val keyword=engine.getResult(input).keyword.trim().removePrefix("@").uppercase(java.util.Locale.ROOT).replace(' ','_');if(keyword in setOf("HEY_AIR","HELLO_AIR","HI_AIR","WAKE_UP_AIR")||(keyword=="WAKE_UP"&&WakeSession.bareWake(this,account))){heardLabel=keyword;heard=true;break}}}
+                    try{input.acceptWaveform(audio,16000);while(engine.isReady(input)){engine.decode(input);val keyword=engine.getResult(input).keyword.trim().removePrefix("@").uppercase(java.util.Locale.ROOT).replace(' ','_');if(keyword in setOf("HEY_AIR","HELLO_AIR","HI_AIR","WAKE_UP_AIR","AIR_WAKE_UP")||(keyword in setOf("AIR","WAKE_UP")&&WakeSession.bareWake(this,account))){heardLabel=keyword;heard=true;break}}}
                     finally{audio.fill(0f);buffer.fill(0)}
                     if(heard){
                         main.post{if(valid()&&seq==detectorSeq&&!WakeSession.visible)setStatus("release","AIR · waking up")}

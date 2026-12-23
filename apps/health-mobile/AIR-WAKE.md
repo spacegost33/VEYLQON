@@ -11,7 +11,7 @@ phone controls. Its package is `com.veylqon.air`. Health retains the existing
    Earlier Health background consent is narrowed to in-app only; Health no
    longer requests Android overlay permission.
 2. The approved Silk character initially rests top-center. Tap the character
-   to open AIR or say **Hey AIR**, **Hello AIR**, **Hi AIR**, **Wake up AIR**.
+   to open AIR or say **Hey AIR**, **Hello AIR**, **Hi AIR**, **Wake up AIR**, **AIR wake up**.
    Plain **Wake up** is a separate opt-in because everyday speech may trigger it.
 3. Wake opens Silk and starts a bounded command capture after the short greeting.
    No regular tap-to-speak button in the main AIR panel. Type is retained as
@@ -38,8 +38,8 @@ phone controls. Its package is `com.veylqon.air`. Health retains the existing
 
 ## Engine and privacy
 The pinned Sherpa ONNX keyword model was verified before packaging; keywords
-are generated as HEY_AIR, HELLO_AIR, HI_AIR, WAKE_UP_AIR and optional WAKE_UP.
-The normal keyword file excludes bare WAKE_UP so the shorter phrase cannot steal recognition from WAKE UP AIR. The separate optional spotter file is loaded only after explicit opt-in. The upstream threshold is 0.25; actual device sensitivity and false positives
+are generated as HEY_AIR, HELLO_AIR, HI_AIR, WAKE_UP_AIR, AIR_WAKE_UP and optional AIR / WAKE_UP.
+The normal keyword file excludes AIR and WAKE_UP; opt in separately for both. Short phrases may match early in longer wake phrases and trigger on everyday conversation. Every match only wakes the agent: wait for the acknowledgment before issuing a command. Existing plain-wake opt-ins must be explicitly enabled again for the expanded aliases. The upstream threshold is 0.25; actual device sensitivity and false positives
 must be tested. The service uses local keyword detection only, processes
 transient audio, does not persist the microphone input, and uses bounded command
 recognition. No automatic restart after force-stop or reboot. A system

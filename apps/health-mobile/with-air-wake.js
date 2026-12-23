@@ -1,7 +1,7 @@
 const {withMainApplication,withAndroidManifest,withAppBuildGradle,AndroidConfig}=require('expo/config-plugins');
 const fs=require('node:fs'),path=require('node:path');
 module.exports=config=>{
- if(process.env.AIR_WAKE_ENABLED!=='1') return config;
+ if(process.env.AIR_WAKE_ENABLED!=='1'){if(process.env.AIR_OWNER_EXPERIMENTAL==='1')throw Error('Owner voice research requires the local wake runtime.');return config}
  const src=path.join(__dirname,'air-wake-assets');
  const files=['sherpa-onnx.aar','encoder.onnx','decoder.onnx','joiner.onnx','tokens.txt','keywords.txt','keywords-bare.txt','sherpa-license.txt','onnx-license.txt','onnx-notices.txt','model-readme.txt'];
  for(const f of files)if(!fs.existsSync(path.join(src,f)))throw Error('AIR wake enabled but missing verified asset '+f);
@@ -40,6 +40,14 @@ android { packagingOptions { jniLibs { excludes += ['**/libsherpa-onnx-c-api.so'
    if(!c.modResults.contents.includes('add(AirWakePackage())'))c.modResults.contents=c.modResults.contents.replace(key,key+'\n          add(AirWakePackage())');
    const dir=path.join(c.modRequest.platformProjectRoot,'app/src/main/java/com/novax/health');fs.mkdirSync(dir,{recursive:true});
    for(const f of ['AirWake.kt','AirWakeOverlay.kt'])fs.copyFileSync(path.join(__dirname,'native',f),path.join(dir,f));
+   const ownerSrc=path.join(__dirname,'../shared/android/owner-voice');
+   const ownerDst=path.join(c.modRequest.platformProjectRoot,'app/src/main/java/com/veylqon/ownervoice');fs.mkdirSync(ownerDst,{recursive:true});
+   for(const f of fs.readdirSync(ownerSrc).filter(x=>x.endsWith('.kt'))){
+     let text=fs.readFileSync(path.join(ownerSrc,f),'utf8');
+     if(f==='OwnerVoiceBuildPolicy.kt'&&process.env.AIR_OWNER_EXPERIMENTAL==='1')text=text.replace('EXPERIMENTAL = false','EXPERIMENTAL = true');
+     fs.writeFileSync(path.join(ownerDst,f),text);
+   }
+   if(!c.modResults.contents.includes('add(com.veylqon.ownervoice.AirOwnerVoicePackage())'))c.modResults.contents=c.modResults.contents.replace(key,key+'\n          add(com.veylqon.ownervoice.AirOwnerVoicePackage())');
    return c;
  });
 };

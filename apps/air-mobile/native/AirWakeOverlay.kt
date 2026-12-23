@@ -67,7 +67,7 @@ internal class AirWakeOverlay(private val context:Context,private val onTap:()->
     }
     private fun phaseOf(phase:String)=when(phase){
         "greeting","reply"->"speaking"
-        "release","command"->"listening"
+        "release","command","followup"->"listening"
         "handoff"->"thinking"
         else->"rest"
     }
@@ -161,6 +161,7 @@ internal class AirWakeSpeech(private val context:Context){
         if(!offline&&!allowPlatform){done(null,"Offline speech unavailable. Download Android speech data or explicitly allow Android speech service.");return}
         if(!available(allowPlatform)){done(null,"No Android speech provider installed");return}
         callback=done
+        val expires=android.os.SystemClock.elapsedRealtime()+12000L
         fun begin(platform:Boolean){
             try{
                 val speech=if(platform)SpeechRecognizer.createSpeechRecognizer(context) else {
@@ -197,7 +198,7 @@ internal class AirWakeSpeech(private val context:Context){
                     .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS,false)
                     .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,1)
                 val deadline=Runnable{if(recognizer===speech)finish(null,"No command heard")}
-                timeout=deadline;main.postDelayed(deadline,12000L)
+                timeout=deadline;main.postDelayed(deadline,(expires-android.os.SystemClock.elapsedRealtime()).coerceAtLeast(0L))
                 speech.startListening(request)
             }catch(_:Exception){if(!platform&&allowPlatform){try{recognizer?.destroy()}catch(_:Exception){};recognizer=null;begin(true)}else finish(null,"Speech unavailable. Check Android speech settings.")}
         }
