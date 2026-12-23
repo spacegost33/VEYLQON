@@ -4,6 +4,7 @@ import { interpretAir } from './air-intent.js';
 import { draftLifeAction } from './life-agent.js';
 import {veylqonModelConfig} from './veylqon-provider.js';
 import {builtInAirComplete} from './air-built-in.js';
+import {airAnswerStream} from './air-answer-stream.js';
 import {AIR_MODEL_VERSION} from '../../../apps/health-mobile/src/air-model.mjs';
 // OpenAI-compatible chat adapters. Models must be set explicitly by the operator.
 const providers = { gemini: ['GEMINI', 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions'], grok: ['GROK', 'https://api.x.ai/v1/chat/completions'], deepseek: ['DEEPSEEK', 'https://api.deepseek.com/chat/completions'], groq: ['GROQ', 'https://api.groq.com/openai/v1/chat/completions'], openrouter: ['OPENROUTER', 'https://openrouter.ai/api/v1/chat/completions'], openai: ['OPENAI', 'https://api.openai.com/v1/chat/completions'] };
@@ -14,15 +15,21 @@ function configFor(provider) {
     return key&&model?{endpoint,key,model}:null;
 }
 const knownProvider=id=>typeof id==='string'&&(id==='veylqon'||Object.hasOwn(providers,id));
-export function configuration() { const first=veylqonModelConfig();return [{id:'veylqon',available:true,chatAvailable:!!first,model:first?.model||AIR_MODEL_VERSION}, ...Object.entries(providers).map(([id, [prefix]]) => ({ id, available: !!process.env[`${prefix}_API_KEY`] && !!process.env[`${prefix}_MODEL`], model: process.env[`${prefix}_MODEL`] || '' }))]; }
+export function configuration() { const first=veylqonModelConfig();return [{id:'veylqon',available:true,chatAvailable:!!first,streamAvailable:!!first,model:first?.model||AIR_MODEL_VERSION}, ...Object.entries(providers).map(([id, [prefix]]) => ({ id, available: !!process.env[`${prefix}_API_KEY`] && !!process.env[`${prefix}_MODEL`], model: process.env[`${prefix}_MODEL`] || '' }))]; }
 export default async function ai(ctx) {
     const { path, method, body, send } = ctx;
     if (path === '/api/ai/providers' && method === 'GET')
         return send(configuration());
     if (path === '/api/ai/life-draft' && method === 'POST')
         return send(await draftLifeAction(ctx, completeChat));
+    if (path === '/api/ai/air-answer-stream' && method === 'POST')
+        return airAnswerStream(ctx);
     if (path === '/api/ai/air-intent' && method === 'POST')
-        return send(await interpretAir(ctx, veylqonModelConfig()?completeChat:builtInAirComplete));
+        return send(await interpretAir(ctx, async (...args)=>{
+            const local=await builtInAirComplete(...args);
+            // Cheap supported commands and greetings must never wait for a model.
+            return veylqonModelConfig()&&JSON.parse(local.reply).action==='clarify'?completeChat(...args):local;
+        }));
     if (path === '/api/ai/chat' && method === 'POST') {
         const b = await body();
         assert(b.consent === true, 'Confirm that messages will be sent to the selected external provider');

@@ -1,0 +1,25 @@
+import {classifyAirIntent,permitsAirModelAction} from '../../health-mobile/src/air-model.mjs';
+// Exact local origin, and tightly bounded app handoffs.
+export const DEVICE='local-device';
+export function wakeKey(origin){return /^https:\/\/[a-z0-9.-]+(?::\d+)?$/i.test(origin)?origin+'|'+DEVICE:''}
+export function nonceFromUrl(url){return /^veylqonair:\/\/air\?wake=([a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})$/i.exec(url||'')?.[1]||null}
+export function validNonce(value){return typeof value==='string'&&!!nonceFromUrl('veylqonair://air?wake='+value)}
+export function healthReview(text){
+ const value=String(text||'').toLowerCase().trim().replace(/[.!?,]+$/,'').replace(/\s+/g,' ');
+ if(value.length>100||/\b(?:not|never|don't|dont|and|or|then|maybe|if)\b/.test(value))return null;
+ if(/^(?:open|launch|show)(?: the)? (?:veylqon )?health$/.test(value))return {review:'',label:'Open VEYLQON Health'};
+ for(const [patterns,review,label] of [
+   [/^(?:start|record|begin recording|start recording|start tracking) (?:my |a |the )?(?:run|running|jog|jogging)$/,'run.start','Start run review'],
+   [/^pause (?:my |the )?(?:run|running)$/,'run.pause','Pause run review'],
+   [/^resume (?:my |the )?(?:run|running)$/,'run.resume','Resume run review'],
+   [/^(?:finish|stop|end) (?:my |the )?(?:run|running)$/,'run.finish','Finish run review']
+ ]) if(patterns.test(value)) return {review,label};
+ // The local trained AIR-Intent model supports code-switching and more
+ // natural run phrases. Always hand off to the same explicit Health review.
+ if(!/\b(?:run|running|jog|jogging)\b|ಓಟ|दौड़|दौड|ರೂನ್|रन/u.test(value))return null;
+ const inferred=classifyAirIntent(text);
+ const learned={'health.run.start':['run.start','Start run review'],'health.run.pause':['run.pause','Pause run review'],'health.run.resume':['run.resume','Resume run review'],'health.run.finish':['run.finish','Finish run review']}[inferred?.action];
+ if(learned&&permitsAirModelAction(inferred.action,text))return {review:learned[0],label:learned[1]};
+ return null;
+}
+export function spokenText(raw){return String(raw||'').replace(/\bV[- ]?E[- ]?Y[- ]?L[- ]?Q[- ]?O[- ]?N\b/gi,'Vayl-kon').replace(/[*#`]/g,'').slice(0,1800)}

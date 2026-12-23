@@ -2,6 +2,8 @@
 import {createServer} from 'node:http';
 import {timingSafeEqual,randomUUID} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
+import {once} from 'node:events';
+import {readAirLines} from '../../apps/health-mobile/src/air-stream.mjs';
 const maxBytes=256*1024;
 const secretOK=s=>typeof s==='string'&&/^[\x21-\x7e]{32,512}$/.test(s);
 const modelOK=s=>typeof s==='string'&&/^[a-zA-Z0-9_.:/-]{1,120}$/.test(s)&&!/:cloud$/i.test(s);
@@ -15,7 +17,7 @@ async function readBody(req){
  return JSON.parse(Buffer.concat(chunks).toString('utf8'));
 }
 function requestValid(b,model){
- return b&&b.model===model&&(!('stream' in b)||b.stream===false)&&
+ return b&&b.model===model&&(!('stream' in b)||typeof b.stream==='boolean')&&
  Array.isArray(b.messages)&&b.messages.length>=2&&b.messages.length<=21&&b.messages[0]?.role==='system'&&b.messages.at(-1)?.role==='user'&&
  b.messages.every((m,i)=>m&&typeof m.content==='string'&&m.content.trim()&&m.content.length<=64000&&(i===0||['user','assistant'].includes(m.role)))&&
  b.messages.reduce((n,m)=>n+m.content.length,0)<=68000;
@@ -40,16 +42,50 @@ export function createAirModelGateway({secret,model,fetcher=fetch}){
     if(!requestValid(b,model))return reply(400,{error:'Invalid model or conversation'});
     // The upstream destination and model are never selected from a requester URL.
     const structured=b.messages[0].content.includes('Return exactly one JSON object')||b.messages[0].content.includes('Return exactly one JSON');
+    const stream=b.stream===true;
+    if(stream&&structured)return reply(400,{error:'Streaming structured commands is not supported'});
+    // Keep the configured model warm between short turns, but never select a
+    // different model, host or inference option from arbitrary client fields.
+    const budget=Math.max(32,Math.min(stream?256:1000,Math.trunc(Number(b.max_tokens)||300)));
     const result=await fetcher('http://127.0.0.1:11434/api/chat',{
       method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({model,messages:b.messages,stream:false,think:false,...(structured?{format:'json'}:{}),options:{temperature:structured?0:0.2,num_predict:Math.max(64,Math.min(1000,Number(b.max_tokens)||300)),num_ctx:8192}}),
+      body:JSON.stringify({model,messages:b.messages,stream,think:false,keep_alive:'5m',...(structured?{format:'json'}:{}),options:{temperature:structured?0:0.2,num_predict:structured?Math.max(64,budget):budget,num_ctx:stream?4096:8192}}),
       redirect:'error',signal:controller.signal
     });
     if(!result.ok)return reply(502,{error:'Local model unavailable'});
+    if(stream){
+      if(!result.body)return reply(502,{error:'Local model stream unavailable'});
+      res.setHeader('Content-Type','text/event-stream; charset=utf-8');
+      res.setHeader('Cache-Control','no-store, no-transform');res.setHeader('X-Accel-Buffering','no');
+      res.flushHeaders();
+      const id='air-'+randomUUID();
+      const write=async raw=>{
+        if(res.destroyed||controller.signal.aborted)throw Error('Disconnected');
+        if(!res.write('data: '+raw+'\n\n'))await once(res,'drain',{signal:controller.signal});
+      };
+      let total=0,finished=false;
+      for await(const line of readAirLines(result.body,{signal:controller.signal})){
+        if(!line)continue;
+        const part=JSON.parse(line);
+        if(part.error)throw Error('Model stream error');
+        const content=part.message?.content;
+        if(content!==undefined&&content!==null&&content!==''){
+          if(typeof content!=='string'||content.length>2048||(total+=content.length)>1800)throw Error('Invalid stream text');
+          await write(JSON.stringify({id,object:'chat.completion.chunk',model,choices:[{index:0,delta:{content},finish_reason:null}]}));
+        }
+        // Only expose ordinary response text. Never send the thinking field.
+        if(part.done===true){finished=true;break;}
+      }
+      if(!finished||!total)throw Error('Incomplete model reply');
+      await write('[DONE]');res.end();return;
+    }
     const data=await result.json(),content=data.message?.content;
     if(typeof content!=='string'||!content.trim()||content.length>8000)return reply(502,{error:'Invalid local model reply'});
     return reply(200,{id:'air-'+randomUUID(),object:'chat.completion',model,choices:[{index:0,message:{role:'assistant',content},finish_reason:'stop'}]});
-  }catch{return reply(502,{error:'Local model unavailable or timed out'})}
+  }catch{
+    if(res.headersSent){if(!res.destroyed&&!res.writableEnded)res.end('data: {"error":"Model stream interrupted"}\n\n');return;}
+    return reply(502,{error:'Local model unavailable or timed out'});
+  }
   finally{clearTimeout(timer);res.off('close',closed);active--;}
  });
 }

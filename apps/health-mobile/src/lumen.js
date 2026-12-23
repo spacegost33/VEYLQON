@@ -34,19 +34,20 @@ export default function Lumen({phase='rest',size=64,wakeKey=0}){
 // It is movable without a microphone grant; tapping only opens AIR.
 export function RestingLumen({onOpen}){
  const {width,height}=useWindowDimensions();
- const [position,setPosition]=useState({right:12,bottom:82});
- const start=useRef(position),latest=useRef(position);latest.current=position;
+ const [position,setPosition]=useState(null);
+ const initial={right:Math.max(4,(width-78)/2),top:44};
+ const pos=position||initial;const start=useRef(pos),latest=useRef(pos);latest.current=pos;
  const bounds=useRef({width,height});bounds.current={width,height};
  const move=useRef(PanResponder.create({
   onMoveShouldSetPanResponder:(_,g)=>Math.abs(g.dx)+Math.abs(g.dy)>8,
   onPanResponderGrant:()=>{start.current=latest.current},
   onPanResponderMove:(_,g)=>{const {width:w,height:h}=bounds.current;setPosition({
     right:Math.min(Math.max(4,start.current.right-g.dx),Math.max(4,w-82)),
-    bottom:Math.min(Math.max(76,start.current.bottom-g.dy),Math.max(76,h-124))
+    top:Math.min(Math.max(30,start.current.top+g.dy),Math.max(30,h-164))
   })},
   onPanResponderTerminationRequest:()=>true
  })).current;
- return <View {...move.panHandlers} style={{position:'absolute',right:Math.min(position.right,Math.max(4,width-82)),bottom:Math.min(position.bottom,Math.max(76,height-124)),zIndex:90,elevation:8}}>
+ return <View {...move.panHandlers} style={{position:'absolute',right:Math.min(pos.right,Math.max(4,width-82)),top:Math.min(pos.top,Math.max(30,height-164)),zIndex:90,elevation:8}}>
   <Pressable accessibilityRole="button" accessibilityLabel="Open AIR" onPress={onOpen} style={{width:78,height:78,alignItems:'center',justifyContent:'center'}}>
    <Lumen size={78}/>
   </Pressable>

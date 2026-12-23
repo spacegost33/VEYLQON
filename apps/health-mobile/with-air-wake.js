@@ -3,9 +3,9 @@ const fs=require('node:fs'),path=require('node:path');
 module.exports=config=>{
  if(process.env.AIR_WAKE_ENABLED!=='1') return config;
  const src=path.join(__dirname,'air-wake-assets');
- const files=['sherpa-onnx.aar','encoder.onnx','decoder.onnx','joiner.onnx','tokens.txt','keywords.txt','sherpa-license.txt','onnx-license.txt','onnx-notices.txt','model-readme.txt'];
+ const files=['sherpa-onnx.aar','encoder.onnx','decoder.onnx','joiner.onnx','tokens.txt','keywords.txt','keywords-bare.txt','sherpa-license.txt','onnx-license.txt','onnx-notices.txt','model-readme.txt'];
  for(const f of files)if(!fs.existsSync(path.join(src,f)))throw Error('AIR wake enabled but missing verified asset '+f);
- config=AndroidConfig.Permissions.withPermissions(config,['android.permission.RECORD_AUDIO','android.permission.FOREGROUND_SERVICE','android.permission.FOREGROUND_SERVICE_MICROPHONE','android.permission.POST_NOTIFICATIONS','android.permission.SYSTEM_ALERT_WINDOW']);
+ config=AndroidConfig.Permissions.withPermissions(config,['android.permission.RECORD_AUDIO','android.permission.FOREGROUND_SERVICE','android.permission.FOREGROUND_SERVICE_MICROPHONE','android.permission.POST_NOTIFICATIONS','com.veylqon.air.permission.HEALTH_MIC']);
  config=withAndroidManifest(config,c=>{
    const manifest=c.modResults.manifest;
    const app=manifest.application[0];app.service??=[];

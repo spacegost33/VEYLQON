@@ -10,7 +10,7 @@ export const appServices = [
  ['meet','VEYLQON Meet','Meeting history'],
  ['store','VEYLQON Store','Orders and seller progress'],
  ['developer','VEYLQON Developer','Project and testing progress'],
- ['ai','VEYLQON AI','Saved conversations and outputs']
+ ['ai','VEYLQON AIR','Your voice assistant and saved conversations']
 ];
 const ids = new Set(appServices.map(([id])=>id));
 export function serviceForRecord(kind='') {

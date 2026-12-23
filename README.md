@@ -1,10 +1,10 @@
 **Account email** · [Set up the Gmail API for VEYLQON](docs/GMAIL-SETUP.md) before opening registration.
 
-# VEYLQON — Life OS web: main baseline 1
+# VEYLQON ecosystem — 1.33.0
 
-Version `1.0.0-main.1` — **release candidate**, not a claim of production verification.
+Version `1.33.0` — release candidate. Independent Android apps: VEYLQON Health (workouts and local Health AIR) and VEYLQON AIR (global Silk assistant). See [the current release runbook](docs/VEYLQON-1.33.0-RELEASE.md). Production deployment and signed APK/device verification are separate release gates.
 
-This is the additive update to Developer + AI 1 for the existing `spacegost33/nova-x-ecosystem` repository, not the older `spacegost33/nova-x` project. It preserves the current deployment structure and database. See [main baseline release notes](docs/MAIN-BASELINE-1.md) for scope, known limitations and promotion steps. Earlier release history follows.
+This repository is VEYLQON (formerly `spacegost33/nova-x-ecosystem`); preserve its existing history and deployments during the rename. It preserves the current deployment structure and database. See [main baseline release notes](docs/MAIN-BASELINE-1.md) for scope, known limitations and promotion steps. Earlier release history follows.
 
 **Rebrand compatibility:** VEYLQON is the new public name. Existing account IDs, database names, package IDs, deep links, deployment endpoints and published release asset paths retain their previous technical identifiers until a separate migration. Historical release notes use the name NOVA-X.
 

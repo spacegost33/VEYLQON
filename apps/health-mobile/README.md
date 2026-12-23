@@ -1,4 +1,14 @@
-# NOVA Health Mobile 1 (0.1.0)
+# VEYLQON Health — 1.33.0
+
+Android Health retains package ID com.novax.health and its original signing
+identity. Current build and release instructions are in
+[VEYLQON 1.33.0](../../docs/VEYLQON-1.33.0-RELEASE.md). Health AIR listens
+only inside Health; the separate VEYLQON AIR APK provides phone-wide Silk.
+See [Health AIR setup](AIR-WAKE.md). Never create a new Health signing key
+or uninstall the existing app to update.
+
+## Historical setup notes (not the current release procedure)
+### Initial NOVA Health Mobile 1 (0.1.0)
 Additive patch for NOVA-X Mobile 1 + Downloads 1. No existing files are replaced; no database migration or new Render service is required. Requires deployed backend supporting `/api/mobile/login`, `/api/health/activity-session`, `/api/schemas`, `/api/records`, `/api/health/schedule` and `/api/health/quest-checkin`. Uses the production URL from EAS profile. Independent `com.novax.health` app ID. Motion Peak artwork is a simplified original vector recreation of selected concept.
 
 ## Android cloud build (Termux)

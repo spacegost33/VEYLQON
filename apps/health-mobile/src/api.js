@@ -1,4 +1,4 @@
-export const origin=process.env.EXPO_PUBLIC_API_ORIGIN||'https://nova-x-ecosystem.onrender.com';
+export const origin=process.env.EXPO_PUBLIC_API_ORIGIN||'https://veylqon-api.spacegostchess7.workers.dev';
 if(!/^https:\/\/[a-z0-9.-]+(?::\d+)?$/i.test(origin))throw Error('HTTPS API origin required');
 async function fetchJson(path,token,method='GET',data){if(!path.startsWith('/api/'))throw Error('Invalid API path');const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),45000);try{const res=await fetch(origin+path,{method,credentials:'omit',headers:{Accept:'application/json',...(token?{Authorization:'Bearer '+token}:{}),...(data!==undefined?{'Content-Type':'application/json'}:{})},body:data===undefined?undefined:JSON.stringify(data),signal:controller.signal});let json;try{json=await res.json()}catch{throw Error('Server returned an invalid response')};if(!res.ok){const e=Error(json.error||'Request failed');e.status=res.status;throw e}return json}finally{clearTimeout(timer)}}
 

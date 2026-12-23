@@ -11,7 +11,9 @@ export function stopAirWake(){return bridge?.stop().catch(()=>{});}
 export async function suspendAirWake(account){
     const key=keyFor(account);
     if(key&&typeof bridge?.suspendWake==='function'){
-        try{if(await bridge.suspendWake(key))return true;}catch{}
+        const released=await bridge.suspendWake(key);
+        if(!released)throw Error('AIR wake microphone is still releasing. Try again in a moment.');
+        return true;
     }
     await stopAirWake();return false;
 }
@@ -59,7 +61,7 @@ export function useAirWake({account,enabled,retainBackground=false,onWake,onErro
                     if(mode==='background'&&retainBackground&&typeof bridge.resumeWake==='function')await bridge.resumeWake(key);
                     return;
                 }
-                if(mode==='off'){await stopAirWake();return;}
+                if(mode!=='in_app'){await stopAirWake();return;}
                 const granted=await permissionsGranted();
                 if(!alive()||!canArmWake({key,enabled:true,active:true,mode,activated,...granted}))return;
                 const running=await bridge.status();
@@ -121,7 +123,7 @@ const muted=()=>mineralPaint("#AAAEC0","color");
 const panel=()=>mineralPaint("#101B30","background");
 const fill=()=>mineralPaint("#263238","background");
 const accent=()=>mineralPaint("#346B68","background");
-const labels={off:'Off',in_app:'In app',background:'Background'};
+const labels={off:'Off',in_app:'In app'};
 export function AirWakeSettings({account,enabled=true}){
     const key=keyFor(account);
     const [mode,setMode]=useState('off'),[running,setRunning]=useState('off'),[busy,setBusy]=useState(false),[error,setError]=useState(''),[open,setOpen]=useState(false),[choice,setChoice]=useState('off');
@@ -167,15 +169,12 @@ export function AirWakeSettings({account,enabled=true}){
         }catch(e){if(mounted.current&&latest.current===key)setError(e.message||'Could not save wake permission.');}
         finally{if(mounted.current&&latest.current===key)setBusy(false);}
     }
-    async function overlayChoice(){
-        if(!key||busy||!diag||typeof bridge.setOverlayPreference!=='function')return;
+    async function bareChoice(){
+        if(!key||busy||!diag||typeof bridge.setBareWake!=='function')return;
         setError('');setBusy(true);
-        try{
-            if(diag.overlay){await bridge.setOverlayPreference(key,false);}
-            else if(!diag.overlayGranted){await bridge.openOverlaySettings();setError('Allow Display over other apps in Android settings, then return and enable Floating AIR.');}
-            else await bridge.setOverlayPreference(key,true);
-            if(mounted.current&&latest.current===key)setDiag(await bridge.diagnostics(key));
-        }catch(e){if(mounted.current&&latest.current===key)setError(e.message||'Could not update floating AIR');}
+        try{if(!await bridge.setBareWake(key,!diag.bareWake))throw Error('Could not save the wake phrase.');
+          if(mounted.current&&latest.current===key)setDiag(await bridge.diagnostics(key));
+        }catch(e){if(mounted.current&&latest.current===key)setError(e.message||'Could not update wake phrase');}
         finally{if(mounted.current&&latest.current===key)setBusy(false);}
     }
     const option=(k,label,description)=><Pressable key={k} accessibilityRole="radio" accessibilityState={{selected:choice===k,disabled:busy}} disabled={busy} onPress={()=>setChoice(k)} style={{padding:14,borderRadius:14,backgroundColor:choice===k?accent():fill(),gap:5}}>
@@ -183,31 +182,28 @@ export function AirWakeSettings({account,enabled=true}){
     </Pressable>;
     return <View style={{padding:12,gap:8}}>
         <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center',gap:12}}>
-            <View style={{flex:1,gap:3}}><Text style={{color:ink(),fontWeight:'700'}}>Hey AIR / Hello AIR</Text>
+            <View style={{flex:1,gap:3}}><Text style={{color:ink(),fontWeight:'700'}}>Hey AIR / Hello AIR / Hi AIR / Wake up AIR</Text>
             <Text style={{color:muted()}}>{!supported?'Wake engine not included in this build.':mode==='off'?'Wake word off':running===mode?(diag?.phase==='wake'?'Listening locally · ':'Wake enabled · ')+labels[mode]:'Saved · '+labels[mode]+' · microphone paused'}</Text></View>
             {supported&&<Pressable accessibilityRole="button" accessibilityLabel="Manage AIR wake permissions" disabled={!key} onPress={()=>{setChoice(mode);setOpen(true);setError('');}} style={{padding:12,borderRadius:12,backgroundColor:fill()}}><Text style={{color:ink(),fontWeight:'700'}}>Manage</Text></Pressable>}
         </View>
         {!!error&&!open&&<Text accessibilityLiveRegion="polite" style={{color:mineralPaint("#FFD0D4","color")}}>{error}</Text>}
         <Modal visible={open} transparent animationType="fade" onRequestClose={()=>{if(!busy)setOpen(false);}}><View style={{flex:1,justifyContent:'center',padding:18,backgroundColor:'#0009'}}><ScrollView style={{flexGrow:0,maxHeight:'96%',borderRadius:22,backgroundColor:panel()}} contentContainerStyle={{padding:18,gap:12}}>
             <Text style={{fontSize:22,fontWeight:'800',color:ink()}}>Wake word permissions</Text>
-            <Text style={{color:muted()}}>AIR listens locally for Hey AIR or Hello AIR, not conversations. No wake audio is uploaded or saved. Your choice will be remembered on this device for this account.</Text>
+            <Text style={{color:muted()}}>Health AIR listens locally for Hey AIR, Hello AIR, Hi AIR or Wake up AIR only while Health is open. For phone-wide wake use the separate VEYLQON AIR app. No wake audio is uploaded or saved. Your choice will be remembered on this device for this account.</Text>
             {option('off','Off','Stop wake listening and revoke this preference.')}
             {option('in_app','Only while Health is open','Wake AIR and automatically listen for the next command. Re-arm when AIR is minimized and idle, or closed.')}
-            {option('background','In app and background','Keep a visible microphone notification while outside Health. Floating AIR can listen for a command automatically after wake; on a locked screen use the notification. No automatic start after reboot.')}
             <Text style={{color:muted()}}>Microphone and notification permissions are required. Workout control and cloud AI are separate permissions.</Text>
             {diag&&<View style={{gap:7,padding:12,borderRadius:14,backgroundColor:fill()}}>
-                <Text style={{color:ink(),fontWeight:'800'}}>Floating AIR · other apps</Text>
-                <Text style={{color:muted()}}>Separate optional permission to draw a small AIR bubble and open one bounded offline speech turn after wake while your screen is unlocked. AIR does not read the other apps, retain the command audio, or use network speech here. A clear Health command can open Health. × on the bubble turns wake off.</Text>
-                <Text style={{color:ink()}}>Android overlay: {diag.overlayGranted?'Allowed':'Not allowed'} · Floating AIR: {diag.overlay?'Enabled':'Off'}</Text>
-                <Pressable accessibilityRole="button" disabled={busy||mode!=='background'&&!diag.overlay} onPress={overlayChoice} style={{padding:12,borderRadius:12,backgroundColor:accent(),opacity:mode!=='background'&&!diag.overlay?0.5:1}}><Text style={{color:ink(),fontWeight:'800'}}>{diag.overlay?'Turn floating AIR off':!diag.overlayGranted?'Open Android overlay permission':'Enable floating AIR and hands-free speech'}</Text></Pressable>
-                {mode!=='background'&&!diag.overlay&&<Text style={{color:muted()}}>Save Background wake first, then manage the floating bubble.</Text>}
+                <Text style={{color:ink(),fontWeight:'800'}}>Optional short phrase: Wake up</Text>
+                <Text style={{color:muted()}}>Allow plain “wake up” without saying AIR. Ordinary conversations can trigger it accidentally. No audio is stored.</Text>
+                <Pressable accessibilityRole="button" disabled={busy} onPress={bareChoice} style={{padding:12,borderRadius:12,backgroundColor:accent()}}><Text style={{color:ink(),fontWeight:'800'}}>{diag.bareWake?'Disable plain wake up':'Enable plain wake up'}</Text></Pressable>
             </View>}
             {diag&&<View style={{gap:5,padding:12,borderRadius:14,backgroundColor:fill()}}>
                 <Text style={{color:ink(),fontWeight:'800'}}>Wake engine status</Text>
                 <Text style={{color:muted()}}>Engine files: {diag.assets?'Ready':'Missing'} · Microphone: {diag.microphone?'Allowed':'Denied'} · Notifications: {diag.notifications?'Allowed':'Denied'}</Text>
                 <Text style={{color:muted()}}>Current phase: {diag.phase} · Offline command speech: {diag.offlineSpeech?'System supported (installed language required)':'Unavailable'}</Text>
-                <Text style={{color:muted()}}>Battery restrictions: {diag.batteryExempt?'Not optimized':'Android battery optimization may interrupt background AIR. Reopen Health if the service stops.'}</Text>
-                <Text style={{color:muted()}}>Last wake this service session: {diag.lastWakeMs?new Date(diag.lastWakeMs).toLocaleTimeString():'Not detected yet'}</Text>
+                <Text style={{color:muted()}}>Battery restrictions: {diag.batteryExempt?'Not optimized':'Android battery optimization is active. Reopen Health if wake stops.'}</Text>
+                <Text style={{color:muted()}}>Last detected wake: {diag.lastWakeMs?new Date(diag.lastWakeMs).toLocaleTimeString()+' · '+(diag.lastWakeLabel||'AIR'):'Not detected yet'}</Text>
                 {!!diag.issue&&<Text style={{color:muted()}}>{diag.issue}</Text>}
             </View>}
             {!!error&&<Text accessibilityLiveRegion="polite" style={{color:mineralPaint("#FFD0D4","color")}}>{error}</Text>}

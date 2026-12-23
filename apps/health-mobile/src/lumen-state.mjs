@@ -8,4 +8,4 @@ export function lumenFrame(openFrame,phase,talking=false){
   const frame=Math.max(0,Math.min(6,Math.round(openFrame)));
   return frame!==6?frame:phase==='speaking'&&talking?7:phase==='thinking'?8:6;
 }
-export const lumenGreeting=language=>({kn:'ನಾನು ಇಲ್ಲಿದ್ದೇನೆ.',hi:'मैं यहाँ हूँ।',en:"I'm here."})[language]||"I'm here.";
+export const lumenGreeting=language=>({kn:'ನಮಸ್ಕಾರ ಸರ್. ಕೇಳುತ್ತಿದ್ದೇನೆ.',hi:'नमस्ते, सर। मैं सुन रहा हूँ।',en:"Hello, sir. I'm listening."})[language]||"Hello, sir. I'm listening.";

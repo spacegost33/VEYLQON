@@ -34,6 +34,8 @@ private object WakeSession {
     @Volatile var phase="off"
     @Volatile var issue=""
     @Volatile var lastWake=0L
+    @Volatile var lastWakeAccount=""
+    @Volatile var lastWakeLabel=""
     @Volatile var service:AirWakeService?=null
     fun event(name:String,value:String) {
         val c=emitter ?: return
@@ -43,19 +45,21 @@ private object WakeSession {
     fun detail(value:String){phase=value;event("AirWakeDiagnostic",value)}
     fun problem(message:String){issue=message;event("AirWakeError",message)}
     private fun prefs(ctx:Context)=ctx.getSharedPreferences("air-wake-overlay-v1",Context.MODE_PRIVATE)
-    fun overlay(ctx:Context,key:String)=validAccount(key)&&prefs(ctx).getBoolean(key,false)
+    fun overlay(ctx:Context,key:String)=false // Health never draws over other apps in v1.33
     fun saveOverlay(ctx:Context,key:String,value:Boolean):Boolean {
         if(!validAccount(key))return false
         val ok=prefs(ctx).edit().putBoolean(key,value).commit()
         if(ok)event("AirWakeOverlayChanged",key)
         return ok
     }
+    fun bareWake(ctx:Context,key:String)=validAccount(key)&&prefs(ctx).getBoolean("bare:$key",false)
+    fun setBareWake(ctx:Context,key:String,value:Boolean)=validAccount(key)&&prefs(ctx).edit().putBoolean("bare:$key",value).commit()
     fun language(ctx:Context,key:String)=prefs(ctx).getString("language:$key","en-IN")?.takeIf{it in setOf("en-IN","kn-IN","hi-IN")}?: "en-IN"
     fun setLanguage(ctx:Context,key:String,locale:String)=validAccount(key)&&locale in setOf("en-IN","kn-IN","hi-IN")&&prefs(ctx).edit().putString("language:$key",locale).commit()
     fun overlayGranted(ctx:Context)=Build.VERSION.SDK_INT>=26&&Settings.canDrawOverlays(ctx)
     fun notifications(ctx:Context)= (Build.VERSION.SDK_INT<33||ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED) &&
         (Build.VERSION.SDK_INT<24||(ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).areNotificationsEnabled())
-    fun assetsReady(ctx:Context)=try{arrayOf("encoder.onnx","decoder.onnx","joiner.onnx","tokens.txt","keywords.txt").all{f->ctx.assets.open("air-kws/$f").use{it.read()!=-1}}}catch(_:Exception){false}
+    fun assetsReady(ctx:Context)=try{arrayOf("encoder.onnx","decoder.onnx","joiner.onnx","tokens.txt","keywords.txt","keywords-bare.txt").all{f->ctx.assets.open("air-kws/$f").use{it.read()!=-1}}}catch(_:Exception){false}
     fun diagnostics(ctx:Context,key:String):WritableMap=Arguments.createMap().apply{
         putString("mode",preference(ctx,key));putString("phase",if(account==key)phase else "off")
         putString("issue",if(account==key)issue else "")
@@ -65,13 +69,17 @@ private object WakeSession {
         putBoolean("overlay",overlay(ctx,key));putBoolean("overlayGranted",overlayGranted(ctx))
         putBoolean("offlineSpeech",AirWakeSpeech(ctx).available())
         putBoolean("batteryExempt",Build.VERSION.SDK_INT<23||(ctx.getSystemService(Context.POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(ctx.packageName))
-        putDouble("lastWakeMs",if(account==key)lastWake.toDouble() else 0.0)
+        putDouble("lastWakeMs",if(lastWakeAccount==key)lastWake.toDouble() else 0.0)
+        putString("lastWakeLabel",if(lastWakeAccount==key)lastWakeLabel else "")
+        putBoolean("bareWake",bareWake(ctx,key))
     }
     fun validAccount(key:String)=key.length in 1..512 && key.contains("|")
-    fun validMode(mode:String)=mode=="off"||mode=="in_app"||mode=="background"
+    fun validMode(mode:String)=mode=="off"||mode=="in_app"
     fun preference(ctx:Context,key:String):String {
         if(!validAccount(key))return "off"
-        return ctx.getSharedPreferences("air-wake-consent-v1",Context.MODE_PRIVATE).getString(key,"off")?.takeIf{validMode(it)}?:"off"
+        val saved=ctx.getSharedPreferences("air-wake-consent-v1",Context.MODE_PRIVATE).getString(key,"off")
+        // Narrow old background consent to foreground-only; never request overlay.
+        return if(saved=="background")"in_app" else saved?.takeIf{validMode(it)}?:"off"
     }
     fun save(ctx:Context,key:String,mode:String):Boolean {
         if(!validAccount(key)||!validMode(mode))return false
@@ -108,7 +116,7 @@ private object WakeSession {
 }
 
 class AirWakeModule(private val ctx:ReactApplicationContext):ReactContextBaseJavaModule(ctx),LifecycleEventListener {
-    init { WakeSession.emitter=ctx;ctx.addLifecycleEventListener(this);WakeSession.visible=ctx.lifecycleState==com.facebook.react.common.LifecycleState.RESUMED }
+    init { WakeSession.emitter=ctx;ctx.addLifecycleEventListener(this);WakeSession.visible=ctx.lifecycleState==com.facebook.react.common.LifecycleState.RESUMED;if(WakeSession.visible)signalHealth(true) }
     override fun getName()="AirWake"
     @ReactMethod fun addListener(eventName:String) {}
     @ReactMethod fun removeListeners(count:Double) {}
@@ -121,6 +129,12 @@ class AirWakeModule(private val ctx:ReactApplicationContext):ReactContextBaseJav
     @ReactMethod fun setSpeechLanguage(account:String,language:String,promise:Promise){
         val locale=when(language){"kn"->"kn-IN";"hi"->"hi-IN";"en"->"en-IN";else->language}
         promise.resolve(WakeSession.setLanguage(ctx,account,locale))
+    }
+    @ReactMethod fun setBareWake(account:String,value:Boolean,promise:Promise){
+        if(value&&(!WakeSession.visible||ctx.currentActivity==null)){promise.reject("VISIBLE","Open Health to enable this wake phrase");return}
+        val saved=WakeSession.setBareWake(ctx,account,value)
+        if(saved){if(WakeSession.account==account&&WakeSession.mode!="off")stopService();WakeSession.event("AirWakePreferenceChanged",account)}
+        promise.resolve(saved)
     }
     @ReactMethod fun openOverlaySettings(promise:Promise){
         Handler(Looper.getMainLooper()).post{
@@ -170,7 +184,7 @@ class AirWakeModule(private val ctx:ReactApplicationContext):ReactContextBaseJav
         }
     }
     @ReactMethod fun start(account:String,mode:String,promise:Promise) {
-        if(mode!="in_app"&&mode!="background"){promise.reject("MODE","Invalid wake mode");return}
+        if(mode!="in_app"){promise.reject("MODE","Health AIR only listens inside Health");return}
         if(!WakeSession.visible||ctx.currentActivity==null){promise.reject("VISIBLE","Open Health to enable AIR wake");return}
         if(!microphoneGranted()){promise.reject("MIC","Allow microphone first");return}
         if(!notificationGranted()){promise.reject("NOTICE","Allow notifications so microphone activity is always visible");return}
@@ -181,7 +195,7 @@ class AirWakeModule(private val ctx:ReactApplicationContext):ReactContextBaseJav
             if(WakeSession.serviceBusy||WakeSession.workerBusy||WakeSession.mode!="off"){promise.reject("BUSY","The previous microphone session is stopping");return}
             try {
                 WakeSession.generation++
-                WakeSession.account=account;WakeSession.issue="";WakeSession.lastWake=0L;WakeSession.detail("starting")
+                WakeSession.account=account;WakeSession.issue="";WakeSession.detail("starting")
                 WakeSession.state(mode)
                 val intent=Intent(ctx,AirWakeService::class.java).putExtra("mode",mode).putExtra("account",account).putExtra("generation",WakeSession.generation)
                 if(Build.VERSION.SDK_INT>=26)ctx.startForegroundService(intent) else ctx.startService(intent)
@@ -194,10 +208,15 @@ class AirWakeModule(private val ctx:ReactApplicationContext):ReactContextBaseJav
         synchronized(WakeSession){WakeSession.invalidateSession();ctx.stopService(Intent(ctx,AirWakeService::class.java))}
         (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(4522)
     }
-    override fun onHostResume(){WakeSession.visible=true;Handler(Looper.getMainLooper()).post{WakeSession.service?.visibilityChanged()}}
-    override fun onHostPause(){WakeSession.visible=false;if(WakeSession.mode=="in_app")stopService() else Handler(Looper.getMainLooper()).post{WakeSession.service?.visibilityChanged()}}
-    override fun onHostDestroy(){WakeSession.visible=false;if(WakeSession.mode!="background")stopService() else Handler(Looper.getMainLooper()).post{WakeSession.service?.visibilityChanged()}}
-    override fun invalidate(){stopService();ctx.removeLifecycleEventListener(this);WakeSession.emitter=null;super.invalidate()}
+    private fun signalHealth(active:Boolean){
+        // Standalone AIR receives this only from a matching signature-authorized
+        // app; it controls microphone lifecycle, never workout execution.
+        try{ctx.sendBroadcast(Intent("com.veylqon.air.HEALTH_ACTIVE").setPackage("com.veylqon.air").putExtra("active",active))}catch(_:Exception){}
+    }
+    override fun onHostResume(){WakeSession.visible=true;signalHealth(true);Handler(Looper.getMainLooper()).post{WakeSession.service?.visibilityChanged()}}
+    override fun onHostPause(){WakeSession.visible=false;stopService();signalHealth(false)}
+    override fun onHostDestroy(){WakeSession.visible=false;stopService();signalHealth(false)}
+    override fun invalidate(){stopService();signalHealth(false);ctx.removeLifecycleEventListener(this);WakeSession.emitter=null;super.invalidate()}
 }
 class AirWakePackage:ReactPackage{
     override fun createNativeModules(context:ReactApplicationContext):List<NativeModule> = listOf(AirWakeModule(context))
@@ -268,7 +287,7 @@ class AirWakeService:Service(){
     }
     private fun micGranted()=checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED
     private fun valid():Boolean=running.get()&&WakeSession.matches(sessionGeneration,sessionAccount,sessionMode)&&WakeSession.preference(this,sessionAccount)==sessionMode&&micGranted()&&WakeSession.notifications(this)
-    private fun overlayEnabled():Boolean=sessionMode=="background"&&WakeSession.overlay(this,sessionAccount)&&WakeSession.overlayGranted(this)&&unlocked()
+    private fun overlayEnabled():Boolean=false
     fun visibilityChanged(){
         if(!::bubble.isInitialized)return
         if(valid()&&overlayEnabled()&&!WakeSession.visible)bubble.show(statusLabel,WakeSession.phase) else bubble.hide()
@@ -318,7 +337,7 @@ class AirWakeService:Service(){
         val mode=intent?.getStringExtra("mode")?:"off"
         val account=intent?.getStringExtra("account")?:""
         val epoch=intent?.getLongExtra("generation",-1L)?:-1L
-        if(mode!="in_app"&&mode!="background"){stopSelf();return START_NOT_STICKY}
+        if(mode!="in_app"){stopSelf();return START_NOT_STICKY}
         // New microphone FGS must be initiated from visible Health.
         if(!WakeSession.visible||!WakeSession.matches(epoch,account,mode)||WakeSession.preference(this,account)!=mode||!micGranted()||!WakeSession.notifications(this)){
             if(WakeSession.matches(epoch,account,mode))WakeSession.invalidateSession()
@@ -488,15 +507,17 @@ class AirWakeService:Service(){
         var kws:KeywordSpotter?=null
         var stream:OnlineStream?=null
         var heard=false
+        var heardLabel=""
         var failure="Wake model could not load"
         var failed=false
         var temporaryBlocked=false
         try{
             val dir="air-kws"
             val model=OnlineModelConfig(transducer=OnlineTransducerModelConfig(encoder="$dir/encoder.onnx",decoder="$dir/decoder.onnx",joiner="$dir/joiner.onnx"),tokens="$dir/tokens.txt",modelType="zipformer2")
-            // Candidate sensitivity: .30 instead of .35 (upstream default .25).
+            // Use upstream default .25; actual wake rates need physical-phone testing.
             // Device false-positive and miss rates still need validation.
-            val engine=KeywordSpotter(assets,KeywordSpotterConfig(modelConfig=model,keywordsFile="$dir/keywords.txt",keywordsThreshold=0.30f))
+            val keywordsFile=if(WakeSession.bareWake(this,account))"$dir/keywords-bare.txt" else "$dir/keywords.txt"
+            val engine=KeywordSpotter(assets,KeywordSpotterConfig(modelConfig=model,keywordsFile=keywordsFile,keywordsThreshold=0.25f))
             kws=engine
             val input=engine.createStream();stream=input
             failure="Android microphone unavailable or busy"
@@ -525,7 +546,7 @@ class AirWakeService:Service(){
                     }
                     if(!healthyReported&&SystemClock.elapsedRealtime()-healthyStart>=10000L){healthyReported=true;main.post{if(valid()&&seq==detectorSeq)micRetryCount=0}}
                     val audio=FloatArray(n){buffer[it]/32768f}
-                    try{input.acceptWaveform(audio,16000);while(engine.isReady(input)){engine.decode(input);val keyword=engine.getResult(input).keyword;if(keyword=="HEY_AIR"||keyword=="HELLO_AIR"){heard=true;break}}}
+                    try{input.acceptWaveform(audio,16000);while(engine.isReady(input)){engine.decode(input);val keyword=engine.getResult(input).keyword.trim().removePrefix("@").uppercase(java.util.Locale.ROOT).replace(' ','_');if(keyword in setOf("HEY_AIR","HELLO_AIR","HI_AIR","WAKE_UP_AIR")||(keyword=="WAKE_UP"&&WakeSession.bareWake(this,account))){heardLabel=keyword;heard=true;break}}}
                     finally{audio.fill(0f);buffer.fill(0)}
                     if(heard){
                         main.post{if(valid()&&seq==detectorSeq&&!WakeSession.visible)setStatus("release","AIR · waking up")}
@@ -544,7 +565,7 @@ class AirWakeService:Service(){
             main.post{
                 if(valid()&&!paused.get()&&seq==detectorSeq){
                     if(heard||tapped){
-                        if(heard){WakeSession.lastWake=System.currentTimeMillis();WakeSession.event("AirWakeDiagnostic","detected")}
+                        if(heard){WakeSession.lastWake=System.currentTimeMillis();WakeSession.lastWakeAccount=account;WakeSession.lastWakeLabel=heardLabel;WakeSession.event("AirWakeDiagnostic","detected")}
                         commandTurn()
                     }else if(failed){
                         WakeSession.problem(failure)

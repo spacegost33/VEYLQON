@@ -8,7 +8,7 @@ import {mailReady,validMailbox} from '../server/core/gmail.js';
 import {isIP} from 'node:net';
 import {withDatabase,limiter} from './db.mjs';
 
-const version='1.32.0';
+const version='1.33.0';
 const baseHeaders={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff',
   'Referrer-Policy':'strict-origin-when-cross-origin','X-Frame-Options':'DENY',
   'Strict-Transport-Security':'max-age=31536000','Content-Security-Policy':"default-src 'none'; frame-ancestors 'none'"};
@@ -36,7 +36,11 @@ export async function handle(request,db,ip,rate=limiter(db)){
     res.writeHead(code,{'Content-Type':'application/json; charset=utf-8'});
     res.end(JSON.stringify(data));return true;
   };
-  await dispatch({db,storage:null,req,res,send,path,url,method,rate,clientIP:ip});
+  const sendStream=body=>{
+    res.writeHead(200,{'Content-Type':'application/x-ndjson; charset=utf-8','Cache-Control':'no-store, no-transform','X-Accel-Buffering':'no'});
+    res.end(body);return true;
+  };
+  await dispatch({db,storage:null,req,res,send,sendStream,path,url,method,rate,clientIP:ip});
   return response||json({error:'Endpoint not found'},404);
 }
 

@@ -2,14 +2,14 @@
   "expo": {
     "name": "VEYLQON Health",
     "slug": "nova-health",
-    "version": "1.32.0",
+    "version": "1.33.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "scheme": "novahealth",
     "android": {
       "package": "com.novax.health",
-      "versionCode": 43,
+      "versionCode": 44,
       "allowBackup": false,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive.png",
@@ -23,6 +23,9 @@
         "android.permission.FOREGROUND_SERVICE",
         "android.permission.FOREGROUND_SERVICE_LOCATION",
         "android.permission.RECEIVE_BOOT_COMPLETED"
+      ],
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW"
       ]
     },
     "ios": {
@@ -38,7 +41,7 @@
       [
         "expo-speech-recognition",
         {
-          "microphonePermission": "Allow AIR to hear you when you tap the microphone.",
+          "microphonePermission": "Allow Health AIR to listen after your wake phrase or when opening the assistant.",
           "speechRecognitionPermission": "Allow AIR to transcribe your voice commands and coach questions."
         }
       ],

@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {wakeReady,wakeTranscript,automaticMic} from '../src/air-session-state.mjs';
 test('a minimized conversation allows wake only once every live operation ends',()=>{
-  const idle={minimized:true};assert.equal(wakeReady(idle),true);assert.equal(wakeReady({minimized:false}),false);
-  for(const flag of ['busy','listening','speaking','settings','dialog'])assert.equal(wakeReady({...idle,[flag]:true}),false,flag);
+  const idle={minimized:true};assert.equal(wakeReady(idle),true);assert.equal(wakeReady({minimized:false}),true);
+  for(const flag of ['busy','listening','speaking','settings','dialog','pending'])assert.equal(wakeReady({...idle,[flag]:true}),false,flag);
 });
 test('a one-time native voice handoff does not start a second microphone turn',()=>{
   assert.equal(wakeTranscript({transcript:' record my run '}),'record my run');

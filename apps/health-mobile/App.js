@@ -4,6 +4,7 @@ import {AirWakeSettings,useAirWake,stopAirWake,suspendAirWake,consumeAirWakeLink
 import AirPanel from './src/air-panel';
 import {RestingLumen} from './src/lumen';
 import {wakeTranscript} from './src/air-session-state.mjs';
+import {healthAirReview} from './src/air-health-review.mjs';
 import {airVoiceSupported} from './src/air-voice';
 import {controlAirRun} from './src/air-core.mjs';
 import OfflineCoach from './src/offline-coach';
@@ -66,6 +67,7 @@ const [postRequest,POSTID]=useState(null),[homeSection,setHomeSection]=useState(
 const [homeSearch,HS]=useState(0),[verificationTiming,VT]=useState(null);
 const [onboardingStep,OBS]=useState(0);
 const [profileSection,ProfileSection]=useState('Overview');
+const [airReview,AirReview]=useState('');
 const [airOpen,AirOpen]=useState(false),[wakeTurn,WakeTurn]=useState(0),[wakeLink,WakeLink]=useState(null),[airReady,AirReady]=useState(false),[airExpand,AirExpand]=useState(0),[airTranscript,AirTranscript]=useState('');
 const [mapPage,MAPAGE]=useState('explore'),[mapKey,MAPKEY]=useState(0),[plannedRoute,PLANROUTE]=useState(null),[autoPause,AUTO]=useState(false),[summary,SUMMARY]=useState(false),[followRequests,FOLLOWREQ]=useState([]),[recordProfile,RPROFILE]=useState('Only Me'),[recordAudience,RAUDIENCE]=useState(null),[returnRecord,RETURNREC]=useState(false);
 
@@ -82,7 +84,7 @@ const V=React.useCallback(next=>{
  currentTab.current=next;setScreen(next);
 },[]);
 useEffect(()=>{trail.current=[];ProfileSection('Overview');setHomeSection('Progress');POSTID(null);HS(0);AirOpen(false);AirReady(false);AirTranscript('')},[user?.id]);
-useAirWake({account:user?.id,retainBackground:!!user?.id&&(!user.emailRequired||user.emailVerified)&&onboardingReady&&!boot,enabled:!!user?.id&&(!user.emailRequired||user.emailVerified)&&onboardingReady&&(!airOpen||airReady)&&!['Coach','AirCoach','PlanBuilder','OfflineCoach','ModelPacks'].includes(tab),onWake:(transcript)=>{AirReady(false);AirTranscript(typeof transcript==='string'?transcript:'');WakeTurn(v=>v+1);AirOpen(true);},onError:E});
+useAirWake({account:user?.id,retainBackground:false,enabled:!!user?.id&&(!user.emailRequired||user.emailVerified)&&onboardingReady&&(!airOpen||airReady)&&!['Coach','AirCoach','PlanBuilder','OfflineCoach','ModelPacks'].includes(tab),onWake:(transcript)=>{AirReady(false);AirTranscript(typeof transcript==='string'?transcript:'');WakeTurn(v=>v+1);AirOpen(true);},onError:E});
 useEffect(()=>{
  const sub=BackHandler.addEventListener('hardwareBackPress',()=>{
  if(!user)return false;
@@ -145,7 +147,7 @@ useEffect(()=>{
  return()=>{live=false;clearTimeout(t);sub.remove()}
 },[token,user?.id,onboardingReady]);
 useEffect(()=>{
- const handle=url=>{if(url==='novahealth://air'){setLink({page:'AIR'});return;}if(/^novahealth:\/\/air\?wake=[0-9a-f-]{36}$/i.test(url||'')){WakeLink(url);return;}const m=/^novahealth:\/\/(calendar|analytics|record|safety|groups|post)(?:\/([0-9a-f-]{36}))?$/i.exec(url||'');if(!m||m[1]==='post'&&!m[2])return;setLink({page:({calendar:'Calendar',analytics:'Analytics',record:'Track',safety:'Safety',groups:'Groups',post:'Home'})[m[1].toLowerCase()],id:m[2]})};
+ const handle=url=>{const review=healthAirReview(url);if(review){AirReview(review);return;}if(url==='novahealth://air'){setLink({page:'AIR'});return;}if(/^novahealth:\/\/air\?wake=[0-9a-f-]{36}$/i.test(url||'')){WakeLink(url);return;}const m=/^novahealth:\/\/(calendar|analytics|record|safety|groups|post)(?:\/([0-9a-f-]{36}))?$/i.exec(url||'');if(!m||m[1]==='post'&&!m[2])return;setLink({page:({calendar:'Calendar',analytics:'Analytics',record:'Track',safety:'Safety',groups:'Groups',post:'Home'})[m[1].toLowerCase()],id:m[2]})};
  Linking.getInitialURL().then(handle).catch(()=>{});const sub=Linking.addEventListener('url',e=>handle(e.url));return()=>sub.remove()
 },[]);
 
@@ -159,6 +161,11 @@ useEffect(()=>{
  }).catch(()=>{if(current)WakeLink(null)});
  return()=>{current=false}
 },[wakeLink,user?.id,onboardingReady,user?.emailVerified]);
+useEffect(()=>{
+ if(!airReview||!user?.id||!onboardingReady||(user.emailRequired&&!user.emailVerified))return;
+ let live=true; (async()=>{try{await suspendAirWake(user.id);if(!live)return;AirReview('');AirReady(false);AirTranscript(airReview);WakeTurn(v=>v+1);AirOpen(true);}catch(e){if(live){AirReview('');E(e.message)}}})();
+ return()=>{live=false};
+},[airReview,user?.id,onboardingReady,user?.emailVerified]);
 useEffect(()=>{(async()=>{const started=Date.now();try{const raw=await SecureStore.getItemAsync(KEY);if(raw){const s=JSON.parse(raw);if(s.origin===origin&&s.token&&s.user){active.current=s.token;T(s.token);U(s.user);const recovered=await rec.recover(s.user.id);if(recovered?.id)recoveredAtLaunch.current=recovered.id;D(recovered);OBR(await onboardingDone(s.user.id));R(local.read(s.user.id,'history',[]));sync(s.token).catch(networkError=>{if(active.current!==s.token)return;if(networkError.status===401){local.clear(s.user.id);active.current='';U(null);T('');R([]);OBR(false);SecureStore.deleteItemAsync(KEY).catch(()=>{});E('Please sign in again.');return}E('Offline: cloud synchronization unavailable. Your local recording draft is preserved.')})}}}catch(e){E(e.message)}finally{await new Promise(resolve=>setTimeout(resolve,Math.max(0,650-(Date.now()-started))));B(false)}})()},[]);
 useEffect(()=>{if(!user?.id)return;const tick=()=>{try{const latest=rec.draft(user.id);D(latest);N(Date.now());if(latest?.runningSince)rec.probe(user.id,latest).catch(()=>{})}catch(e){E(e.message)}};tick();const t=setInterval(()=>{if(recording.current&&AppState.currentState==="active")tick()},1100);const sub=AppState.addEventListener('change',s=>{if(s==='active')tick()});return()=>{clearInterval(t);sub.remove();sensor.current?.remove();sensor.current=null}},[user?.id]);
 
@@ -174,7 +181,7 @@ useEffect(()=>{if(boot||!user?.id||!draft?.id||recoveredPrompt.current===draft.i
 
 
 },[boot,user?.id,draft?.id]);
-const logout=()=>guard(async()=>{await stopAirWake();local.clear(user.id);ReminderModules.NovaReminder?.connectHeart?.("").catch(()=>{});positions.current={};ReminderModules.NovaReminder?.cancel();await rec.stop(user.id);try{await request('/api/logout',token,'POST',{})}catch(e){if(e.status!==401)console.warn('Remote logout unavailable; local session cleared')}await SecureStore.deleteItemAsync(KEY);active.current='';U(null);T('');R([]);SC({});RD(false);D(null);ED(null);SEL(null);ST(null);RPROFILE('Only Me');RAUDIENCE(null);PLANROUTE(null);SUMMARY(false);FOLLOWREQ([]);V('Home')});
+const logout=()=>guard(async()=>{AirReview('');await stopAirWake();local.clear(user.id);ReminderModules.NovaReminder?.connectHeart?.("").catch(()=>{});positions.current={};ReminderModules.NovaReminder?.cancel();await rec.stop(user.id);try{await request('/api/logout',token,'POST',{})}catch(e){if(e.status!==401)console.warn('Remote logout unavailable; local session cleared')}await SecureStore.deleteItemAsync(KEY);active.current='';U(null);T('');R([]);SC({});RD(false);D(null);ED(null);SEL(null);ST(null);RPROFILE('Only Me');RAUDIENCE(null);PLANROUTE(null);SUMMARY(false);FOLLOWREQ([]);V('Home')});
 const start=()=>guard(async()=>{await rec.start(user.id,draft?.type||sport,today,{autoPause,route:plannedRoute});D(rec.draft(user.id));SUMMARY(false)});
 const pause=()=>guard(async()=>{await rec.stop(user.id);D(rec.draft(user.id))});
 const airRun=async action=>{
@@ -189,7 +196,7 @@ const airRun=async action=>{
  });}
  finally{lock.current=false;Q(false);D(rec.draft(user.id));}
 };
-const openAir=airVoiceSupported?async()=>{AirReady(false);await suspendAirWake(user.id);if(!airOpen){WakeTurn(0);AirTranscript('');AirOpen(true);}AirExpand(v=>v+1);}:undefined;
+const openAir=airVoiceSupported?async()=>{try{AirReady(false);await suspendAirWake(user.id);if(!airOpen){WakeTurn(v=>v+1);AirTranscript('');AirOpen(true);}AirExpand(v=>v+1);}catch(e){E(e.message||'AIR microphone is unavailable.')}}:undefined;
 const airHandlers={
  'health.run.start':()=>airRun('start'),
  'health.run.pause':()=>airRun('pause'),
@@ -233,7 +240,7 @@ if(['Coach','PlanBuilder','AirCoach'].includes(tab))return withAir(<SafeAreaView
 const full=tab==='Track'&&draft&&!summary&&!draft.finished&&!draft.submitted;
 return withAir(<SafeAreaView style={[S.safe,['Home','Maps','Track','Profile','Groups'].includes(tab)&&{backgroundColor:mineralPaint("#000","background")}]}><StatusBar barStyle={mode==='light'?'dark-content':'light-content'} backgroundColor={C.bg}/>{!full&&tab!=='Maps'&&brand}{tab==='Home'&&!edit&&<View accessibilityRole="tablist" style={{flexDirection:'row',marginHorizontal:12,marginTop:6,marginBottom:4,padding:4,gap:4,borderRadius:16,backgroundColor:C.card,borderColor:C.line,borderWidth:1}}>{['Progress','Feed'].map(section=><Pressable key={section} accessibilityRole="tab" accessibilityState={{selected:homeSection===section}} onPress={()=>setHomeSection(section)} style={{flex:1,minHeight:44,alignItems:'center',justifyContent:'center',borderRadius:12,backgroundColor:homeSection===section?C.lime:'transparent'}}><Text style={{fontWeight:'800',color:homeSection===section?C.bg:C.text}}>{section}</Text></Pressable>)}</View>}<ElasticScroll key={tab==='Home'?'Home-'+homeSection:tab} ref={scrollRef} motionEnabled={!full&&tab!=='Maps'&&tab!=='Track'} onScroll={e=>{notifyChromeScroll();if(tab==='Home')positions.current[homeSection]=e.nativeEvent.contentOffset.y}} scrollEventThrottle={100} onContentSizeChange={(_,h)=>{if(tab==='Home'&&restore.current>0&&h>restore.current){scrollRef.current?.scrollTo({y:restore.current,animated:false});restore.current=0}}} scrollEnabled={!full} contentContainerStyle={full?{flex:1}:tab==='Maps'?{padding:0}:['Home','Maps','Track','Profile','Groups'].includes(tab)&&!edit?{paddingHorizontal:tab==='Home'?0:12,paddingTop:8,paddingBottom:12}:S.content} keyboardShouldPersistTaps="handled">{!full&&notice}{!full&&tab!=='Home'&&updateNotice}{!full&&busy&&<M>Working…</M>}{edit?<Card><H>{schemas[edit.k].label}</H>{Object.entries(schemas[edit.k].fields).filter(([k])=>k!=='route'&&(k!=='source'||edit.k==='nh.nutrition')).map(([k,f])=>f.type==='checkbox'?<View key={k} style={S.row}><M>{f.label}</M><Switch value={!!edit.values[k]} onValueChange={v=>ED(x=>({...x,values:{...x.values,[k]:v}}))}/></View>:f.type==='select'?<View key={k}><M>{f.label}</M><View style={S.wrap}>{f.options.map(v=><Btn key={v} title={v} secondary={edit.values[k]!==v} onPress={()=>ED(x=>({...x,values:{...x.values,[k]:v}}))}/>)}</View></View>:<Field key={k} label={f.label} value={edit.values[k]} numeric={f.type==='number'} multi={f.type==='textarea'} onChange={v=>ED(x=>({...x,values:{...x.values,[k]:v}}))}/>)}<Btn title="Save" disabled={busy} onPress={write}/><Btn secondary title="Cancel" onPress={()=>ED(null)}/></Card>:<>
  {tab==='Home'&&homeSection==='Progress'&&<MineralToday activities={activities} today={today} quests={get('nh.quests')} logs={get('nh.questlogs')} workouts={get('nh.workouts')} record={()=>V('Track')} train={()=>V('Quests')} coach={()=>V('Coach')} history={()=>V('History')}/>}
- {tab==='Home'&&homeSection==='Progress'&&openAir&&<View style={{paddingHorizontal:12,marginBottom:8}}><Btn title="Talk to AIR" secondary onPress={openAir}/><AirWakeSettings account={user.id} enabled={!busy&&(!airOpen||airReady)}/></View>}
+ {tab==='Home'&&homeSection==='Progress'&&openAir&&<View style={{paddingHorizontal:12,marginBottom:8}}><AirWakeSettings account={user.id} enabled={!busy&&(!airOpen||airReady)}/></View>}
  {tab==='Home'&&homeSection==='Feed'&&<View><SocialHome refresh={()=>sync(token)} postRequest={postRequest} handled={()=>POSTID(null)} message={peer=>{IP(peer);V('Messages')}} token={token} user={user} activities={activities} today={today} onConsistency={()=>V('Consistency')} searchRequest={homeSearch} onSearchHandled={()=>HS(0)}/></View>}
  {pages.includes(tab)&&<Tools {...{tab,user,token,today,activities,draft,retry,nav:V,finish,discardWorkout}} resume={()=>{V('Track');if(!draft.runningSince&&!draft.submitted)start()}}/>}
  {link&&<LinkCard link={link} cancel={()=>setLink(null)} go={()=>{setLink(null);ED(null);if(link.page==='AIR'){openAir?.();return;}if(link.page==='Home'){setHomeSection('Feed');positions.current.Feed=0;POSTID(link.id);}V(link.page)}}/>}

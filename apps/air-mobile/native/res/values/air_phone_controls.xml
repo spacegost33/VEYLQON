@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="air_explicit_scroll_label">AIR one-shot swipe controls</string>
+    <string name="air_explicit_scroll_description">Optional user-directed swipe in Instagram and YouTube only. AIR checks the foreground app identity; no screen content, recording, storage or sharing. Turn off anytime.</string>
+</resources>

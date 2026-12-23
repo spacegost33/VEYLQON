@@ -1,0 +1,63 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {parsePhoneCommand,phoneCommandPreview,scopeForPhoneCommand,executePhoneCommand,normalizePhoneNumber,isPhoneControlCommand} from '../src/phone-controls.mjs';
+test('exact alarm times, 12 and 24 hour, no guessed ambiguous time',()=>{
+ assert.deepEqual(parsePhoneCommand('Hey AIR, set an alarm for 6:30 AM'),{type:'alarm',hour:6,minute:30});
+ assert.deepEqual(parsePhoneCommand('set alarm at 23:45'),{type:'alarm',hour:23,minute:45});
+ assert.deepEqual(parsePhoneCommand('alarm for 12 pm'),{type:'alarm',hour:12,minute:0});
+ assert.deepEqual(parsePhoneCommand('wake me at 12 am'),{type:'alarm',hour:0,minute:0});
+ assert.deepEqual(parsePhoneCommand('set alarm at six thirty in'),{type:'clarify',scope:'alarm',message:'Please tell me the exact alarm time, including AM or PM, or use a 24-hour time.'});
+ assert.equal(parsePhoneCommand('set alarm at 6').type,'clarify');
+ assert.equal(parsePhoneCommand('set alarm at 6:30').type,'clarify');
+ assert.deepEqual(parsePhoneCommand('set alarm at 06:30'),{type:'alarm',hour:6,minute:30});
+ assert.equal(parsePhoneCommand('set alarm at 27:80').type,'clarify');
+ assert.deepEqual(parsePhoneCommand('set alarm at six thirty AM'),{type:'alarm',hour:6,minute:30});
+ assert.deepEqual(parsePhoneCommand('set alarm at seven oh five pm'),{type:'alarm',hour:19,minute:5});
+});
+test('timer range and aliases',()=>{
+ assert.deepEqual(parsePhoneCommand('set a timer for five minutes'),{type:'timer',seconds:300});
+ assert.deepEqual(parsePhoneCommand('start a timer for 45 seconds'),{type:'timer',seconds:45});
+ assert.deepEqual(parsePhoneCommand('set timer for 24 hours'),{type:'timer',seconds:86400});
+ assert.equal(parsePhoneCommand('set timer for 25 hours').type,'clarify');
+ assert.equal(parsePhoneCommand('set timer for zero minutes').type,'clarify');
+ assert.deepEqual(parsePhoneCommand('open Spotify'),{type:'launch',app:'spotify'});
+ assert.deepEqual(parsePhoneCommand('Open YouTube Music'),{type:'launch',app:'youtube music'});
+ assert.deepEqual(parsePhoneCommand('launch Health'),{type:'launch',app:'veylqon health'});
+ assert.deepEqual(parsePhoneCommand('next song'),{type:'media',action:'next'});
+ assert.deepEqual(parsePhoneCommand('pause the music'),{type:'media',action:'pause'});
+ assert.deepEqual(parsePhoneCommand('next reel'),{type:'scroll',direction:'forward'});
+});
+test('no compound, negated, invented, arbitrary or broad actions',()=>{
+ for(const raw of ['open Instagram and send hello','open com.example.foo','don\'t open Spotify','I said open Spotify','delete app','read my messages','send money to Alice','scroll everything until done','next','tell me how to set an alarm','open instagram then scroll','wake up AIR','set alarm at 6 pm and open Instagram','open https://example.test']) {
+  const cmd=parsePhoneCommand(raw);
+  assert.equal(cmd?.type==='clarify'||cmd===null,true,raw);
+ }
+ assert.equal(scopeForPhoneCommand({type:'launch',app:'com.example.arbitrary'}),null);
+ assert.equal(scopeForPhoneCommand({type:'alarm',hour:12,minute:99}),null);
+ assert.equal(isPhoneControlCommand({type:'scroll',direction:'tap'}),false);
+});
+test('message draft preserves text/recipient and validates phone; names require picker',()=>{
+ let c=parsePhoneCommand('Send a message to +91 98765 43210 saying See you at 6!');
+ assert.deepEqual(c,{type:'message',recipient:'+91 98765 43210',number:'+919876543210',body:'See you at 6!'});
+ assert.equal(phoneCommandPreview(c).requiresConfirmation,true);
+ assert.match(phoneCommandPreview(c).detail,/See you at 6!/);
+ c=parsePhoneCommand('Text Rohan saying Hello, sir!');
+ assert.equal(c.number,null);assert.equal(phoneCommandPreview(c).needsRecipient,true);
+ assert.equal(parsePhoneCommand('send Instagram message to Rohan saying hi'),null);
+ assert.equal(parsePhoneCommand('send money to Rohan saying hi'),null);
+ assert.equal(parsePhoneCommand('text +1;1234567890 saying hi'),null);
+ assert.equal(normalizePhoneNumber('+91 (98765) 43210'),'+919876543210');
+ assert.equal(normalizePhoneNumber('12345'),null);
+});
+test('no send or permission bypass; no message execution until explicit preview confirmation and resolved number',async()=>{
+ const calls=[];
+ const module={getPermissions:async()=>({message:true,alarm:false,launch:true}),execute:async c=>{calls.push(c);return 'Opened draft';}};
+ const cmd=parsePhoneCommand('text +919876543210 saying Hi!'),name=parsePhoneCommand('text Rohan saying Hi!');
+ await assert.rejects(executePhoneCommand(module,cmd),/confirm/i);
+ await assert.rejects(executePhoneCommand(module,name,{confirmed:true}),/recipient/i);
+ await assert.rejects(executePhoneCommand(module,{type:'timer',seconds:300}),/permission/i);
+ assert.equal(calls.length,0);
+ assert.equal(await executePhoneCommand(module,cmd,{confirmed:true}),'Opened draft');
+ assert.equal(calls[0].confirmed,true);
+ assert.equal(calls[0].body,'Hi!');
+});

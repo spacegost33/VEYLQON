@@ -1,6 +1,6 @@
 // Shared UI lifecycle rules: a collapsed session may still own speech or a request.
-export function wakeReady({minimized,busy,listening,speaking,settings,dialog}) {
-  return minimized===true&&!busy&&!listening&&!speaking&&!settings&&!dialog;
+export function wakeReady({minimized,busy,listening,speaking,settings,dialog,pending=false}) {
+  return !pending&&!busy&&!listening&&!speaking&&!settings&&!dialog;
 }
 export function wakeTranscript(handoff) {
   const text=typeof handoff==='object'&&handoff!==null&&typeof handoff.transcript==='string'?handoff.transcript:'';

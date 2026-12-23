@@ -14,7 +14,7 @@ with zipfile.ZipFile(path) as apk:
     if os.getenv('AIR_WAKE_REQUIRED')=='1':
         for n in ['libonnxruntime.so','libsherpa-onnx-jni.so']:
             if prefix+n not in names: errors.append('Missing AIR wake runtime '+n)
-        for n in ['encoder.onnx','decoder.onnx','joiner.onnx','tokens.txt','keywords.txt']:
+        for n in ['encoder.onnx','decoder.onnx','joiner.onnx','tokens.txt','keywords.txt','keywords-bare.txt']:
             name='assets/air-kws/'+n
             if name not in names or apk.getinfo(name).file_size==0: errors.append('Missing AIR wake asset '+n)
         for i in range(9):

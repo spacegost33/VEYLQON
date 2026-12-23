@@ -1,0 +1,19 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {healthReview,wakeKey,nonceFromUrl,validNonce,spokenText} from '../src/standalone-model.mjs';
+test('Health review is an explicit allowlist and never a raw remote workout command',()=>{
+ for(const [raw,review] of [['record my run','run.start'],['pause my run','run.pause'],['resume the run','run.resume'],['finish my run','run.finish'],['open Health',''],['nanna run start madu','run.start'],['ನನ್ನ ಓಟ ದಾಖಲಿಸು','run.start'],['मेरी दौड़ शुरू करो','run.start'],['track this run please','run.start']])assert.equal(healthReview(raw)?.review,review);
+ for(const raw of ['do not start my run','start my run and send a message','why start a run?','finish my activity','send my location'])assert.equal(healthReview(raw),null);
+});
+test('Nonce accepts only own scheme and exact UUID, transcript never in URL',()=>{
+ const n='d1b32836-2b4f-8506-cfb0-2d5ce5e698ab';
+ assert.equal(nonceFromUrl('veylqonair://air?wake='+n),n);
+ assert.ok(validNonce(n));
+ assert.equal(nonceFromUrl('novahealth://air?wake='+n),null);
+ assert.equal(nonceFromUrl('veylqonair://air?wake='+n+'&text=run'),null);
+ assert.equal(wakeKey('http://evil.example'),'');
+ assert.equal(wakeKey('https://beta.example'),'https://beta.example|local-device');
+});
+test('VEYLQON wordmark remains untouched visually; speech gets phonetic spelling',()=>{
+ assert.equal(spokenText('Hello, sir. I am VEYLQON AIR.'),'Hello, sir. I am Vayl-kon AIR.');
+});

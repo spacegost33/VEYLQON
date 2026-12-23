@@ -16,6 +16,6 @@ test('wake opens Lumen and speech animates mouth, not permission',()=>{
  assert.equal(lumenFrame(6,'speaking',false),6);
  assert.equal(lumenFrame(6,'thinking'),8);
  assert.equal(lumenFrame(0,'rest'),0);
- assert.equal(lumenGreeting('en'),"I'm here.");
+ assert.equal(lumenGreeting('en'),"Hello, sir. I'm listening.");
  assert.notEqual(lumenGreeting('kn'),lumenGreeting('hi'));
 });

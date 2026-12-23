@@ -1,0 +1,123 @@
+// Device actions are parsed only from explicit human speech/text. Never feed
+// model-generated text or the output of another app into this command parser.
+export const PHONE_SCOPES=Object.freeze(['alarm','launch','media','scroll','message']);
+export const PHONE_SCOPE_COPY=Object.freeze({
+  alarm:'Ask Android Clock to set alarms and timers you specify.',
+  launch:'Open only listed installed apps when you name one.',
+  media:'Request play, pause, next or previous from Android’s active media player.',
+  scroll:'Experimental: one requested swipe in Instagram or YouTube. AIR checks only the foreground app identifier; no screen contents, recording, storage or sharing.',
+  message:'Review recipient and message, then open Android’s SMS composer. You choose whether to send.'
+});
+export const SCROLL_DISCLOSURE='AIR uses Android Accessibility only to recognize the foreground app package and perform one requested swipe in Instagram or YouTube. AIR does not read screen content, record gestures, capture text, store or share accessibility data, or automatically plan actions. You can turn it off anytime.';
+export const PHONE_APPS=Object.freeze({
+  spotify:'Spotify',instagram:'Instagram',youtube:'YouTube','youtube music':'YouTube Music',
+  whatsapp:'WhatsApp',chrome:'Chrome','veylqon health':'VEYLQON Health',clock:'Clock',settings:'Settings'
+});
+const APP_ALIAS=Object.freeze({'health':'veylqon health','veylqon':'veylqon health','you tube':'youtube','you tube music':'youtube music','google chrome':'chrome','android settings':'settings'});
+const NUM=Object.freeze({zero:0,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15,sixteen:16,seventeen:17,eighteen:18,nineteen:19,twenty:20,thirty:30,forty:40,fifty:50,sixty:60,ninety:90});
+function asNumber(value){
+  if(/^\d{1,4}$/.test(value))return Number(value);
+  const pieces=value.toLowerCase().split(/[ -]+/);
+  if(pieces.length===1&&Object.hasOwn(NUM,pieces[0]))return NUM[pieces[0]];
+  if(pieces.length===2&&Object.hasOwn(NUM,pieces[0])&&NUM[pieces[0]]>=20&&NUM[pieces[0]]%10===0&&Object.hasOwn(NUM,pieces[1])&&NUM[pieces[1]]>0&&NUM[pieces[1]]<10)return NUM[pieces[0]]+NUM[pieces[1]];
+  return NaN;
+}
+const NUMBER='(?:[0-9]{1,4}|[a-z]+(?:[ -][a-z]+)?)';
+function clean(raw){
+  if(typeof raw!=='string'||raw.length>1200||/[\u0000-\u001f\u007f]/u.test(raw))return '';
+  return raw.normalize('NFKC').trim()
+    .replace(/^(?:(?:hey|hello|hi)\s+air|wake\s+up\s+air)\b[,\s:]+/i,'')
+    .replace(/^please\s+/i,'').replace(/\s+/g,' ');
+}
+export function normalizePhoneNumber(value){
+  if(typeof value!=='string'||!/^\+?[\d ()-]+$/.test(value.trim()))return null;
+  const digits=value.trim().replace(/[ ()-]/g,'');
+  return /^\+?\d{7,15}$/.test(digits)?digits:null;
+}
+function parseAlarmTime(time){
+  const normalized=time.toLowerCase().trim().replace(/\b(a|p)\.?\s*m\.?$/,'$1m').replace(/\s+/g,' ');
+  const meridiem=normalized.match(/(?:\s*)(am|pm)$/);
+  const numeric=normalized.replace(/(?:\s*)(?:am|pm)$/,'').trim();
+  let h,m=0;
+  let match=numeric.match(/^(\d{1,2}):(\d{2})$/);
+  if(match){h=Number(match[1]);m=Number(match[2]);if(!meridiem&&h>=1&&h<=12&&!/^0/.test(match[1]))return null;}
+  else if((match=numeric.match(/^(\d{1,2})\s+(\d{2})$/))){h=Number(match[1]);m=Number(match[2]);if(!meridiem&&h>=1&&h<=12&&!/^0/.test(match[1]))return null;}
+  else if(meridiem){
+    // "six thirty" and "seven oh five" are common recognizer transcripts.
+    const parts=numeric.split(' ');
+    h=asNumber(parts[0]);
+    if(parts.length>1){m=asNumber(parts.slice(1).join(' ').replace(/^oh\s+/,'').replace(/^o\s+/,''));}
+  } else if(/^\d{1,2}$/.test(numeric)&&Number(numeric)>=13){h=Number(numeric);}
+  else return null;
+  if(!Number.isInteger(h)||!Number.isInteger(m)||m<0||m>59)return null;
+  if(meridiem){if(h<1||h>12)return null;h=(h%12)+(meridiem[1]==='pm'?12:0);}
+  // Require AM/PM for ambiguous spoken hours; a zero-prefixed or 13–23 hour is explicit 24h.
+  if(h<0||h>23)return null;
+  return {hour:h,minute:m};
+}
+export function parsePhoneCommand(raw){
+  const original=clean(raw);
+  if(!original)return null;
+  // Body punctuation and case are deliberately preserved. No messages sent by AIR.
+  const message=original.match(/^(?:(?:send|draft|compose|write)\s+(?:an?\s+)?(?:sms|text\s+message|message)\s+(?:to\s+)?|text\s+(?:to\s+)?)(.{1,80}?)\s+(?:saying|that\s+says|with\s+the\s+message)\s+(.{1,500})$/i);
+  if(message){
+    const recipient=message[1].trim(),body=message[2].trim();
+    if(!recipient||!body||/\b(?:instagram|whatsapp|telegram|email)\b/i.test(recipient))return null;
+    const number=normalizePhoneNumber(recipient);
+    // A name must be resolved by the Android contact picker; never guess it.
+    if(!number&&!/^[\p{L}][\p{L}\p{M} .'-]{0,78}$/u.test(recipient))return null;
+    return {type:'message',recipient,number,body};
+  }
+  const text=original.toLowerCase().replace(/\s+please$/,'').replace(/[.?!]+$/,'').trim();
+  const alarm=text.match(/^(?:set\s+(?:an?\s+)?alarm\s+(?:for|at)|alarm\s+(?:for|at)|wake\s+me\s+at)\s+(.+)$/);
+  if(alarm){const time=parseAlarmTime(alarm[1]);return time?{type:'alarm',...time}:{type:'clarify',scope:'alarm',message:'Please tell me the exact alarm time, including AM or PM, or use a 24-hour time.'};}
+  const timer=text.match(new RegExp('^(?:set|start)\\s+(?:an?\\s+)?timer\\s+for\\s+('+NUMBER+')\\s*(second|seconds|sec|minute|minutes|min|hour|hours|hr)$'));
+  if(timer){
+    const amount=asNumber(timer[1]),unit=timer[2];
+    const seconds=amount*(unit.startsWith('h')?3600:unit.startsWith('m')?60:1);
+    return Number.isInteger(seconds)&&seconds>=1&&seconds<=86400?{type:'timer',seconds}:{type:'clarify',scope:'alarm',message:'Please tell me a timer duration between one second and 24 hours.'};
+  }
+  const app=text.match(/^(?:open|launch|start)\s+([a-z][a-z ]{1,39})$/);
+  if(app){const id=APP_ALIAS[app[1]]||app[1];return Object.hasOwn(PHONE_APPS,id)?{type:'launch',app:id}:null;}
+  if(/^(?:pause (?:the )?music|pause playback)$/.test(text))return {type:'media',action:'pause'};
+  if(/^(?:play (?:the )?music|resume (?:the )?music|resume playback)$/.test(text))return {type:'media',action:'play'};
+  if(/^(?:next (?:song|track)|skip (?:this |the )?(?:song|track))$/.test(text))return {type:'media',action:'next'};
+  if(/^(?:previous (?:song|track)|go back (?:one |a )?(?:song|track))$/.test(text))return {type:'media',action:'previous'};
+  if(/^(?:next reel|next short|scroll down|scroll to (?:the )?next reel|scroll to (?:the )?next short|swipe up)$/.test(text))return {type:'scroll',direction:'forward'};
+  if(/^(?:previous reel|previous short|scroll up|swipe down)$/.test(text))return {type:'scroll',direction:'backward'};
+  return null;
+}
+export function isPhoneControlCommand(command){return typeof command==='string'?parsePhoneCommand(command)!==null:scopeForPhoneCommand(command)!==null;}
+export function scopeForPhoneCommand(c){
+  if(!c||typeof c!=='object')return null;
+  if(c.type==='clarify'&&typeof c.message==='string'&&c.scope==='alarm')return 'alarm';
+  if(c.type==='alarm'&&Number.isInteger(c.hour)&&c.hour>=0&&c.hour<=23&&Number.isInteger(c.minute)&&c.minute>=0&&c.minute<=59)return 'alarm';
+  if(c.type==='timer'&&Number.isInteger(c.seconds)&&c.seconds>=1&&c.seconds<=86400)return 'alarm';
+  if(c.type==='launch'&&Object.hasOwn(PHONE_APPS,c.app))return 'launch';
+  if(c.type==='media'&&['pause','play','next','previous'].includes(c.action))return 'media';
+  if(c.type==='scroll'&&['forward','backward'].includes(c.direction))return 'scroll';
+  if(c.type==='message'&&typeof c.recipient==='string'&&c.recipient.length>=1&&c.recipient.length<=80&&typeof c.body==='string'&&c.body.trim().length>0&&c.body.length<=500&&!/[\u0000-\u001f\u007f]/u.test(c.body)&&(!c.number||normalizePhoneNumber(c.number)))return 'message';
+  return null;
+}
+export function phoneCommandPreview(c){
+  if(!scopeForPhoneCommand(c))return null;
+  if(c.type==='message')return {title:'Review SMS draft',detail:`To: ${c.recipient}${c.number&&c.number!==c.recipient?' ('+c.number+')':''}\nMessage: ${c.body}\nAIR will only open the draft. You send it yourself.`,requiresConfirmation:true,needsRecipient:!c.number};
+  if(c.type==='alarm')return {title:'Alarm',detail:`${String(c.hour).padStart(2,'0')}:${String(c.minute).padStart(2,'0')}`,requiresConfirmation:false};
+  if(c.type==='timer')return {title:'Timer',detail:`${c.seconds} seconds`,requiresConfirmation:false};
+  if(c.type==='launch')return {title:'Open app',detail:PHONE_APPS[c.app],requiresConfirmation:false};
+  return {title:'Phone command',detail:c.type==='clarify'?c.message:c.action||c.direction||'',requiresConfirmation:false};
+}
+export async function executePhoneCommand(module,command,{confirmed=false}={}){
+  const scope=scopeForPhoneCommand(command);
+  if(!scope)throw new Error('Unsupported or invalid phone command.');
+  if(command.type==='clarify')return command.message;
+  if(!module?.getPermissions||!module?.execute)throw new Error('Phone controls are not available in this build.');
+  if(!(await module.getPermissions())[scope])throw new Error(`Enable ${scope} permission in AIR first.`);
+  if(command.type==='message'){
+    if(!confirmed)throw new Error('Review and confirm the recipient and message first.');
+    const number=normalizePhoneNumber(command.number||'');
+    if(!number)throw new Error('Choose the recipient in Android Contacts before confirming.');
+    return module.execute({...command,number,confirmed:true});
+  }
+  return module.execute(command);
+}

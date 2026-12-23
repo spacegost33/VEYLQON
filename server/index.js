@@ -4,6 +4,8 @@ import {pagesClientIP,pagesOrigin} from './core/pages-bridge.js';
 import {sharedLimiter,objectStore,reconcileFiles} from './core/platform.js';
 import {createHash as shieldHash} from 'node:crypto';
 import http from 'node:http';
+import {Readable} from 'node:stream';
+import {pipeline} from 'node:stream/promises';
 import { readFile, stat } from 'node:fs/promises';
 import { resolve, extname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -79,6 +81,14 @@ export async function start(port = Number(process.env.PORT || 3000)) {
         res.setHeader('X-Permitted-Cross-Domain-Policies','none');
         if(process.env.NODE_ENV==='production') res.setHeader('Strict-Transport-Security','max-age=31536000');
         const send = (data, status = 200) => { res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(data)); return true; };
+        const sendStream=async body=>{
+            res.writeHead(200,{'Content-Type':'application/x-ndjson; charset=utf-8','Cache-Control':'no-store, no-transform','X-Accel-Buffering':'no'});
+            res.flushHeaders();
+            // The Node stream adapter cancels the original ReadableStream when
+            // the peer disconnects. The stream cancels its upstream inference.
+            await pipeline(Readable.fromWeb(body),res).catch(()=>{});
+            return true;
+        };
         try {
             const url = new URL(req.url, 'http://local'), path = decodeURIComponent(url.pathname), method = req.method;
             if(path.split('/').some(x=>x.startsWith('.')&&x!=='.well-known')||/\.(jks|keystore|pem|p12|sqlite|env|log|bak)$/i.test(path))return send({error:'Not found'},404);
@@ -92,7 +102,7 @@ export async function start(port = Number(process.env.PORT || 3000)) {
                 await db.query('SELECT 1');
                 return send({ status: 'ok', database: db.dialect, version });
             }
-            if(path.startsWith('/api/')) return await dispatch({db,storage,req,res,send,path,url,method,rate});
+            if(path.startsWith('/api/')) return await dispatch({db,storage,req,res,send,sendStream,path,url,method,rate});
             assert(['GET', 'HEAD'].includes(method), 'Method not allowed', 405);
             if(path==='/vendor/jsqr.js'){let bytes;try{bytes=await readFile(new URL('../node_modules/jsqr/dist/jsQR.js',import.meta.url));}catch{throw new HttpError(503,'QR software decoder unavailable');}res.writeHead(200,{'Content-Type':mime['.js'],'Cache-Control':'public, max-age=86400'});res.end(method==='HEAD'?undefined:bytes);return;}
             const target = resolve(root, '.' + (path === '/' ? '/index.html' : path));

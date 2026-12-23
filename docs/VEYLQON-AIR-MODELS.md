@@ -47,3 +47,123 @@ A general-purpose model can run behind a first-party gateway on a computer or VP
 6. Verify AIR commands and ordinary questions in English/Kannada/Hindi/mixed input, wrong commands and negatives, denial/revocation, network failures, and coach messages. Test beta APK on actual ARM64 device. Test consent and confirm candidate actions. No online LLM request occurs without user authorization.
 
 To disconnect generative inference, remove the three beta settings. The bundled AIR-Intent-2 stays available on device and server. Do not switch main until device and privacy tests pass.
+
+## v1.33: quick spoken replies and first-party streaming
+
+AIR first answers greetings, identity and gratitude locally, using a respectful
+style (English: “Hello, sir”). Wake acknowledgement is short (“Yes, sir”) and
+requires no network inference. The display keeps the exact spelling VEYLQON;
+the `airSpeechText()` speech-only helper maps it to “Vayl-kon”. Male voice is
+selected separately by Android TTS; this language model cannot produce voice
+and can't guarantee the voice inventory installed on each phone.
+
+The standalone and Health clients may use the shared portable
+`apps/health-mobile/src/air-stream.mjs` helper after local command routing has
+declined a question and the user has explicitly allowed sending its text:
+`streamAirAnswer({fetcher, origin, token, text, language, signal, onStart,
+onDelta, onSentence})`. Pass a streaming-capable Expo fetcher on Android. Receive
+a complete sentence as soon as it is available, queue it for speech in order,
+and cancel that queue on sign-out, dismissal or microphone interruption. This
+is distinct from the guarded intent parser: model-generated text is **never**
+an action. Never speak an unverified device-action success.
+
+API: authenticated, verified account, same rate limits as existing AIR routes,
+`POST /api/ai/air-answer-stream`, request JSON
+`{"provider":"veylqon","consent":true,"language":"auto","text":"Why is the sky blue?"}`.
+Language can be en/kn/hi/auto. Only send the current question, never raw speech,
+screen content, account data or conversation history. Response is
+`application/x-ndjson`: one start event (language); one or more delta events
+(text); then done, or a generic error frame. Unknown event shapes, oversize
+responses and interrupted streams fail closed. A missing service returns 503
+before streaming; permissioned local answers still work without that service.
+Device-time/date and recognized commands stay in their guarded local paths.
+The server sends no raw model thinking or instructions to the client.
+
+The first-party gateway now accepts `stream:true` for text-only requests and
+translates Ollama's local NDJSON stream to the OpenAI-compatible SSE protocol.
+Structured intent requests remain non-streaming. All existing HTTPS origin,
+bearer secret, fixed model and concurrency gates remain. A general reply is
+bounded to 256 generated tokens and 1,800 text characters. The server aborts if
+no content arrives within 8 seconds, or if the turn runs longer than 22 seconds.
+A model keeps warm for five minutes after a request. On cold or slow CPU-only
+hardware AIR reports a limitation rather than waiting indefinitely. Do not
+enable third-party AI fallbacks without explicit consent.
+
+Measure on the actual target phone and host, with 20+ calls per language on
+both warm and cold runs: wake-to-acknowledgement, speech recognition final result
+to first reply token, first reply sentence spoken, complete reply, failures and
+memory/GPS interruptions. Target sub-second local acknowledgement and a first
+spoken answer within a few seconds for simple queries, not a guaranteed latency.
+Keep the small deterministic command model on low-end devices; large local
+language model packs remain optional and must respect device memory checks.
+
+## Optional operator-owned personality fine-tuning
+
+The open-weight [Qwen2.5-1.5B-Instruct model card](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct)
+lists Apache-2.0 licensing. Preserve its license and attribution with derivative
+weights and record the exact base revision. [PEFT LoRA documentation](https://huggingface.co/docs/peft/package_reference/lora)
+describes adapter training and merging. [Ollama FAQ](https://docs.ollama.com/faq)
+describes keeping a model warm and disabling cloud features. Fine-tuning changes
+the response style and behavior; it does not grant Android permissions or
+guarantee lower latency. A 1.5B model needs several GB of model storage and much
+more memory for training. Use personally controlled, suitable training hardware;
+do not buy compute or upload user conversations for this project without
+permission.
+
+The starter kit under `services/air-model/training/` contains 24 authored
+synthetic multilingual personality/boundary examples and seven separate
+validation examples, not account records or recorded conversations. It is a
+small proof of concept, not production training data. Expand with many varied,
+consented/synthetic examples and independent held-out safety, language and
+quality questions. Validate now without downloads:
+
+```sh
+python3 services/air-model/training/train_lora.py --validate-only
+```
+
+If the operator has suitable hardware, create a private Python environment,
+review/install a compatible PyTorch build for that device, install the optional
+training requirements, and obtain the model revision SHA from its model card
+Files and versions. Do not commit weights, local model output directories or
+private training data. Choose a fresh output directory:
+
+```sh
+python3 -m venv .air-train-venv
+source .air-train-venv/bin/activate
+pip install -r services/air-model/training/requirements.txt
+read -rp 'Reviewed Qwen model full revision SHA: ' REV
+python services/air-model/training/train_lora.py --revision "$REV" --output air-lora-candidate --merge
+unset REV
+```
+
+This optional script masks prompt tokens, trains only LoRA layers, holds out
+validation examples, saves the candidate adapter and baseline/after loss, and
+optionally merges into a new directory. The run has **not** been performed here:
+only dataset and code validation were possible. Training dependency compatibility,
+GPU memory, training runtime, evaluation quality and merged-weight import require
+operator verification. A lower validation loss is not proof of safe speech.
+Do a blind baseline-vs-candidate comparison on previously unseen questions,
+English/Kannada/Hindi and mixed phrasing, refusals/uncertainty, and commands that
+must not generate false action success.
+
+After evaluation, convert the reviewed merged weights using an architecture-
+compatible [llama.cpp GGUF converter](https://github.com/ggml-org/llama.cpp)
+from a pinned reviewed revision and quantize if supported by your host. Create
+an Ollama model from the GGUF path, using a local Modelfile (verify its chat
+template and tokenizer with actual prompts before use):
+
+```
+FROM ./air-approved.gguf
+PARAMETER temperature 0.2
+```
+
+```sh
+ollama create veylqon-air-beta -f Modelfile
+ollama run veylqon-air-beta "Hello, AIR"
+```
+
+After the requested direct main release has passed the local benchmark and production dry-run, explicitly configure the gateway model and the VEYLQON AIR variables to this exact name
+if the result beats the baseline on quality and latency; retain the previous model
+for rollback. Never redirect arbitrary prompt-selected model names. No foundation
+model was trained or deployed by this patch. The free command model works
+independently, with no new paid service.

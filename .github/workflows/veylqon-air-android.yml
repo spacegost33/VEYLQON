@@ -1,0 +1,81 @@
+name: VEYLQON AIR Android APK
+# Explicit build request only; never deploy the app or publish to a store.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+jobs:
+  android:
+    if: github.ref == 'refs/heads/beta' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: apps/air-mobile
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: apps/air-mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Configure Android SDK
+        run: |
+          echo "ANDROID_HOME=$ANDROID_SDK_ROOT" >> "$GITHUB_ENV"
+          SDKMANAGER="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" "platform-tools" "platforms;android-35" "platforms;android-36" "build-tools;35.0.0" "build-tools;36.0.0"
+      - run: npm ci
+      - run: npm test
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Prepare verified shared wake assets
+        run: |
+          python -m venv "${RUNNER_TEMP}/air-wake-venv"
+          "${RUNNER_TEMP}/air-wake-venv/bin/pip" install --disable-pip-version-check --only-binary=:all: sentencepiece==0.2.0
+          "${RUNNER_TEMP}/air-wake-venv/bin/python" ../health-mobile/scripts/prepare-air-wake.py --out "$PWD/air-wake-assets"
+      - name: Generate independent AIR Android application
+        env:
+          AIR_WAKE_ENABLED: '1'
+          EXPO_PUBLIC_API_ORIGIN: ${{ github.ref == 'refs/heads/beta' && 'https://veylqon-beta-api.spacegostchess7.workers.dev' || vars.VEYLQON_API_ORIGIN || 'https://veylqon-api.spacegostchess7.workers.dev' }}
+        run: npx expo prebuild --platform android --clean --no-install
+      - name: Configure release signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: python3 ../../scripts/configure-health-signing.py
+      - name: Assemble standalone AIR signed APK
+        env:
+          AIR_WAKE_ENABLED: '1'
+          EXPO_PUBLIC_API_ORIGIN: ${{ github.ref == 'refs/heads/beta' && 'https://veylqon-beta-api.spacegostchess7.workers.dev' || vars.VEYLQON_API_ORIGIN || 'https://veylqon-api.spacegostchess7.workers.dev' }}
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew :app:assembleRelease --no-daemon
+      - name: Verify signed AIR package and expected assets
+        run: |
+          apk=android/app/build/outputs/apk/release/app-release.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$apk"
+          cp "$apk" VEYLQON-AIR-1.33.0.apk
+          AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
+          "$AAPT" dump badging VEYLQON-AIR-1.33.0.apk | grep -F "package: name='com.veylqon.air'"
+          "$AAPT" dump permissions VEYLQON-AIR-1.33.0.apk | grep -F android.permission.SYSTEM_ALERT_WINDOW
+          "$AAPT" dump xmltree VEYLQON-AIR-1.33.0.apk AndroidManifest.xml | grep -F AirWakeService
+          "$AAPT" dump xmltree VEYLQON-AIR-1.33.0.apk AndroidManifest.xml | grep -F AirExplicitScrollService
+          python scripts/inspect-air-apk.py VEYLQON-AIR-1.33.0.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ github.ref == 'refs/heads/beta' && 'veylqon-air-beta-signed-apk' || 'veylqon-air-production-signed-apk' }}
+          path: apps/air-mobile/VEYLQON-AIR-1.33.0.apk
+          if-no-files-found: error
+          retention-days: 14

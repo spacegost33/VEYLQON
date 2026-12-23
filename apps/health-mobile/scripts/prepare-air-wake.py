@@ -6,9 +6,10 @@ p.add_argument('--aar-sha256',default='9042637b206ef2dd98ea3a2fe28ffaa7e87675578
 p.add_argument('--archive-sha256',default='f170013b4716e41b62b9bfd809687c207cef798ef9bc6534d524e17af9b6561a')
 p.add_argument('--aar',type=pathlib.Path,help='Locally downloaded official AAR')
 p.add_argument('--archive',type=pathlib.Path,help='Locally downloaded official model archive')
+p.add_argument('--out',type=pathlib.Path,help='Write verified assets to specified app directory')
 a=p.parse_args()
 pdir=pathlib.Path(__file__).resolve().parent.parent
-out=pdir/'air-wake-assets'
+out=a.out.resolve() if a.out else pdir/'air-wake-assets'
 base='https://github.com/k2-fsa/sherpa-onnx/releases/download/'
 model='sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01'
 def verify(src,digest):
@@ -49,12 +50,15 @@ with tempfile.TemporaryDirectory() as tmp:
     processor=spm.SentencePieceProcessor(model_file=str(t/'bpe.model'))
     tokens={line.rsplit(maxsplit=1)[0] for line in (t/'tokens.txt').read_text().splitlines() if line.strip()}
     phrases=[]
-    for keyword in ['HEY AIR','HELLO AIR']:
+    for keyword in ['HEY AIR','HELLO AIR','HI AIR','WAKE UP AIR','WAKE UP']:
         pieces=processor.encode(keyword,out_type=str)
         if not pieces or any(piece not in tokens or piece=='<unk>' for piece in pieces):raise SystemExit('Could not tokenize '+keyword)
         phrases.append(' '.join(pieces)+' @'+keyword.replace(' ','_'))
-    if phrases!=['▁HE Y ▁A IR @HEY_AIR','▁HE LL O ▁A IR @HELLO_AIR']:raise SystemExit('Unexpected model tokenization; refusing to build')
-    (t/'keywords.txt').write_text('\n'.join(phrases)+'\n')
-    out.mkdir(exist_ok=True)
-    for f in ['sherpa-onnx.aar','encoder.onnx','decoder.onnx','joiner.onnx','tokens.txt','keywords.txt','sherpa-license.txt','onnx-license.txt','onnx-notices.txt','model-readme.txt']:shutil.copyfile(t/f,out/f)
+    if phrases[:2]!=['▁HE Y ▁A IR @HEY_AIR','▁HE LL O ▁A IR @HELLO_AIR']:raise SystemExit('Unexpected model tokenization; refusing to build')
+    # A bare WAKE UP match can win before WAKE UP AIR. Keep it out of the
+    # default spotter entirely unless the account explicitly enables it.
+    (t/'keywords.txt').write_text('\n'.join(phrases[:-1])+'\n')
+    (t/'keywords-bare.txt').write_text('\n'.join(phrases)+'\n')
+    out.mkdir(parents=True,exist_ok=True)
+    for f in ['sherpa-onnx.aar','encoder.onnx','decoder.onnx','joiner.onnx','tokens.txt','keywords.txt','keywords-bare.txt','sherpa-license.txt','onnx-license.txt','onnx-notices.txt','model-readme.txt']:shutil.copyfile(t/f,out/f)
     print('Verified asset pack created. Review keyword tokens:',phrases)

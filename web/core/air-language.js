@@ -1,5 +1,5 @@
 export const airLanguages=Object.freeze({en:'en-IN',kn:'kn-IN',hi:'hi-IN'});
-export function stripAirWake(text){return String(text||'').trim().replace(/^(?:(?:hey|hello|okay|ok)\s+(?:air|ayr|a i r)|(?:ಹೇ|ಹಲೋ)\s+ಏರ್|(?:हे|हेलो)\s+एयर)(?:[\s,!?।.!:–-]+|$)/iu,'').trim();}
+export function stripAirWake(text){return String(text||'').trim().replace(/^(?:(?:hey|hello|hi|okay|ok|wake up)\s+(?:air|ayr|a i r)|(?:ಹೇ|ಹಲೋ)\s+ಏರ್|(?:हे|हेलो)\s+एयर)(?:[\s,!?।.!:–-]+|$)/iu,'').trim();}
 export function normalizeVoiceCommand(text){return stripAirWake(text).replace(/[.?!।]+$/u,'').trim();}
 export function localAirTime(text){
  const s=normalizeVoiceCommand(text).normalize('NFKC').toLowerCase().replace(/’/g,"'").replace(/\s+/g,' ');

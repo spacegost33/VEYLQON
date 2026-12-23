@@ -5,3 +5,13 @@ test('Life OS has native and PWA options; other apps only native',async()=>{let 
 test('separate versions; numeric order, not release order',()=>{const r=releaseRegistry([release('health','NOVA-Health','0.1.10'),release('life-os','NOVA-X-Life-OS','0.1.1'),release('health','NOVA-Health','0.1.9')]);assert.equal(r.health.version,'0.1.10');assert.equal(r.life.version,'0.1.1');assert.equal(compareVersions('0.1.10','0.1.9'),1)});
 test('ignore draft, prerelease, missing or substituted assets',()=>{const bad=release('health','NOVA-Health','9.9.9');bad.assets[0].browser_download_url='https://evil.example/app.apk';assert.deepEqual(releaseRegistry([bad,release('health','NOVA-Health','1.0.0',{prerelease:true}),release('health','NOVA-Health','2.0.0',{draft:true}),release('health','NOVA-Health','3.0.0',{assets:[]})]),{})});
 test('future services activate without source changes',()=>{assert.equal(releaseRegistry([release('learn','NOVA-Learn','0.1.0')]).learn.version,'0.1.0')});
+
+test('repository rename and new AIR brand preserve strict release verification and legacy aliases',()=>{
+ const legacy=release('health','NOVA-Health','1.33.0');legacy.assets[0].browser_download_url=legacy.assets[0].browser_download_url.replace('nova-x-ecosystem','VEYLQON');
+ const modern=release('health','VEYLQON-Health','1.33.0');modern.assets[0].browser_download_url=modern.assets[0].browser_download_url.replace('nova-x-ecosystem','VEYLQON');
+ legacy.assets.push(modern.assets[0]);
+ const air=release('air','VEYLQON-AIR','1.33.0');air.assets[0].browser_download_url=air.assets[0].browser_download_url.replace('nova-x-ecosystem','VEYLQON');
+ const r=releaseRegistry([legacy,air]);assert.match(r.health.url,/nova-x-ecosystem/);assert.match(r.health.brandedUrl,/VEYLQON-Health/);assert.match(r.ai.url,/VEYLQON-AIR/);
+ const bad=release('air','VEYLQON-AIR','9.0.0');bad.assets[0].browser_download_url='https://github.com/other/VEYLQON/releases/download/air-android-v9.0.0/VEYLQON-AIR-9.0.0.apk';
+ assert.deepEqual(releaseRegistry([bad]),{});
+});
