@@ -20,8 +20,7 @@ const Card=({children,style})=><View style={[chromeCard(),{padding:14,gap:10},st
 const I=({name,color=cyan(),size=22})=><Ionicons name={name} color={color} size={size}/>;
 const Button=({title,onPress,secondary=false,disabled=false,icon})=><Bubble accessibilityRole="button" onPress={onPress} disabled={disabled} style={{...row,justifyContent:'center',backgroundColor:secondary?mineralPaint("#102A30","background"):lime(),minHeight:45,borderRadius:21,borderWidth:1,borderColor:secondary?cyan():lime(),padding:10,opacity:disabled?.45:1,elevation:disabled?0:4,shadowColor:secondary?cyan():lime()}}>{icon&&<I name={icon} color={secondary?cyan():mineralPaint("#000","color")} size={19}/>}<T bold color={secondary?white():mineralPaint("#000","color")} style={{flexShrink:1,textAlign:'center'}}>{title}</T></Bubble>;
 const IconButton=({name,label,onPress,disabled=false})=><Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled} onPress={onPress} style={{padding:8,opacity:disabled?.4:1}}><I name={name}/></Pressable>;
-let activeJob=null; // One model download or CPU inference across all screen instances.
-const verified=new Set();
+import {acquireLocalModel,releaseLocalModel,localModelBusy,verifiedModelPacks as verified} from './local-model-lease.mjs';
 
 export default function OfflineCoach({manager=false,user,today,activities,registerBack,exit}){
  const [page,P]=useState('models'),[packs,PS]=useState({}),[device,DE]=useState(null),[selected,SE]=useState('qwen-lite'),[threads,TH]=useState([]),[thread,TR]=useState(null),[draft,DR]=useState(''),[share,SH]=useState(false),[status,ST]=useState(''),[error,ER]=useState(''),[progress,PR]=useState(0),[job,JOB]=useState(''),[pending,PE]=useState(''),[busyRefresh,BR]=useState(false);
@@ -49,8 +48,8 @@ export default function OfflineCoach({manager=false,user,today,activities,regist
  };
  const back=()=>{if(current.current){Alert.alert('Stop current operation?','The unfinished operation will be cancelled.',[{text:'Stay',style:'cancel'},{text:'Stop',onPress:()=>cancel()}]);return true}if(page!=='models'){P(page==='history'?'chat':'models');return true}return false};
  useEffect(()=>registerBack?.(back),[page,job,registerBack]);
- function start(kind){if(activeJob){ER('Another local model operation is finishing. Try again shortly.');return null}const j={kind,cancelled:false};activeJob=j;current.current=j;JOB(kind);ER('');PR(0);return j}
- function finish(j){if(activeJob===j)activeJob=null;if(current.current===j)current.current=null;if(alive.current){JOB('');ST('');PE('');PR(0);refresh()}}
+ function start(kind){const j={kind,cancelled:false};if(!acquireLocalModel(j)){ER('Another local model operation is finishing. Try again shortly.');return null}current.current=j;JOB(kind);ER('');PR(0);return j}
+ function finish(j){releaseLocalModel(j);if(current.current===j)current.current=null;if(alive.current){JOB('');ST('');PE('');PR(0);refresh()}}
  async function download(p){
   const j=start('download');if(!j)return;
   const tmp=file(p.id,true);
@@ -151,7 +150,7 @@ export default function OfflineCoach({manager=false,user,today,activities,regist
  {device&&!device.supported&&<Card><M>Offline inference requires a supported 64-bit ARM Android build. Cloud Coach is still available.</M></Card>}
  {device?.supported&&<Card><View style={row}><I name="phone-portrait-outline"/><T bold>Device capacity</T></View><M>{(device.totalRam/1024**3).toFixed(1)} GB RAM · {(device.freeBytes/1024**3).toFixed(1)} GB storage available</M></Card>}
  {MODEL_PACKS.map(p=><Card key={p.id} style={{borderColor:p.id===selected&&packs[p.id]?lime():mineralPaint("#31545B","border")}}><View style={row}><I name="hardware-chip-outline" size={28}/><View style={{flex:1}}><T bold size={18}>{p.name}</T><M>{p.base} · Q4_K_M · {p.sizeLabel}</M></View><T color={packs[p.id]?lime():muted()} bold size={12}>{packs[p.id]?'INSTALLED':'OPTIONAL'}</T></View><M>{p.id==='qwen-lite'?'Lightweight model · recommended 3 GB RAM or more.':'Larger model · recommended 6 GB RAM or more.'}</M>{packs[p.id]?<View style={row}><View style={{flex:1}}><Button title="Use model" icon="chatbubble-outline" disabled={!!job||!device?.supported} onPress={()=>activateModel(p.id)}/></View><Button title="Remove" secondary disabled={!!job} onPress={()=>remove(p)}/></View>:<Button title={partial[p.id]?'Resume · '+(partial[p.id]/1e6).toFixed(1)+' MB saved':'Download · '+p.sizeLabel} icon="download-outline" disabled={!!job||busyRefresh||!device?.supported||!!reasonFor(p)} onPress={()=>partial[p.id]?download(p):confirmDownload(p)}/>}
- {!!partial[p.id]&&!job&&<Button title="Discard partial file" secondary onPress={async()=>{if(activeJob)return;try{await FS.deleteAsync(file(p.id,true),{idempotent:true});refresh()}catch(e){ER(e.message)}}}/>}
+ {!!partial[p.id]&&!job&&<Button title="Discard partial file" secondary onPress={async()=>{if(localModelBusy())return;try{await FS.deleteAsync(file(p.id,true),{idempotent:true});refresh()}catch(e){ER(e.message)}}}/>}
  {!packs[p.id]&&device?.supported&&!!reasonFor(p)&&<M>{reasonFor(p)}</M>}</Card>)}
  <Button secondary title="Offline chat history" icon="time-outline" disabled={!!job} onPress={()=>P('history')}/>
  <Button secondary title="Refresh device storage" disabled={!!job||busyRefresh} onPress={()=>refresh()}/>

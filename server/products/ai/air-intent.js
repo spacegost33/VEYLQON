@@ -1,5 +1,5 @@
 import {assert} from '../../core/util.js';
-const actions=new Set(['health.run.start','health.run.pause','health.run.resume','health.coach.open','life.plan.open','life.capture','time.now','answer','clarify']);
+const actions=new Set(['health.run.start','health.run.pause','health.run.resume','health.run.finish','health.coach.open','health.map.open','health.history.open','health.feed.open','health.progress.open','health.messages.open','health.profile.open','life.plan.open','life.capture','time.now','answer','clarify']);
 export function validateAirResult(raw){
  let r;try{r=JSON.parse(raw)}catch{assert(false,'AIR could not understand that reply. Try again.',502)}
  assert(r&&typeof r==='object'&&!Array.isArray(r)&&actions.has(r.action),'AIR returned an unsupported action',502);
@@ -12,12 +12,13 @@ export function validateAirResult(raw){
 }
 export async function interpretAir({body},completeChat){
  const b=await body();
- assert(b?.consent===true,'Allow sending this request to the selected AI provider first');
+ assert(b?.consent===true,'Allow sending this request to the VEYLQON AIR model first');
+ assert(b.provider==='veylqon','AIR uses the VEYLQON model service only');
  assert(typeof b.text==='string'&&b.text.trim()&&b.text.length<=1200,'Enter a request of 1–1,200 characters');
  assert(['en','kn','hi','auto'].includes(b.language),'Choose English, Kannada, Hindi or automatic response language');
  const system=`You are AIR, VEYLQON's natural-language intent interpreter. Understand English, Kannada, Hindi, transliteration and mixed speech. Return exactly one JSON object without Markdown: {"action":"health.run.start","language":"en"}. Available actions:
-health.run.start, health.run.pause, health.run.resume: a direct request to start, pause, or resume a running workout (not walking or cycling).
-health.coach.open: open Health Coach.
+health.run.finish: finish recording and open review, never save.\nhealth.run.start, health.run.pause, health.run.resume: a direct request to start, pause, or resume a running workout (not walking or cycling).
+health.coach.open: open Health Coach.\nhealth.map.open, health.history.open, health.feed.open, health.progress.open, health.messages.open, health.profile.open: open the named Health screen only. Do not send messages, post or change profile.
 life.plan.open: open the Life OS day-planning workflow; never save a schedule yourself.
 life.capture: open a task/reminder draft for a direct request to create one; do not save.
 time.now: current local time; do not invent clock values.

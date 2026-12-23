@@ -1,8 +1,8 @@
 import { el, box, row, card, btn, h2, muted, select, textarea, pill } from '../../core/ui.js';
 import { recordEditor } from '../../core/records.js';
 
-export function lifeAgent(c,preset='') {
-    const provider = select('External provider', []);
+export function lifeAgent(c,preset='',airOnly=false) {
+    const provider = select(airOnly?'VEYLQON model':'External provider', []);
     const prompt = textarea('What should Life OS capture?',String(preset).slice(0,1000));
     prompt.input.setAttribute('maxlength', '1000');
     prompt.input.setAttribute('placeholder', 'Remind me to review my notes tomorrow at 7 pm');
@@ -55,7 +55,7 @@ export function lifeAgent(c,preset='') {
     provider.input.onchange = () => { consent.checked = false; stage.replaceChildren(); status.textContent = 'Review consent for this provider.'; };
     c.api('/api/ai/providers').then(list => {
         if (!active) return;
-        const available = Array.isArray(list) ? list.filter(p => p.available) : [];
+        const available = Array.isArray(list) ? list.filter(p => p.available && (p.id!=='veylqon'||p.chatAvailable) && (!airOnly||p.id==='veylqon')) : [];
         configured = available.map(p => p.id);
         provider.input.replaceChildren(...available.map(p => el('option', {value:p.id}, p.id+' · '+p.model)));
         provider.input.value = configured[0] || '';

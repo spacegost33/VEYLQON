@@ -42,7 +42,7 @@ export function openAir(c) {
     );
     const runControls=box(
         el('label',{class:'check-field'},allow,muted('Allow AIR to start, pause or resume a run in this panel session.')),
-        row(btn('Plan my day',()=>{dialog.close();openAirDayPlan(c);},'small'),btn('Task / reminder draft',()=>{dialog.close();modal('AIR · Life OS',lifeAgent(c,entry.input.value));},'small')),
+        row(btn('Plan my day',()=>{dialog.close();openAirDayPlan(c);},'small'),btn('Task / reminder draft',()=>{dialog.close();modal('AIR · Life OS',lifeAgent(c,entry.input.value,true));},'small')),
         row(btn('Open Health recorder',()=>navigate('health','gps'),'small'),
             /Android/i.test(globalThis.navigator?.userAgent||'')?el('a',{class:'btn small',href:'novahealth://air'},'Open AIR in Health Android'):null),
         muted('Keep this tab visible for browser GPS. The Android app is better for screen-off runs.')
@@ -178,7 +178,7 @@ export function openAir(c) {
         let id=airIntent(text),resultLanguage=detectAirLanguage(text,'auto'),fromAI=false;
         if(localAirTime(text)){report(airTime(resultLanguage),true);return;}
         if(!id){
-            if(!cloudConsent.checked||!agentProvider.value){report('For flexible questions, select an AI provider and allow interpretation. '+commands);return;}
+            if(!cloudConsent.checked||!agentProvider.value){report('VEYLQON AIR model is not connected, or permission has not been granted. '+commands);return;}
             runningAction=true;sync();
             try{
                 const result=await c.api('/api/ai/air-intent','POST',{provider:agentProvider.value,consent:true,text,language:preferred==='en'?'auto':preferred});
@@ -190,6 +190,7 @@ export function openAir(c) {
             finally{runningAction=false;sync();}
         }
         if(!live()||document.hidden)return;
+        if((id==='health.run.finish'||/^health\.(?:map|history|feed|progress|messages|profile)\.open$/.test(id))){report('Open the VEYLQON Health Android app for that screen.');return;}
         if(id==='health.coach.open'){
             await invokeAir(id,{account:owner,grants:new Set(),handlers:{[id]:()=>switchMode('coach')}});
             return;
@@ -198,7 +199,7 @@ export function openAir(c) {
             dialog.close();openAirDayPlan(c);
             return;
         }
-        if(id==='life.capture'){dialog.close();modal('AIR · Life OS',lifeAgent(c,text));return;}
+        if(id==='life.capture'){dialog.close();modal('AIR · Life OS',lifeAgent(c,text,true));return;}
         if(fromAI && id.startsWith('health.run.')){
             if(!allow.checked){report('Allow AIR to control workouts for this session first.');return;}
             const prompt=actionPrompt(id,resultLanguage);
@@ -232,11 +233,11 @@ export function openAir(c) {
         try{
             const list=await c.api('/api/ai/providers');
             if(!live())return;
-            providers=(Array.isArray(list)?list:[]).filter(p=>p.available);
-            provider.replaceChildren(...providers.map(p=>el('option',{value:p.id},p.id)));
+            providers=(Array.isArray(list)?list:[]).filter(p=>p.available&&p.id==='veylqon');
+            provider.replaceChildren(...providers.filter(p=>p.chatAvailable).map(p=>el('option',{value:p.id},p.id)));
             agentProvider.replaceChildren(...providers.map(p=>el('option',{value:p.id},p.id)));
-            if(providers.length)provider.value=agentProvider.value=providers[0].id;
-            else if(mode==='coach')report('No Health Coach provider is configured on this backend.');
+            if(providers.length){agentProvider.value=providers[0].id;provider.value=providers.find(p=>p.chatAvailable)?.id||'';}
+            if(mode==='coach'&&!provider.value)report('The larger VEYLQON model is not connected.');
         }catch{if(mode==='coach')report('Could not load Health Coach providers. Try opening Coach again.');}
         sync();
     }

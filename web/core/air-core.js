@@ -1,5 +1,12 @@
 // Device commands are exact, allowlisted intents. Coach output never enters this router.
 const commands = [
+    [/^(?:open|show)(?: me)? (?:the |my )?(?:map|maps)$|^ಮ್ಯಾಪ್ ತೋರಿಸು$|^मैप खोलो$/u,'health.map.open'],
+    [/^(?:open|show)(?: me)? (?:my |the )?(?:history|activity history|workout history)$|^ನನ್ನ ಹಿಸ್ಟರಿ ತೋರಿಸು$|^मेरी हिस्ट्री दिखाओ$/u,'health.history.open'],
+    [/^(?:open|show)(?: me)? (?:the |my )?(?:feed|social feed)$|^ಫೀಡ್ ತೋರಿಸು$|^फीड खोलो$/u,'health.feed.open'],
+    [/^(?:open|show)(?: me)? (?:my |the )?(?:progress|today's progress)$|^ನನ್ನ ಪ್ರಗತಿ ತೋರಿಸು$|^मेरी प्रगति दिखाओ$/u,'health.progress.open'],
+    [/^(?:open|show)(?: me)? (?:my |the )?messages$|^ಮೆಸೇಜ್ ತೋರಿಸು$|^मैसेज खोलो$/u,'health.messages.open'],
+    [/^(?:open|show)(?: me)? (?:my |the )?profile$|^ಪ್ರೊಫೈಲ್ ತೋರಿಸು$|^प्रोफाइल खोलो$/u,'health.profile.open'],
+    [/^(?:finish|stop|end)(?: (?:my|the))? (?:run|running|recording)$|^ಓಟ ನಿಲ್ಲಿಸು$|^दौड़ रोक दो$/u,'health.run.finish'],
     [/^(?:plan|organize)(?: my| the)? (?:day|today)$|^ನನ್ನ ದಿನವನ್ನು ಯೋಜಿಸು$|^मेरा दिन प्लान करो$/u,'life.plan.open'],
     [/^(?:start|begin) (?:tracking|recording) (?:my |a |the )?(?:run|running|jog|jogging)(?: activity)?$|^record (?:my |the |a )?(?:jog|jogging)(?: activity)?$/,'health.run.start'],
     [/^(?:ನನ್ನ )?ಓಟ(?:ವನ್ನು)? (?:ರೆಕಾರ್ಡ್ ಮಾಡು|ದಾಖಲಿಸು|ಪ್ರಾರಂಭಿಸು)$|^(?:ನನ್ನ )?ರನ್(?: ಅನ್ನು)? (?:ರೆಕಾರ್ಡ್ ಮಾಡು|ಸ್ಟಾರ್ಟ್ ಮಾಡು)$|^(?:मेरी )?दौड़(?: को)? (?:रिकॉर्ड करो|शुरू करो)$|^(?:मेरा )?रन (?:रिकॉर्ड करो|शुरू करो)$|^(?:nanna )?run (?:record madu|start madu)$|^(?:mera )?run (?:record karo|start karo)$/u,'health.run.start'],
@@ -20,6 +27,13 @@ export const airScopes = Object.freeze({
     'health.run.start': 'health.recordWorkout',
     'health.run.pause': 'health.recordWorkout',
     'health.run.resume': 'health.recordWorkout',
+    'health.run.finish': 'health.recordWorkout',
+    'health.map.open': null,
+    'health.history.open': null,
+    'health.feed.open': null,
+    'health.progress.open': null,
+    'health.messages.open': null,
+    'health.profile.open': null,
     'health.coach.open': null,
     'life.plan.open': null,
     'life.capture': null

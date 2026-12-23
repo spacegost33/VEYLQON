@@ -8,21 +8,41 @@ import * as Speech from 'expo-speech';
 export const airVoiceSupported = Platform.OS === 'android';
 let speechGeneration=0;
 export function speakAir(text,language=detectAirLanguage(text||'','auto')) {
-    if (airVoiceSupported && AppState.currentState === 'active' && text) {
-        const generation=++speechGeneration;
-        const speech = String(text).slice(0, 3200).replace(/[*#`]/g,'');
-        Speech.stop().then(() => {
-            if (speechGeneration===generation && AppState.currentState === 'active') Speech.speak(speech,{rate:0.94,language:airLanguages[language]||'en-IN'});
-        }).catch(()=>{});
-    }
+    if (!airVoiceSupported || AppState.currentState !== 'active' || !text) return Promise.resolve(false);
+    const generation=++speechGeneration;
+    const speech=String(text).slice(0,3200).replace(/[*#`]/g,'');
+    return new Promise(resolve=>{
+        let settled=false;
+        const done=ok=>{if(settled)return;settled=true;clearTimeout(timer);resolve(ok)};
+        const timer=setTimeout(()=>done(false),45000);
+        Speech.stop().then(()=>{
+            if(speechGeneration!==generation||AppState.currentState!=='active'){done(false);return}
+            Speech.speak(speech,{rate:0.94,language:airLanguages[language]||'en-IN',onDone:()=>done(true),onStopped:()=>done(false),onError:()=>done(false)});
+        }).catch(()=>done(false));
+    });
 }
 export function stopAirSpeech() { speechGeneration++; if (airVoiceSupported) Speech.stop().catch(()=>{}); }
 
-export function AirMic({label='Tap to speak', disabled, onTranscript, onListening, language='en',autoListen=false}) {
+export async function downloadOfflineSpeech(language='en'){
+    if(Platform.OS!=='android'||Number(Platform.Version)<33||!Recognizer.supportsOnDeviceRecognition())throw Error('Offline speech model downloads are not supported by this Android device.');
+    return Recognizer.androidTriggerOfflineModelDownload({locale:airLanguages[language]||'en-IN'});
+}
+async function mixedOptions(language,offlineOnly){
+    if(language!=='en'||!offlineOnly||Number(Platform.Version)<34)return {};
+    try{
+        const service='com.google.android.as';
+        if(!Recognizer.getSpeechRecognitionServices().includes(service))return {};
+        const {installedLocales}=await Recognizer.getSupportedLocales({androidRecognitionServicePackage:service});
+        const locales=Object.values(airLanguages).filter(locale=>installedLocales.some(s=>s.toLowerCase()===locale.toLowerCase()));
+        if(locales.length<2||!locales.includes('en-IN'))return {};
+        return {androidRecognitionServicePackage:service,androidIntentOptions:{EXTRA_ENABLE_LANGUAGE_SWITCH:'balanced',EXTRA_LANGUAGE_SWITCH_ALLOWED_LANGUAGES:locales}};
+    }catch{return {}}
+}
+export function AirMic({label='Tap to speak', disabled, onTranscript, onListening, language='en',autoListen=false,beforeListen,onNoSpeech}) {
     const [phase,setPhase]=useState('idle'),[error,setError]=useState('');
     const current=useRef(null),alive=useRef(true),timeout=useRef(null);
-    const callback=useRef(onTranscript), listening=useRef(onListening);
-    callback.current=onTranscript; listening.current=onListening;
+    const callback=useRef(onTranscript), listening=useRef(onListening), gate=useRef(beforeListen),idle=useRef(onNoSpeech);
+    callback.current=onTranscript; listening.current=onListening; gate.current=beforeListen;idle.current=onNoSpeech;
     function clear() {
         clearTimeout(timeout.current);
         current.current=null;
@@ -48,7 +68,7 @@ export function AirMic({label='Tap to speak', disabled, onTranscript, onListenin
     });
     useSpeechRecognitionEvent('error',event=>{
         if(!current.current?.started)return;
-        current.current.failed=true;
+        current.current.failed=true;current.current.noSpeech=event.error==='no-speech';
         if(!['aborted','canceled'].includes(event.error))
             setError(event.error==='no-speech'?'No speech heard. Tap to try again.':'Speech was unavailable. Try again or type instead.');
     });
@@ -56,9 +76,11 @@ export function AirMic({label='Tap to speak', disabled, onTranscript, onListenin
         const item=current.current;
         if(!item?.started)return;
         clear();
-        if(!alive.current||AppState.currentState!=='active'||item.failed)return;
+        if(!alive.current||AppState.currentState!=='active')return;
+        if(item.noSpeech){idle.current?.();return;}
+        if(item.failed)return;
         if(item.text)callback.current(item.text);
-        else setError('No speech heard. Tap to try again.');
+        else {setError('No speech heard. Tap to try again.');idle.current?.();}
     });
     async function listen(){
         if(phase==='listening'){abort();return;}
@@ -66,6 +88,11 @@ export function AirMic({label='Tap to speak', disabled, onTranscript, onListenin
         const item={started:false,text:''};current.current=item;
         setError('');setPhase('permission');listening.current?.(true);
         try {
+            const policy=gate.current?await gate.current():{};
+            if(!alive.current||current.current!==item)return;
+            if(!policy){clear();return;}
+            const offlineOnly=policy.offlineOnly===true;
+            if(offlineOnly&&!Recognizer.supportsOnDeviceRecognition())throw Error('Offline speech recognition is unavailable on this device. Type a command or grant Android online speech in AIR permissions.');
             if(!Recognizer.isRecognitionAvailable())throw Error('No Android speech recognition service is available. Type instead.');
             const p=await Recognizer.requestPermissionsAsync();
             if(!alive.current||current.current!==item)return;
@@ -77,10 +104,12 @@ export function AirMic({label='Tap to speak', disabled, onTranscript, onListenin
             const state=await Recognizer.getStateAsync();
             if(!alive.current||current.current!==item||AppState.currentState!=='active'){if(current.current===item)clear();return;}
             if(state!=='inactive')throw Error('The microphone is settling. Tap to try again.');
+            const mixed=await mixedOptions(language,offlineOnly);
+            if(!alive.current||current.current!==item||AppState.currentState!=='active'){if(current.current===item)clear();return;}
             item.started=true;setPhase('listening');
-            Recognizer.start({lang:airLanguages[language]||'en-IN',continuous:false,interimResults:false,contextualStrings:['Hey AIR','record my run','pause my run','resume my run']});
+            Recognizer.start({lang:airLanguages[language]||'en-IN',continuous:false,interimResults:false,requiresOnDeviceRecognition:offlineOnly,...mixed,contextualStrings:['Hey AIR','record my run','pause my run','resume my run']});
             timeout.current=setTimeout(()=>{
-                if(current.current===item){abort();setError('Listening timed out. Tap to try again.');}
+                if(current.current===item){abort();setError('Listening timed out. Tap to try again.');idle.current?.();}
             },15000);
         } catch(e) {
             if(current.current===item){abort();setError(e.message||'The microphone could not start.');}

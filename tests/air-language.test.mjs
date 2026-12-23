@@ -19,8 +19,8 @@ test('time respects the device and detects basic localized queries',()=>{
 });
 test('AI produces limited typed intent; no invented permissions or extra actions survive',async()=>{
  let calls=0;
- const complete=async(provider,messages,context)=>{calls++;assert.equal(provider,'gemini');assert.deepEqual(messages,[{role:'user',content:'Please begin my jogging session'}]);assert.match(context,/Kannada/);return {reply:'{"action":"health.run.start","language":"en","permission":true,"url":"https://bad.example","reply":"Started!"}'}};
- const input={text:' Please begin my jogging session ',language:'auto',provider:'gemini',consent:false,userPrivate:'never send this'};
+ const complete=async(provider,messages,context)=>{calls++;assert.equal(provider,'veylqon');assert.deepEqual(messages,[{role:'user',content:'Please begin my jogging session'}]);assert.match(context,/Kannada/);return {reply:'{"action":"health.run.start","language":"en","permission":true,"url":"https://bad.example","reply":"Started!"}'}};
+ const input={text:' Please begin my jogging session ',language:'auto',provider:'veylqon',consent:false,userPrivate:'never send this'};
  const ctx=b=>({body:async()=>b});
  await assert.rejects(interpretAir(ctx(input),complete),e=>e.status===400);assert.equal(calls,0);
  assert.deepEqual(await interpretAir(ctx({...input,consent:true}),complete),{action:'health.run.start',language:'en'});assert.equal(calls,1);

@@ -96,7 +96,7 @@ export default async function healthCoach({db,path,method,user,send,body}){
  }
  if(sub&&method==='POST'){
   const b=await body(),qid=b.id,question=text(b.question,4000);assert(idOK(qid),'Invalid message id');
-  assert(b.consent===true,'Confirm sending conversation context to the AI provider');assert(typeof b.provider==='string'&&configuration().some(p=>p.id===b.provider&&p.available),'AI provider is not configured',503);
+  assert(b.consent===true,'Confirm sending conversation context to the AI provider');assert(typeof b.provider==='string'&&configuration().some(p=>p.id===b.provider&&p.available&&(p.id!=='veylqon'||p.chatAvailable)),'AI provider is not configured',503);
   const attempt=randomUUID();
   const prepared=await db.transaction(async tx=>{
    await ownerLock(tx,owner);const t=await checkedThread(tx,id,owner);

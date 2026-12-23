@@ -2,9 +2,18 @@ import { aiModes, conversationMessages } from '../../../web/core/ai-workspace.js
 import { assert } from '../../core/util.js';
 import { interpretAir } from './air-intent.js';
 import { draftLifeAction } from './life-agent.js';
+import {veylqonModelConfig} from './veylqon-provider.js';
+import {builtInAirComplete} from './air-built-in.js';
 // OpenAI-compatible chat adapters. Models must be set explicitly by the operator.
 const providers = { gemini: ['GEMINI', 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions'], grok: ['GROK', 'https://api.x.ai/v1/chat/completions'], deepseek: ['DEEPSEEK', 'https://api.deepseek.com/chat/completions'], groq: ['GROQ', 'https://api.groq.com/openai/v1/chat/completions'], openrouter: ['OPENROUTER', 'https://openrouter.ai/api/v1/chat/completions'], openai: ['OPENAI', 'https://api.openai.com/v1/chat/completions'] };
-export function configuration() { return Object.entries(providers).map(([id, [prefix]]) => ({ id, available: !!process.env[`${prefix}_API_KEY`] && !!process.env[`${prefix}_MODEL`], model: process.env[`${prefix}_MODEL`] || '' })); }
+function configFor(provider) {
+    if(provider==='veylqon')return veylqonModelConfig();
+    if(typeof provider!=='string'||!Object.hasOwn(providers,provider))return null;
+    const [prefix,endpoint]=providers[provider],key=process.env[prefix+'_API_KEY'],model=process.env[prefix+'_MODEL'];
+    return key&&model?{endpoint,key,model}:null;
+}
+const knownProvider=id=>typeof id==='string'&&(id==='veylqon'||Object.hasOwn(providers,id));
+export function configuration() { const first=veylqonModelConfig();return [{id:'veylqon',available:true,chatAvailable:!!first,model:first?.model||'AIR-Intent-1'}, ...Object.entries(providers).map(([id, [prefix]]) => ({ id, available: !!process.env[`${prefix}_API_KEY`] && !!process.env[`${prefix}_MODEL`], model: process.env[`${prefix}_MODEL`] || '' }))]; }
 export default async function ai(ctx) {
     const { path, method, body, send } = ctx;
     if (path === '/api/ai/providers' && method === 'GET')
@@ -12,13 +21,12 @@ export default async function ai(ctx) {
     if (path === '/api/ai/life-draft' && method === 'POST')
         return send(await draftLifeAction(ctx, completeChat));
     if (path === '/api/ai/air-intent' && method === 'POST')
-        return send(await interpretAir(ctx, completeChat));
+        return send(await interpretAir(ctx, veylqonModelConfig()?completeChat:builtInAirComplete));
     if (path === '/api/ai/chat' && method === 'POST') {
         const b = await body();
         assert(b.consent === true, 'Confirm that messages will be sent to the selected external provider');
-        assert(typeof b.provider === 'string' && Object.hasOwn(providers, b.provider), 'Unknown AI provider');
-        const [prefix, endpoint] = providers[b.provider], key = process.env[`${prefix}_API_KEY`], model = process.env[`${prefix}_MODEL`];
-        assert(key && model, 'Provider is not configured', 503);
+        assert(knownProvider(b.provider), 'Unknown AI provider');
+        assert(configFor(b.provider), 'Provider is not configured', 503);
         assert(Array.isArray(b.messages) && b.messages.length > 0 && b.messages.length <= 20, '1–20 messages required');
         const mode=b.mode??'General';assert(typeof mode==='string'&&Object.hasOwn(aiModes,mode),'Invalid AI mode');
         let messages;try{messages=conversationMessages(b.messages,20);}catch{assert(false,'Invalid conversation messages');}
@@ -28,12 +36,12 @@ export default async function ai(ctx) {
     }
 }
 export async function completeChat(provider,messages,system){
-    assert(typeof provider==='string'&&Object.hasOwn(providers,provider),'Unknown AI provider');
-    const [prefix,endpoint]=providers[provider],key=process.env[prefix+'_API_KEY'],model=process.env[prefix+'_MODEL'];
-    assert(key&&model,'Provider is not configured',503);
+    assert(knownProvider(provider),'Unknown AI provider');
+    const config=configFor(provider);assert(config,'Provider is not configured',503);
+    const {endpoint,key,model}=config;
         let response;
         try {
-            response = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` }, body: JSON.stringify({ model, messages: [{ role: 'system', content: system }, ...messages], max_tokens: 1000 }), redirect:'error', signal: AbortSignal.timeout(35000) });
+            response = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` }, body: JSON.stringify({ model, messages: [{ role: 'system', content: system }, ...messages], max_tokens: 1000, ...(provider==='veylqon'?{temperature:0.2}:{}) }), redirect:'error', signal: AbortSignal.timeout(35000) });
         }
         catch {
             assert(false, 'AI provider connection failed', 502);
