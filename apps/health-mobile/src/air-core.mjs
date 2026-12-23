@@ -1,3 +1,4 @@
+import {blocksExplicitAirAction} from './air-intent-guard.js';
 // Device commands are exact, allowlisted intents. Coach output never enters this router.
 const commands = [
     [/^(?:open|show)(?: me)? (?:the |my )?(?:map|maps)$|^ಮ್ಯಾಪ್ ತೋರಿಸು$|^मैप खोलो$/u,'health.map.open'],
@@ -19,7 +20,8 @@ const commands = [
 export function airIntent(transcript) {
     if (typeof transcript !== 'string' || transcript.length > 120) return null;
     const text = transcript.toLowerCase().trim().replace(/[.!?,]+$/,'').replace(/\s+/g,' ')
-        .replace(/^(?:hey|okay|ok) (?:air|ayr|a i r)[,! ]+/, '').replace(/^please /,'').replace(/ please$/,'');
+        .replace(/^(?:hey|hello|okay|ok) (?:air|ayr|a i r)[,! ]+/, '').replace(/^please /,'').replace(/ please$/,'');
+    if(blocksExplicitAirAction(text))return null;
     return commands.find(([pattern]) => pattern.test(text))?.[1] ?? null;
 }
 

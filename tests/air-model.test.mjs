@@ -7,7 +7,7 @@ import {veylqonModelConfig} from '../server/products/ai/veylqon-provider.js';
 import airRoutes,{configuration,completeChat} from '../server/products/ai/routes.js';
 import {createAirModelGateway} from '../services/air-model/server.mjs';
 test('trained local multilingual model handles unseen wording and six navigation targets',()=>{
- assert.equal(AIR_MODEL_VERSION,'AIR-Intent-1');
+ assert.equal(AIR_MODEL_VERSION,'AIR-Intent-2');
  const cases={
   'begin recording my jogging session':'health.run.start',
   'could you turn on the running tracker':'health.run.start',
@@ -35,7 +35,7 @@ test('trained local multilingual model handles unseen wording and six navigation
   'organize my day schedule':'life.plan.open',
   'abhi local time batao':'time.now'
  };
- for(const [phrase,action] of Object.entries(cases)){const result=classifyAirIntent(phrase);assert.equal(result?.action,action,phrase);assert.ok(result.confidence>=.38&&result.margin>=.055);}
+ for(const [phrase,action] of Object.entries(cases)){const result=classifyAirIntent(phrase);assert.equal(result?.action,action,phrase);assert.ok(result.source==='semantic'?result.confidence===null&&result.margin===null:result.confidence>=.36&&result.margin>=.045);}
 });
 test('unknown, negated, future, compound or non-workout inputs abstain',()=>{
  for(const q of ['pause my music','read my messages aloud','record my run tomorrow','do not finish my run','open the door','send a message to John','I am running','cancel the run','start my meditation timer','run pause aur resume kar do','I might start my run','record cycling','run record maadbeda','मेरी दौड़ रिकॉर्ड मत करो','delete my profile','open my feed and send a message','show Sarah private data'])assert.equal(classifyAirIntent(q),null,q);

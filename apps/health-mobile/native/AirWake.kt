@@ -4,6 +4,9 @@ import android.Manifest
 import android.app.*
 import android.content.*
 import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
+import android.provider.Settings
+import org.json.JSONObject
 import android.media.*
 import android.net.Uri
 import android.os.*
@@ -27,11 +30,43 @@ private object WakeSession {
     private var nonce=""
     private var nonceAccount=""
     private var nonceExpiry=0L
+    private var transcript:String?=null
+    @Volatile var phase="off"
+    @Volatile var issue=""
+    @Volatile var lastWake=0L
+    @Volatile var service:AirWakeService?=null
     fun event(name:String,value:String) {
         val c=emitter ?: return
         try { c.getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java).emit(name,value) } catch (_: Exception) {}
     }
-    fun state(value:String) { mode=value; event("AirWakeState",value) }
+    fun state(value:String) { mode=value; if(value=="off")phase="off"; event("AirWakeState",value) }
+    fun detail(value:String){phase=value;event("AirWakeDiagnostic",value)}
+    fun problem(message:String){issue=message;event("AirWakeError",message)}
+    private fun prefs(ctx:Context)=ctx.getSharedPreferences("air-wake-overlay-v1",Context.MODE_PRIVATE)
+    fun overlay(ctx:Context,key:String)=validAccount(key)&&prefs(ctx).getBoolean(key,false)
+    fun saveOverlay(ctx:Context,key:String,value:Boolean):Boolean {
+        if(!validAccount(key))return false
+        val ok=prefs(ctx).edit().putBoolean(key,value).commit()
+        if(ok)event("AirWakeOverlayChanged",key)
+        return ok
+    }
+    fun language(ctx:Context,key:String)=prefs(ctx).getString("language:$key","en-IN")?.takeIf{it in setOf("en-IN","kn-IN","hi-IN")}?: "en-IN"
+    fun setLanguage(ctx:Context,key:String,locale:String)=validAccount(key)&&locale in setOf("en-IN","kn-IN","hi-IN")&&prefs(ctx).edit().putString("language:$key",locale).commit()
+    fun overlayGranted(ctx:Context)=Build.VERSION.SDK_INT>=26&&Settings.canDrawOverlays(ctx)
+    fun notifications(ctx:Context)= (Build.VERSION.SDK_INT<33||ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED) &&
+        (Build.VERSION.SDK_INT<24||(ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).areNotificationsEnabled())
+    fun assetsReady(ctx:Context)=try{arrayOf("encoder.onnx","decoder.onnx","joiner.onnx","tokens.txt","keywords.txt").all{f->ctx.assets.open("air-kws/$f").use{it.read()!=-1}}}catch(_:Exception){false}
+    fun diagnostics(ctx:Context,key:String):WritableMap=Arguments.createMap().apply{
+        putString("mode",preference(ctx,key));putString("phase",if(account==key)phase else "off")
+        putString("issue",if(account==key)issue else "")
+        putBoolean("assets",assetsReady(ctx))
+        putBoolean("microphone",ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)
+        putBoolean("notifications",notifications(ctx))
+        putBoolean("overlay",overlay(ctx,key));putBoolean("overlayGranted",overlayGranted(ctx))
+        putBoolean("offlineSpeech",AirWakeSpeech(ctx).available())
+        putBoolean("batteryExempt",Build.VERSION.SDK_INT<23||(ctx.getSystemService(Context.POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(ctx.packageName))
+        putDouble("lastWakeMs",if(account==key)lastWake.toDouble() else 0.0)
+    }
     fun validAccount(key:String)=key.length in 1..512 && key.contains("|")
     fun validMode(mode:String)=mode=="off"||mode=="in_app"||mode=="background"
     fun preference(ctx:Context,key:String):String {
@@ -47,19 +82,26 @@ private object WakeSession {
     @Synchronized fun invalidateSession(){
         generation++
         account=""
-        nonce="";nonceAccount="";nonceExpiry=0L
+        clearHandoff()
         state("off")
     }
-    @Synchronized fun makeHandoff(key:String):String {
+    @Synchronized fun clearHandoff(){nonce="";nonceAccount="";nonceExpiry=0L;transcript=null}
+    @Synchronized fun clearIfCurrent(value:String){if(value==nonce)clearHandoff()}
+    @Synchronized fun makeHandoff(key:String,text:String?=null):String {
+        clearHandoff()
         nonce=java.util.UUID.randomUUID().toString()
-        nonceAccount=key
+        nonceAccount=key;transcript=text?.trim()?.take(1200)?.takeIf{it.isNotEmpty()}
         nonceExpiry=SystemClock.elapsedRealtime()+120000L
-        return nonce
+        val value=nonce
+        Handler(Looper.getMainLooper()).postDelayed({clearIfCurrent(value)},120000L)
+        return value
     }
-    @Synchronized fun consume(ctx:Context,key:String,supplied:String):Boolean {
-        val ok=nonce.isNotEmpty()&&key==nonceAccount&&supplied==nonce&&SystemClock.elapsedRealtime()<nonceExpiry&&preference(ctx,key)=="background"
-        if(ok){nonce="";nonceAccount="";nonceExpiry=0L}
-        return ok
+    @Synchronized fun consume(ctx:Context,key:String,supplied:String):WritableMap? {
+        if(nonce.isEmpty()||key!=nonceAccount||supplied!=nonce||SystemClock.elapsedRealtime()>=nonceExpiry||preference(ctx,key)!="background")return null
+        val result=Arguments.createMap()
+        if(transcript==null)result.putNull("transcript") else result.putString("transcript",transcript)
+        clearHandoff()
+        return result
     }
     @Synchronized fun matches(epoch:Long,key:String,expected:String):Boolean =
         generation==epoch&&account==key&&mode==expected
@@ -74,7 +116,47 @@ class AirWakeModule(private val ctx:ReactApplicationContext):ReactContextBaseJav
     @ReactMethod fun preference(account:String,promise:Promise) { promise.resolve(WakeSession.preference(ctx,account)) }
     @ReactMethod fun consumeHandoff(account:String,nonce:String,promise:Promise) { promise.resolve(WakeSession.consume(ctx,account,nonce)) }
     private fun microphoneGranted()=ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED
-    private fun notificationGranted()=Build.VERSION.SDK_INT<33||ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED
+    private fun notificationGranted()=WakeSession.notifications(ctx)
+    @ReactMethod fun diagnostics(account:String,promise:Promise){Handler(Looper.getMainLooper()).post{promise.resolve(WakeSession.diagnostics(ctx,account))}}
+    @ReactMethod fun setSpeechLanguage(account:String,language:String,promise:Promise){
+        val locale=when(language){"kn"->"kn-IN";"hi"->"hi-IN";"en"->"en-IN";else->language}
+        promise.resolve(WakeSession.setLanguage(ctx,account,locale))
+    }
+    @ReactMethod fun openOverlaySettings(promise:Promise){
+        Handler(Looper.getMainLooper()).post{
+            val activity=ctx.currentActivity
+            if(!WakeSession.visible||activity==null||Build.VERSION.SDK_INT<26){promise.reject("VISIBLE","Open Health to manage floating AIR");return@post}
+            try{activity.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+ctx.packageName)));promise.resolve(true)}
+            catch(_:Exception){promise.reject("SETTINGS","Open Android settings > Special app access > Display over other apps")}
+        }
+    }
+    @ReactMethod fun setOverlayPreference(account:String,value:Boolean,promise:Promise){
+        if(!WakeSession.validAccount(account)||value&&(!WakeSession.visible||ctx.currentActivity==null||!WakeSession.overlayGranted(ctx)||WakeSession.preference(ctx,account)!="background"||!microphoneGranted()||!notificationGranted())){
+            promise.reject("PERMISSION","Enable background wake, then grant display over other apps from Health");return
+        }
+        if(WakeSession.saveOverlay(ctx,account,value)){
+            Handler(Looper.getMainLooper()).post{WakeSession.service?.overlayChanged(account)}
+            promise.resolve(true)
+        }else promise.reject("SAVE","Could not save floating AIR setting")
+    }
+    @ReactMethod fun suspendWake(account:String,promise:Promise){
+        Handler(Looper.getMainLooper()).post{
+            val s=WakeSession.service
+            if(s!=null&&WakeSession.mode=="background"&&WakeSession.account==account){s.suspendTurn{promise.resolve(it)}}
+            else {stopService();awaitMicRelease(promise,0)}
+        }
+    }
+    private fun awaitMicRelease(promise:Promise,attempt:Int){
+        if(!WakeSession.workerBusy){promise.resolve(true);return}
+        if(attempt>=25){promise.resolve(false);return}
+        Handler(Looper.getMainLooper()).postDelayed({awaitMicRelease(promise,attempt+1)},80L)
+    }
+    @ReactMethod fun resumeWake(account:String,promise:Promise){
+        Handler(Looper.getMainLooper()).post{
+            val s=WakeSession.service
+            promise.resolve(s!=null&&WakeSession.account==account&&WakeSession.mode=="background"&&s.resumeTurn())
+        }
+    }
     @ReactMethod fun setPreference(account:String,mode:String,promise:Promise) {
         if(!WakeSession.validAccount(account)||!WakeSession.validMode(mode)){promise.reject("MODE","Invalid preference");return}
         if(mode!="off"&&(!WakeSession.visible||ctx.currentActivity==null||!microphoneGranted()||!notificationGranted())){
@@ -83,6 +165,7 @@ class AirWakeModule(private val ctx:ReactApplicationContext):ReactContextBaseJav
         synchronized(WakeSession){
             if(WakeSession.account==account&&WakeSession.mode!=mode)stopService()
             if(mode=="off"&&WakeSession.mode=="off")WakeSession.invalidateSession()
+            if(mode!="background")WakeSession.saveOverlay(ctx,account,false)
             if(WakeSession.save(ctx,account,mode))promise.resolve(true) else promise.reject("SAVE","Could not save wake preference")
         }
     }
@@ -91,13 +174,14 @@ class AirWakeModule(private val ctx:ReactApplicationContext):ReactContextBaseJav
         if(!WakeSession.visible||ctx.currentActivity==null){promise.reject("VISIBLE","Open Health to enable AIR wake");return}
         if(!microphoneGranted()){promise.reject("MIC","Allow microphone first");return}
         if(!notificationGranted()){promise.reject("NOTICE","Allow notifications so microphone activity is always visible");return}
+        if(!WakeSession.assetsReady(ctx)){promise.reject("ASSETS","Wake model files are missing from this APK");return}
         synchronized(WakeSession){
             if(WakeSession.preference(ctx,account)!=mode){promise.reject("CONSENT","Wake preference is not enabled for this account");return}
             if(WakeSession.mode==mode&&WakeSession.account==account){promise.resolve(true);return}
             if(WakeSession.serviceBusy||WakeSession.workerBusy||WakeSession.mode!="off"){promise.reject("BUSY","The previous microphone session is stopping");return}
             try {
                 WakeSession.generation++
-                WakeSession.account=account
+                WakeSession.account=account;WakeSession.issue="";WakeSession.lastWake=0L;WakeSession.detail("starting")
                 WakeSession.state(mode)
                 val intent=Intent(ctx,AirWakeService::class.java).putExtra("mode",mode).putExtra("account",account).putExtra("generation",WakeSession.generation)
                 if(Build.VERSION.SDK_INT>=26)ctx.startForegroundService(intent) else ctx.startService(intent)
@@ -110,9 +194,9 @@ class AirWakeModule(private val ctx:ReactApplicationContext):ReactContextBaseJav
         synchronized(WakeSession){WakeSession.invalidateSession();ctx.stopService(Intent(ctx,AirWakeService::class.java))}
         (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(4522)
     }
-    override fun onHostResume(){WakeSession.visible=true}
-    override fun onHostPause(){WakeSession.visible=false;if(WakeSession.mode=="in_app")stopService()}
-    override fun onHostDestroy(){WakeSession.visible=false;stopService()}
+    override fun onHostResume(){WakeSession.visible=true;Handler(Looper.getMainLooper()).post{WakeSession.service?.visibilityChanged()}}
+    override fun onHostPause(){WakeSession.visible=false;if(WakeSession.mode=="in_app")stopService() else Handler(Looper.getMainLooper()).post{WakeSession.service?.visibilityChanged()}}
+    override fun onHostDestroy(){WakeSession.visible=false;if(WakeSession.mode!="background")stopService() else Handler(Looper.getMainLooper()).post{WakeSession.service?.visibilityChanged()}}
     override fun invalidate(){stopService();ctx.removeLifecycleEventListener(this);WakeSession.emitter=null;super.invalidate()}
 }
 class AirWakePackage:ReactPackage{
@@ -121,14 +205,41 @@ class AirWakePackage:ReactPackage{
 }
 class AirWakeService:Service(){
     private val running=AtomicBoolean(false)
+    private val paused=AtomicBoolean(false)
+    private val tapRequested=AtomicBoolean(false)
+    @Volatile private var detectorSeq=0L
     @Volatile private var recorder:AudioRecord?=null
+    private val main=Handler(Looper.getMainLooper())
     private val channel="air-wake"
     private val wakeChannel="air-wake-trigger"
     private var sessionAccount=""
     private var sessionMode="off"
     private var sessionGeneration=-1L
+    private var pendingNonce:String?=null
+    private var micRetryCount=0
+    private var statusLabel="AIR"
+    private var hiddenResumeScheduled=false
+    private lateinit var bubble:AirWakeOverlay
+    private lateinit var speech:AirWakeSpeech
+    private lateinit var localVoice:AirWakeLocalVoice
+    private var listeningTone:ToneGenerator?=null
+    private val ticker=object:Runnable{
+        override fun run(){
+            if(!valid()){shutdown();return}
+            visibilityChanged()
+            if(WakeSession.phase=="command"&&(!unlocked()||!WakeSession.overlayGranted(this@AirWakeService)||!WakeSession.overlay(this@AirWakeService,sessionAccount)||!WakeSession.visible&&!bubble.visible())){
+                speech.cancel();releaseTone()
+                if(WakeSession.visible)resumeAfterCommand(300L) else fallback(null,"Open Health to continue AIR")
+            }
+            if(valid())main.postDelayed(this,650L)
+        }
+    }
     override fun onBind(intent:Intent?)=null
-    override fun onCreate(){super.onCreate();WakeSession.serviceBusy=true}
+    override fun onCreate(){
+        super.onCreate();WakeSession.serviceBusy=true;WakeSession.service=this
+        bubble=AirWakeOverlay(this,{bubbleTap()},{turnOff()})
+        speech=AirWakeSpeech(this);localVoice=AirWakeLocalVoice(this)
+    }
     private fun notificationManager()=getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     private fun channels(){
         if(Build.VERSION.SDK_INT>=26){
@@ -138,104 +249,318 @@ class AirWakeService:Service(){
     }
     private fun builder(id:String):Notification.Builder=if(Build.VERSION.SDK_INT>=26)Notification.Builder(this,id) else Notification.Builder(this)
     private fun stopIntent():PendingIntent=PendingIntent.getService(this,4523,Intent(this,AirWakeService::class.java).setAction("STOP").putExtra("generation",sessionGeneration),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-    private fun openIntent(nonce:String?=null):PendingIntent{
+    private fun openActivityIntent(nonce:String?=null):Intent{
         val url=if(nonce==null)"novahealth://air" else "novahealth://air?wake=$nonce"
-        val i=Intent(Intent.ACTION_VIEW,Uri.parse(url)).setPackage(packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-        return PendingIntent.getActivity(this,if(nonce==null)4524 else 4525,i,PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        return Intent(Intent.ACTION_VIEW,Uri.parse(url)).setPackage(packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
     }
-    private fun ongoing()=builder(channel).setSmallIcon(android.R.drawable.ic_btn_speak_now).setContentTitle("AIR wake word enabled").setContentText("Local keyword detection • no transcripts saved").setOngoing(true).setContentIntent(openIntent()).addAction(android.R.drawable.ic_menu_close_clear_cancel,"Turn off",stopIntent()).build()
+    private fun openIntent(nonce:String?=null):PendingIntent=PendingIntent.getActivity(this,if(nonce==null)4524 else 4525,openActivityIntent(nonce),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    private fun ongoing(label:String="AIR wake word enabled")=builder(channel).setSmallIcon(android.R.drawable.ic_btn_speak_now).setContentTitle(label).setContentText("Local wake • no conversations saved").setOngoing(true).setContentIntent(openIntent()).addAction(android.R.drawable.ic_menu_close_clear_cancel,"Turn off",stopIntent()).build()
+    private fun setStatus(phase:String,label:String){
+        if(!running.get())return
+        WakeSession.detail(phase);statusLabel=label
+        try{notificationManager().notify(4521,ongoing(label))}catch(_:Exception){}
+        visibilityChanged()
+    }
+    private fun unlocked():Boolean{
+        val keyguard=getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+        val power=getSystemService(Context.POWER_SERVICE) as PowerManager
+        return !keyguard.isKeyguardLocked&&power.isInteractive
+    }
+    private fun micGranted()=checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED
+    private fun valid():Boolean=running.get()&&WakeSession.matches(sessionGeneration,sessionAccount,sessionMode)&&WakeSession.preference(this,sessionAccount)==sessionMode&&micGranted()&&WakeSession.notifications(this)
+    private fun overlayEnabled():Boolean=sessionMode=="background"&&WakeSession.overlay(this,sessionAccount)&&WakeSession.overlayGranted(this)&&unlocked()
+    fun visibilityChanged(){
+        if(!::bubble.isInitialized)return
+        if(valid()&&overlayEnabled()&&!WakeSession.visible)bubble.show(statusLabel) else bubble.hide()
+        // Health cancels its own microphone turn when it loses visibility.
+        // Resume the existing foreground service even if React timers are
+        // suspended, never use this path to start a new microphone service.
+        if(valid()&&sessionMode=="background"&&!WakeSession.visible&&WakeSession.phase=="suspended"&&pendingNonce==null&&!hiddenResumeScheduled){
+            hiddenResumeScheduled=true
+            main.postDelayed({
+                hiddenResumeScheduled=false
+                if(valid()&&!WakeSession.visible&&WakeSession.phase=="suspended"&&pendingNonce==null)resumeTurn()
+            },1500L)
+        }
+    }
+    fun overlayChanged(account:String){
+        if(account!=sessionAccount)return
+        visibilityChanged()
+        if(WakeSession.phase=="command"&&!WakeSession.overlay(this,sessionAccount)){
+            speech.cancel();releaseTone();resumeAfterCommand(300L)
+        }
+    }
+    private fun shutdown(){
+        running.set(false);paused.set(true);tapRequested.set(false)
+        main.removeCallbacksAndMessages(null)
+        releaseTone()
+        if(::speech.isInitialized)speech.cancel()
+        if(::localVoice.isInitialized)localVoice.stop()
+        if(::bubble.isInitialized)bubble.hide()
+        try{recorder?.stop()}catch(_:Exception){}
+        if(WakeSession.matches(sessionGeneration,sessionAccount,sessionMode))WakeSession.state("off")
+        stopSelf()
+    }
+    private fun turnOff(){
+        if(!running.get()||!WakeSession.matches(sessionGeneration,sessionAccount,sessionMode))return
+        WakeSession.invalidateSession()
+        if(!WakeSession.save(this,sessionAccount,"off"))WakeSession.problem("Wake stopped, but the preference could not be saved. Turn it off in Health settings.")
+        WakeSession.saveOverlay(this,sessionAccount,false)
+        notificationManager().cancel(4522)
+        shutdown()
+    }
     override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int{
         if(intent?.action=="STOP"){
-            if(intent.getLongExtra("generation",-1L)==sessionGeneration&&WakeSession.matches(sessionGeneration,sessionAccount,sessionMode)){
-                // The notification's Turn off button is revocation, not suspension.
-                WakeSession.invalidateSession()
-                if(!WakeSession.save(this,sessionAccount,"off"))WakeSession.event("AirWakeError","Wake stopped, but the preference could not be saved. Turn it off in Health settings.")
-                notificationManager().cancel(4522)
-                stopSelf()
-            }else if(!running.get())stopSelf()
+            if(intent.getLongExtra("generation",-1L)==sessionGeneration&&WakeSession.matches(sessionGeneration,sessionAccount,sessionMode))turnOff()
+            else if(!running.get())stopSelf()
             return START_NOT_STICKY
         }
         val mode=intent?.getStringExtra("mode")?:"off"
         val account=intent?.getStringExtra("account")?:""
         val epoch=intent?.getLongExtra("generation",-1L)?:-1L
         if(mode!="in_app"&&mode!="background"){stopSelf();return START_NOT_STICKY}
-        // Never start a new microphone service when the user isn't in the app.
-        if(!WakeSession.visible||!WakeSession.matches(epoch,account,mode)||WakeSession.preference(this,account)!=mode||checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED||(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)){
+        // New microphone FGS must be initiated from visible Health.
+        if(!WakeSession.visible||!WakeSession.matches(epoch,account,mode)||WakeSession.preference(this,account)!=mode||!micGranted()||!WakeSession.notifications(this)){
             if(WakeSession.matches(epoch,account,mode))WakeSession.invalidateSession()
             stopSelf();return START_NOT_STICKY
         }
         if(!running.compareAndSet(false,true))return START_NOT_STICKY
         sessionAccount=account;sessionMode=mode;sessionGeneration=epoch
-        try { channels();startForeground(4521,ongoing());WakeSession.event("AirWakeState",mode) }
-        catch(_:Exception){running.set(false);WakeSession.invalidateSession();WakeSession.event("AirWakeError","Could not start visible wake detection");stopSelf();return START_NOT_STICKY}
-        WakeSession.workerBusy=true
-        Thread({ listen(mode,account,epoch) },"AIR keyword detector").start()
+        try{
+            channels()
+            if(Build.VERSION.SDK_INT>=30)startForeground(4521,ongoing(),ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE) else startForeground(4521,ongoing())
+            WakeSession.event("AirWakeState",mode)
+        }catch(_:Exception){running.set(false);WakeSession.state("off");WakeSession.problem("Could not start visible microphone service");stopSelf();return START_NOT_STICKY}
+        startDetector();main.post(ticker)
         return START_NOT_STICKY
     }
-    private fun listen(mode:String,account:String,epoch:Long){
+    private fun startDetector(retry:Int=0){
+        if(!valid()||paused.get()||sessionMode=="in_app"&&!WakeSession.visible)return
+        if(WakeSession.workerBusy){
+            if(retry<20)main.postDelayed({startDetector(retry+1)},150L) else WakeSession.problem("Previous microphone is still settling")
+            return
+        }
+        tapRequested.set(false)
+        WakeSession.workerBusy=true;WakeSession.issue=""
+        setStatus("starting","AIR · starting wake engine")
+        val seq=++detectorSeq
+        Thread({listen(sessionMode,sessionAccount,sessionGeneration,seq)},"AIR keyword detector").start()
+    }
+    // Keep the user-started microphone FGS alive while Health's own command
+    // recorder is in use, but release the mic before resolving the handoff.
+    fun suspendTurn(done:(Boolean)->Unit){
+        if(sessionMode!="background"||!valid()){done(false);return}
+        paused.set(true);tapRequested.set(false);detectorSeq++
+        speech.cancel();localVoice.stop();releaseTone()
+        pendingNonce?.let{WakeSession.clearIfCurrent(it)};pendingNonce=null
+        setStatus("suspended","AIR · command in Health")
+        try{recorder?.stop()}catch(_:Exception){}
+        awaitRelease(done,0)
+    }
+    private fun awaitRelease(done:(Boolean)->Unit,attempt:Int){
+        if(!WakeSession.workerBusy){done(true);return}
+        if(attempt>=25||!running.get()){done(false);return}
+        Handler(Looper.getMainLooper()).postDelayed({awaitRelease(done,attempt+1)},80L)
+    }
+    fun resumeTurn():Boolean{
+        if(sessionMode!="background"||!valid())return false
+        if(WakeSession.phase=="handoff"||WakeSession.phase=="command"||WakeSession.phase=="reply"||WakeSession.phase=="starting"||WakeSession.phase=="wake")return true
+        if(!paused.getAndSet(false))return true
+        startDetector()
+        return true
+    }
+    private fun bubbleTap(){
+        if(!valid()||!overlayEnabled()||!bubble.visible()||WakeSession.visible)return
+        when(WakeSession.phase){
+            "handoff"->launchPending()
+            "command"->{speech.cancel();resumeAfterCommand(300L)}
+            "wake"->{tapRequested.set(true);setStatus("release","AIR · opening microphone")}
+            "paused","suspended"->resumeTurn()
+            else->{}
+        }
+    }
+    private fun resumeAfterCommand(delay:Long){
+        if(!valid())return
+        paused.set(true)
+        setStatus("paused","AIR · ready soon")
+        main.postDelayed({
+            if(valid()&&WakeSession.phase=="paused"&&!WakeSession.visible){
+                paused.set(false);startDetector()
+            }else if(valid()&&WakeSession.phase=="paused"){
+                paused.set(false);startDetector()
+            }
+        },delay)
+    }
+    private fun fallback(text:String?,label:String){
+        if(!valid())return
+        speech.cancel();localVoice.stop();paused.set(true)
+        val nonce=WakeSession.makeHandoff(sessionAccount,text)
+        pendingNonce=nonce
+        try{
+            notificationManager().notify(4522,builder(wakeChannel).setSmallIcon(android.R.drawable.ic_btn_speak_now).setContentTitle("AIR is ready").setContentText(label).setAutoCancel(true).setContentIntent(openIntent(nonce)).build())
+        }catch(_:Exception){}
+        if(WakeSession.visible){
+            setStatus("suspended","AIR · command in Health")
+            WakeSession.event("AirWakeCommandReady",JSONObject().put("account",sessionAccount).put("nonce",nonce).toString())
+            return
+        }
+        if(!overlayEnabled()||!bubble.visible()){
+            // Locked screen or permission denied: leave only the explicit
+            // notification handoff, and do not continue microphone capture.
+            shutdown()
+            return
+        }
+        setStatus("handoff","AIR · Open Health")
+        main.postDelayed({
+            if(valid()&&pendingNonce==nonce&&WakeSession.phase=="handoff"){
+                pendingNonce=null;WakeSession.clearIfCurrent(nonce);notificationManager().cancel(4522)
+                resumeAfterCommand(150L)
+            }
+        },20000L)
+    }
+    private fun launchPending(){
+        val nonce=pendingNonce?:return
+        // This function is called only on an explicit bubble tap, or after a
+        // clearly directed Health command. Respect the OS overlay restriction.
+        if(!valid()||!overlayEnabled()||!bubble.visible()||WakeSession.visible)return
+        try{startActivity(openActivityIntent(nonce))}catch(_:Exception){setStatus("handoff","AIR · tap notification")}
+    }
+    private fun releaseTone(){try{listeningTone?.release()}catch(_:Exception){};listeningTone=null}
+    private fun listeningCue(){
+        releaseTone()
+        try{
+            val tone=ToneGenerator(AudioManager.STREAM_NOTIFICATION,40)
+            listeningTone=tone
+            tone.startTone(ToneGenerator.TONE_PROP_BEEP,75)
+            main.postDelayed({if(listeningTone===tone)releaseTone()},180L)
+        }catch(_:Exception){releaseTone()}
+    }
+    private fun commandTurn(){
+        if(!valid())return
+        if(WakeSession.visible){
+            if(sessionMode=="background"){
+                paused.set(true);setStatus("suspended","AIR · command in Health")
+                WakeSession.event("AirWakeDetected",sessionAccount)
+            }else{
+                WakeSession.state("off");WakeSession.event("AirWakeDetected",sessionAccount);shutdown()
+            }
+            return
+        }
+        if(!overlayEnabled()||!bubble.visible()||!speech.available()){
+            fallback(null,"Tap to speak in Health");return
+        }
+        paused.set(true)
+        setStatus("command","AIR · preparing offline speech")
+        speech.listen(WakeSession.language(this,sessionAccount),{
+            if(valid()){setStatus("command","AIR · Listening — speak now");listeningCue()}
+        }){text,reason->
+            if(!valid()||WakeSession.phase!="command")return@listen
+            if(text.isNullOrBlank()){
+                if(reason=="No command heard"&&overlayEnabled()&&!WakeSession.visible)resumeAfterCommand(500L)
+                else {WakeSession.problem(reason?:"Offline speech unavailable");fallback(null,"Open Health to speak or type")}
+                return@listen
+            }
+            val answer=airLocalClockAnswer(text)
+            if(answer!=null&&!WakeSession.visible&&overlayEnabled()&&bubble.visible()){
+                setStatus("reply",answer)
+                localVoice.speak(answer){if(valid()&&WakeSession.phase=="reply")resumeAfterCommand(1600L)}
+                return@listen
+            }
+            fallback(text,"Tap to continue in Health")
+            if(airOpenHealthAction(text))launchPending()
+        }
+    }
+    private fun listen(mode:String,account:String,epoch:Long,seq:Long){
         var kws:KeywordSpotter?=null
         var stream:OnlineStream?=null
         var heard=false
+        var failure="Wake model could not load"
+        var failed=false
+        var temporaryBlocked=false
         try{
             val dir="air-kws"
             val model=OnlineModelConfig(transducer=OnlineTransducerModelConfig(encoder="$dir/encoder.onnx",decoder="$dir/decoder.onnx",joiner="$dir/joiner.onnx"),tokens="$dir/tokens.txt",modelType="zipformer2")
-            val engine=KeywordSpotter(assets,KeywordSpotterConfig(modelConfig=model,keywordsFile="$dir/keywords.txt",keywordsThreshold=0.35f))
+            // Candidate sensitivity: .30 instead of .35 (upstream default .25).
+            // Device false-positive and miss rates still need validation.
+            val engine=KeywordSpotter(assets,KeywordSpotterConfig(modelConfig=model,keywordsFile="$dir/keywords.txt",keywordsThreshold=0.30f))
             kws=engine
-            val input=engine.createStream()
-            stream=input
+            val input=engine.createStream();stream=input
+            failure="Android microphone unavailable or busy"
             val min=AudioRecord.getMinBufferSize(16000,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT)
             if(min<=0)throw IllegalStateException("Microphone unavailable")
             val rec=AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION,16000,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT,maxOf(min*2,3200))
             recorder=rec
-            if(!running.get()||!WakeSession.matches(epoch,account,mode)||(mode=="in_app"&&!WakeSession.visible))return
+            if(rec.state!=AudioRecord.STATE_INITIALIZED)throw IllegalStateException("Microphone not initialized")
+            if(!running.get()||paused.get()||seq!=detectorSeq||!WakeSession.matches(epoch,account,mode)||(mode=="in_app"&&!WakeSession.visible))return
             rec.startRecording()
+            if(rec.recordingState!=AudioRecord.RECORDSTATE_RECORDING)throw IllegalStateException("Microphone not recording")
+            main.post{if(valid()&&!paused.get()&&seq==detectorSeq)setStatus("wake","AIR · Hey AIR")}
             val buffer=ShortArray(1600)
-            try {
-                while(running.get()&&WakeSession.matches(epoch,account,mode)&&(mode=="background"||WakeSession.visible)){
+            var count=0
+            var zeroReads=0
+            val healthyStart=SystemClock.elapsedRealtime()
+            var healthyReported=false
+            try{
+                while(running.get()&&!paused.get()&&!tapRequested.get()&&seq==detectorSeq&&WakeSession.matches(epoch,account,mode)&&(mode=="background"||WakeSession.visible)){
                     val n=rec.read(buffer,0,buffer.size)
-                    if(n<0)break
-                    if(n==0)continue
+                    if(n<0){if(running.get()&&!paused.get()&&!tapRequested.get()){temporaryBlocked=n==AudioRecord.ERROR_DEAD_OBJECT;throw IllegalStateException("Microphone read failed")};break}
+                    if(n==0){if(++zeroReads>50){temporaryBlocked=true;throw IllegalStateException("Microphone produced no samples")};Thread.sleep(20L);continue}
+                    zeroReads=0
+                    if(++count%10==0&&Build.VERSION.SDK_INT>=29&&rec.activeRecordingConfiguration?.isClientSilenced==true){
+                        temporaryBlocked=true;failure="Android silenced AIR because another app is using the microphone";throw IllegalStateException("Microphone silenced")
+                    }
+                    if(!healthyReported&&SystemClock.elapsedRealtime()-healthyStart>=10000L){healthyReported=true;main.post{if(valid()&&seq==detectorSeq)micRetryCount=0}}
                     val audio=FloatArray(n){buffer[it]/32768f}
-                    try { input.acceptWaveform(audio,16000);while(engine.isReady(input)){engine.decode(input);val keyword=engine.getResult(input).keyword;if(keyword=="HEY_AIR"||keyword=="HELLO_AIR"){heard=true;break}} }
+                    try{input.acceptWaveform(audio,16000);while(engine.isReady(input)){engine.decode(input);val keyword=engine.getResult(input).keyword;if(keyword=="HEY_AIR"||keyword=="HELLO_AIR"){heard=true;break}}}
                     finally{audio.fill(0f);buffer.fill(0)}
                     if(heard)break
                 }
-            } finally {buffer.fill(0)}
-        }catch(_:Throwable){if(running.get())WakeSession.event("AirWakeError","Local wake detector is unavailable; no voice was stored.")}
+            }finally{buffer.fill(0)}
+        }catch(_:Throwable){failed=running.get()&&!paused.get()}
         finally{
             try{recorder?.stop()}catch(_:Exception){}
             try{recorder?.release()}catch(_:Exception){};recorder=null
             try{stream?.release()}catch(_:Exception){}
             try{kws?.release()}catch(_:Exception){}
             WakeSession.workerBusy=false
-            val permitted=running.getAndSet(false)
-            Handler(Looper.getMainLooper()).post{
-                synchronized(WakeSession){
-                    if(WakeSession.matches(epoch,account,mode)){
-                        WakeSession.state("off")
-                        if(heard&&permitted&&WakeSession.preference(this,account)==mode&&checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED){
-                            if(WakeSession.visible)WakeSession.event("AirWakeDetected",account)
-                            else if(mode=="background"&&(Build.VERSION.SDK_INT<33||checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED)){
-                                val nonce=WakeSession.makeHandoff(account)
-                                notificationManager().notify(4522,builder(wakeChannel).setSmallIcon(android.R.drawable.ic_btn_speak_now).setContentTitle("AIR is ready").setContentText("Tap to speak your request").setAutoCancel(true).setContentIntent(openIntent(nonce)).build())
-                            }
+            val tapped=tapRequested.getAndSet(false)
+            main.post{
+                if(valid()&&!paused.get()&&seq==detectorSeq){
+                    if(heard||tapped){
+                        if(heard){WakeSession.lastWake=System.currentTimeMillis();WakeSession.event("AirWakeDiagnostic","detected")}
+                        commandTurn()
+                    }else if(failed){
+                        WakeSession.problem(failure)
+                        // Retry a briefly silenced/disconnected microphone from
+                        // this existing consented FGS only, with visible status.
+                        val delays=longArrayOf(2000L,5000L,10000L)
+                        if(temporaryBlocked&&sessionMode=="background"&&micRetryCount<delays.size){
+                            val delay=delays[micRetryCount++]
+                            setStatus("retry","AIR · microphone busy, retrying")
+                            main.postDelayed({if(valid()&&!paused.get()&&seq==detectorSeq&&WakeSession.phase=="retry")startDetector()},delay)
+                            return@post
                         }
-                    }
+                        if(sessionMode=="background")try{
+                            notificationManager().notify(4522,builder(wakeChannel).setSmallIcon(android.R.drawable.ic_btn_speak_now).setContentTitle("AIR wake paused").setContentText(failure).setAutoCancel(true).setContentIntent(openIntent()).build())
+                        }catch(_:Exception){}
+                        shutdown()
+                    }else if(sessionMode=="in_app"&&!WakeSession.visible)shutdown()
                 }
-                stopSelf()
             }
         }
     }
-    override fun onTaskRemoved(rootIntent:Intent?){
-        if(WakeSession.matches(sessionGeneration,sessionAccount,sessionMode))WakeSession.invalidateSession()
-        stopSelf();super.onTaskRemoved(rootIntent)
-    }
+    override fun onTaskRemoved(rootIntent:Intent?){if(WakeSession.matches(sessionGeneration,sessionAccount,sessionMode))WakeSession.invalidateSession();shutdown();super.onTaskRemoved(rootIntent)}
     override fun onDestroy(){
-        running.set(false)
+        running.set(false);paused.set(true);tapRequested.set(false)
+        main.removeCallbacksAndMessages(null)
+        releaseTone()
+        if(::speech.isInitialized)speech.cancel()
+        if(::localVoice.isInitialized)localVoice.stop()
+        if(::bubble.isInitialized)bubble.hide()
         if(WakeSession.matches(sessionGeneration,sessionAccount,sessionMode))WakeSession.invalidateSession()
         try{recorder?.stop()}catch(_:Exception){}
         stopForeground(true)
-        WakeSession.serviceBusy=false
+        if(WakeSession.service===this){WakeSession.service=null;WakeSession.serviceBusy=false}
         super.onDestroy()
     }
 }

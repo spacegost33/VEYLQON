@@ -5,9 +5,15 @@ module.exports=config=>{
  const src=path.join(__dirname,'air-wake-assets');
  const files=['sherpa-onnx.aar','encoder.onnx','decoder.onnx','joiner.onnx','tokens.txt','keywords.txt','sherpa-license.txt','onnx-license.txt','onnx-notices.txt','model-readme.txt'];
  for(const f of files)if(!fs.existsSync(path.join(src,f)))throw Error('AIR wake enabled but missing verified asset '+f);
- config=AndroidConfig.Permissions.withPermissions(config,['android.permission.RECORD_AUDIO','android.permission.FOREGROUND_SERVICE','android.permission.FOREGROUND_SERVICE_MICROPHONE','android.permission.POST_NOTIFICATIONS']);
+ config=AndroidConfig.Permissions.withPermissions(config,['android.permission.RECORD_AUDIO','android.permission.FOREGROUND_SERVICE','android.permission.FOREGROUND_SERVICE_MICROPHONE','android.permission.POST_NOTIFICATIONS','android.permission.SYSTEM_ALERT_WINDOW']);
  config=withAndroidManifest(config,c=>{
-   const app=c.modResults.manifest.application[0];app.service??=[];
+   const manifest=c.modResults.manifest;
+   const app=manifest.application[0];app.service??=[];
+   manifest.queries??=[{}];
+   const queries=manifest.queries[0];queries.intent??=[];
+   for(const name of ['android.speech.RecognitionService','android.intent.action.TTS_SERVICE']){
+     if(!manifest.queries.some(q=>(q.intent||[]).some(i=>(i.action||[]).some(a=>a.$?.['android:name']===name))))queries.intent.push({action:[{$:{'android:name':name}}]});
+   }
    if(!app.service.some(x=>x.$['android:name']==='.AirWakeService'))app.service.push({$:{'android:name':'.AirWakeService','android:exported':'false','android:foregroundServiceType':'microphone','android:stopWithTask':'true'}});
    return c;
  });
@@ -31,7 +37,7 @@ android { packagingOptions { jniLibs { excludes += ['**/libsherpa-onnx-c-api.so'
    if(!c.modResults.contents.includes(key))throw Error('Unexpected Expo MainApplication');
    if(!c.modResults.contents.includes('add(AirWakePackage())'))c.modResults.contents=c.modResults.contents.replace(key,key+'\n          add(AirWakePackage())');
    const dir=path.join(c.modRequest.platformProjectRoot,'app/src/main/java/com/novax/health');fs.mkdirSync(dir,{recursive:true});
-   fs.copyFileSync(path.join(__dirname,'native/AirWake.kt'),path.join(dir,'AirWake.kt'));
+   for(const f of ['AirWake.kt','AirWakeOverlay.kt'])fs.copyFileSync(path.join(__dirname,'native',f),path.join(dir,f));
    return c;
  });
 };

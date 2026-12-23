@@ -5,9 +5,9 @@ on:
   workflow_dispatch:
     inputs:
       air_wake:
-        description: Build optional local AIR wake detector (80 MB gate still applies)
+        description: Include local AIR wake and floating assistant (recommended; 80 MB size gate)
         type: boolean
-        default: false
+        default: true
 
 permissions:
   contents: read
@@ -105,7 +105,16 @@ jobs:
           cp "$apk" NOVA-Health-1.32.0.apk
 
       - name: Enforce 80 MB limit and check native runtime
+        env:
+          AIR_WAKE_REQUIRED: ${{ inputs.air_wake && '1' || '0' }}
         run: python3 ../../scripts/inspect-health-apk.py NOVA-Health-1.32.0.apk
+
+      - name: Verify signed APK includes floating AIR service
+        if: inputs.air_wake
+        run: |
+          AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
+          "$AAPT" dump permissions NOVA-Health-1.32.0.apk | grep -F android.permission.SYSTEM_ALERT_WINDOW
+          "$AAPT" dump xmltree NOVA-Health-1.32.0.apk AndroidManifest.xml | grep -F AirWakeService
 
       - name: Upload signed APK
         uses: actions/upload-artifact@v4

@@ -11,6 +11,12 @@ with zipfile.ZipFile(path) as apk:
     for n in names:
         if (n.startswith('lib/') and not n.startswith(prefix)) or n.lower().endswith('.gguf') or 'ggml-hexagon/' in n or 'librnllama_v8_2' in n:
             errors.append('Unexpected payload '+n)
+    if os.getenv('AIR_WAKE_REQUIRED')=='1':
+        for n in ['libonnxruntime.so','libsherpa-onnx-jni.so']:
+            if prefix+n not in names: errors.append('Missing AIR wake runtime '+n)
+        for n in ['encoder.onnx','decoder.onnx','joiner.onnx','tokens.txt','keywords.txt']:
+            name='assets/air-kws/'+n
+            if name not in names or apk.getinfo(name).file_size==0: errors.append('Missing AIR wake asset '+n)
     size=path.stat().st_size
     if size>80000000: errors.append('Above the 80 MB download budget')
     report=['## NOVA Health signed APK',f'{size/1e6:.3f} MB ({size:,} bytes)', 'SHA256 '+hashlib.sha256(path.read_bytes()).hexdigest(),'','Largest entries by compressed size','']

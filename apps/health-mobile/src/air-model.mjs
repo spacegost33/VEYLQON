@@ -1,37 +1,52 @@
 import trained from './air-model-data.mjs';
 import {airVector} from './air-features.mjs';
-import {normalizeVoiceCommand} from './air-language.mjs';
-// This is a conservative classifier, not a general LLM. Similarity is not a probability.
+import {airIntent} from './air-core.mjs';
+import {normalizeVoiceCommand,localAirTime} from './air-language.mjs';
+import {airCommandEvidence,blocksExplicitAirAction,normalizedAirText} from './air-intent-guard.js';
+// Similarity is not a calibrated probability. A semantic-only result has null
+// score, rather than pretending model certainty. UI must confirm all suggestions.
 export const AIR_MODEL_VERSION=trained.version;
-// Refuse negated, future, unsafe/multi-action or unsupported movement commands before inference.
-const reject=/\b(?:send|post|publish|share|reply|change|read|not|never|can.t|don.t|without|later|tomorrow|yesterday|when|why|how|whether|if|might|should|instead|unless|after|before|delete|remove|walk(?:ing)?|cycl(?:e|ing)|bik(?:e|ing)|swim(?:ming)?|and|or|quote|imagine|pretend|mat|nahi|kal|maadbeda|madbeda|beda|naale|hege|maadodu|mattu|kaise|aur)\b|ಬೇಡ|ನಾಳೆ|ಹೇಗೆ|ಮತ್ತು|ಅಳಿಸು|ಸೈಕ್ಲಿಂಗ್|ಈಜು|ನಡೆಯ|मत|नहीं|कल|कैसे|और|मिटा|साइकिल|तैर|पैदल/iu;
-export function blocksAirAction(raw){return typeof raw!=='string'||reject.test(raw)||/["“”]/u.test(raw)}
+export function blocksAirAction(raw){return blocksExplicitAirAction(normalizeVoiceCommand(raw));}
+export const isCurrentAirTime=localAirTime;
 export function permitsAirModelAction(action,raw){
-    if(typeof raw!=='string'||blocksAirAction(raw))return false;
-    if(action.startsWith('health.run.')&&!/(?:\b(?:run|running|jog|jogging|workout|ota|daud)\b|ಓಟ|ರನ್|ರನ್ನಿಂಗ್|ಜಾಗಿಂಗ್|दौड़|रन|जॉगिंग)/iu.test(raw))return false;
-    return true;
+ if(action==='time.now')return isCurrentAirTime(raw);
+ // Creation requests are drafts, never automatic saves. Future due dates are
+ // expected here, but deletion, sending and negated/compound requests are not.
+ if(action==='life.capture'){
+  const text=normalizedAirText(normalizeVoiceCommand(raw));
+  return !/\b(?:not|never|dont|don't|send|delete|remove|and|or|then|maybe|if|why|how|should)\b|ಬೇಡ|ಅಳಿಸು|ಮತ್ತು|मत|नहीं|मिटा|और/u.test(text)&&
+   /\b(?:remind me|create (?:a )?(?:task|reminder)|add (?:a )?(?:task|reminder)|set (?:a )?reminder)\b|ಜ್ಞಾಪಿಸು|ರಿಮೈಂಡರ್ (?:ಮಾಡು|ಸೇರಿಸು)|रिमाइंडर (?:लगाओ|बनाओ)|याद दिला/u.test(text);
+ }
+ const text=normalizeVoiceCommand(raw);
+ return airIntent(text)===action||airCommandEvidence(text)?.action===action;
+}
+function modelScores(text){
+ const {vector,coverage}=airVector(text,trained.idf),scores=new Map();
+ for(const {action,prototype} of trained.templates){
+  let similarity=0;
+  for(const [feature,weight] of Object.entries(vector))if(Object.hasOwn(prototype,feature))similarity+=weight*prototype[feature];
+  scores.set(action,Math.max(scores.get(action)||0,similarity*coverage));
+ }
+ return {scores,coverage};
 }
 export function classifyAirIntent(raw){
-    if(typeof raw!=='string'||raw.length>160)return null;
-    const text=normalizeVoiceCommand(raw).toLowerCase().trim();
-    if(text.length<5||blocksAirAction(text))return null;
-    const {vector,coverage}=airVector(text,trained.idf),scores=new Map();
-    if(coverage<.70)return null;
-    for(const {action,prototype} of trained.templates){
-        let similarity=0;
-        for(const [feature,weight] of Object.entries(vector))if(Object.hasOwn(prototype,feature))similarity+=weight*prototype[feature];
-        scores.set(action,Math.max(scores.get(action)||0,similarity*coverage));
-    }
-    const [[action,confidence],[,second]]=Array.from(scores).sort((a,b)=>b[1]-a[1]);
-    const margin=confidence-second;
-    if(action==='reject'||confidence<.38||margin<.055)return null;
-    if(action.startsWith('health.run.')){
-        if(!/(?:\b(?:run|running|jog|jogging|workout|ota|daud)\b|ಓಟ|ರನ್|ರನ್ನಿಂಗ್|ಜಾಗಿಂಗ್|दौड़|रन|जॉगिंग)/iu.test(text))return null;
-        const resume=/\b(?:resume|continue|unpause|again|matte|munduvarisu|fir|firse|paused)\b|ಮುಂದುವರಿಸು|ಮತ್ತೆ|ರಿಸ್ಯೂಮ್|फिर|जारी|रिज्यूम|रुकी|रुका/iu.test(text);
-        const pause=/\b(?:pause|hold|break|rest|temporarily|swalpa)\b|ವಿರಾಮ|ತಾತ್ಕಾಲಿಕ|ಪಾಸ್|पॉज|विराम|थोड़ी देर/iu.test(text);
-        const finish=/\b(?:finish|end|complete|stop|khatam|band)\b|ಮುಗಿಸು|ಮುಕ್ತಾಯ|ಖತಮ್|समाप्त|खत्म|पूरा|बंद/iu.test(text);
-        if((resume&&action!=='health.run.resume')||(!resume&&pause&&action!=='health.run.pause')||(action==='health.run.finish'&&!finish))return null;
-    }
-    if(action!=='time.now'&&/^(?:what is|what does|is my|do i need|can i|which|who)\b/iu.test(text))return null;
-    return {action,confidence:+confidence.toFixed(3),margin:+margin.toFixed(3)};
+ if(typeof raw!=='string'||raw.length>240)return null;
+ const text=normalizedAirText(normalizeVoiceCommand(raw));
+ if(text.length<5)return null;
+ if(isCurrentAirTime(text))return {action:'time.now',confidence:null,margin:null,source:'semantic'};
+ const evidence=airCommandEvidence(text);
+ if(!evidence)return null;
+ const {scores,coverage}=modelScores(text);
+ const ranking=Array.from(scores).sort((a,b)=>b[1]-a[1]);
+ const [[top,score],[,second]]=ranking;
+ if(top===evidence.action&&coverage>=.65&&score>=.36&&score-second>=.045)
+    return {action:top,confidence:+score.toFixed(3),margin:+(score-second).toFixed(3),source:'model+semantic'};
+ // Deterministic explicit command grammar may stand alone, which is essential
+ // for code-switching and speech spellings absent from the small training set.
+ // A weak semantic suggestion never overrides the trained confidence gates.
+ if(evidence.strong)return {action:evidence.action,confidence:null,margin:null,source:'semantic'};
+ return null;
 }
+
+
+export {localAirConversation} from "./air-conversation.mjs";

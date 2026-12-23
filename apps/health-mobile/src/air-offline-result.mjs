@@ -9,6 +9,6 @@ export function validateLocalAirResult(raw,question){
   if(typeof result.reply!=='string'||!result.reply.trim()||result.reply.length>1800)return null;
   return {action,language,reply:safeResult(result.reply)};
  }
- if(action!=='time.now'&&!permitsAirModelAction(action,question))return null;
+ if(!permitsAirModelAction(action,question))return null;
  return {action,language};
 }
