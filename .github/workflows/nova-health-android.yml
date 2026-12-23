@@ -21,6 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
+      AIR_WAKE_ENABLED: ${{ inputs.air_wake && '1' || '0' }}
       AIR_OWNER_EXPERIMENTAL: ${{ inputs.air_owner_experimental && '1' || '0' }}
       APK_NAME: ${{ inputs.air_owner_experimental && 'VEYLQON-Health-1.33.1-OwnerTest.apk' || 'VEYLQON-Health-1.33.1.apk' }}
 
@@ -81,7 +82,6 @@ jobs:
 
       - name: Generate native Android project
         env:
-          AIR_WAKE_ENABLED: ${{ inputs.air_wake && '1' || '0' }}
           EXPO_PUBLIC_API_ORIGIN: ${{ (github.ref == 'refs/heads/beta' && 'https://veylqon-beta-api.spacegostchess7.workers.dev') || vars.VEYLQON_API_ORIGIN || vars.NOVA_API_ORIGIN || 'https://veylqon-api.spacegostchess7.workers.dev' }}
           EXPO_PUBLIC_SATELLITE_XYZ: ${{ vars.VEYLQON_SATELLITE_XYZ || vars.NOVA_SATELLITE_XYZ }}
           EXPO_PUBLIC_SATELLITE_ATTRIBUTION: ${{ vars.VEYLQON_SATELLITE_ATTRIBUTION || vars.NOVA_SATELLITE_ATTRIBUTION }}
