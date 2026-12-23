@@ -16,12 +16,12 @@ internal class OwnerVoiceCapture(private val context: Context) {
         private val ownedMic = AtomicBoolean(false)
         fun busy() = ownedMic.get()
     }
-    fun capture(cancelled: () -> Boolean): ShortArray? {
+    fun capture(cancelled: () -> Boolean, onReady: () -> Unit = {}): ShortArray? {
         if (cancelled() || !ownedMic.compareAndSet(false,true)) return null
-        try { return captureOwned(cancelled) }
+        try { return captureOwned(cancelled,onReady) }
         finally { ownedMic.set(false) }
     }
-    private fun captureOwned(cancelled: () -> Boolean): ShortArray? {
+    private fun captureOwned(cancelled: () -> Boolean,onReady: () -> Unit): ShortArray? {
         if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED ||
             cancelled()) return null
         val rate = OwnerVoiceCore.SAMPLE_RATE
@@ -35,12 +35,13 @@ internal class OwnerVoiceCapture(private val context: Context) {
             if (microphone.state != AudioRecord.STATE_INITIALIZED) return null
             microphone.startRecording()
             if (microphone.recordingState != AudioRecord.RECORDSTATE_RECORDING) return null
+            onReady()
             val start = SystemClock.elapsedRealtime()
             var total = 0
             var spoken = false
             var lastSpeech = start
             while (!cancelled() && total + frame.size <= scratch.size &&
-                SystemClock.elapsedRealtime() - start < 11000) {
+                SystemClock.elapsedRealtime() - start < 15000) {
                 val n = microphone.read(frame, 0, frame.size, AudioRecord.READ_NON_BLOCKING)
                 if (n < 0) return null
                 if (n == 0) { Thread.sleep(10); continue }
@@ -49,7 +50,7 @@ internal class OwnerVoiceCapture(private val context: Context) {
                 if (rms >= 180) { spoken = true; lastSpeech = now }
                 frame.copyInto(scratch, total, 0, n)
                 total += n
-                if ((!spoken && now - start > 3000) || (spoken && now-lastSpeech > 1100)) break
+                if ((!spoken && now - start > 8000) || (spoken && now-lastSpeech > 1100)) break
             }
             return if (cancelled() || !spoken) null else scratch.copyOf(total)
         } finally {

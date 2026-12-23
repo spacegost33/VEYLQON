@@ -15,6 +15,7 @@ import com.facebook.react.bridge.*
 import com.facebook.react.modules.core.DeviceEventManagerModule
 import com.facebook.react.uimanager.ViewManager
 import com.k2fsa.sherpa.onnx.*
+import com.veylqon.ownervoice.OwnerVoiceBuildPolicy
 import com.veylqon.ownervoice.OwnerVoiceRuntime
 import com.veylqon.ownervoice.OwnerVoiceSession
 import com.veylqon.ownervoice.OwnerVoiceResult
@@ -68,6 +69,7 @@ private object WakeSession {
     fun diagnostics(ctx:Context,key:String):WritableMap=Arguments.createMap().apply{
         putString("mode",preference(ctx,key));putString("phase",if(account==key)phase else "off")
         putString("issue",if(account==key)issue else "")
+        putBoolean("ownerTest",OwnerVoiceBuildPolicy.EXPERIMENTAL)
         putBoolean("assets",assetsReady(ctx))
         putBoolean("microphone",ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)
         putBoolean("notifications",notifications(ctx))
@@ -308,7 +310,7 @@ class AirWakeService:Service(){
         if(::speech.isInitialized)speech.cancel()
         ownerCapture?.cancel();ownerCapture=null
     }
-    private fun ownerRequired():Boolean=try{OwnerVoiceRuntime.enabled(this,sessionAccount)}catch(_:Exception){true}
+    private fun ownerRequired():Boolean=OwnerVoiceBuildPolicy.EXPERIMENTAL||try{OwnerVoiceRuntime.enabled(this,sessionAccount)}catch(_:Exception){true}
     private lateinit var localVoice:AirWakeLocalVoice
     private var listeningTone:ToneGenerator?=null
     private val ticker=object:Runnable{
@@ -632,8 +634,8 @@ class AirWakeService:Service(){
         localVoice.speak(greeting,locale,1800L,WakeSession.voice(this,sessionAccount)){spoken->
             if(!valid()||WakeSession.phase!="greeting")return@speak
             if(!hearingAllowed()){fallback(null,"Open AIR to continue");return@speak}
-            if(spoken)captureCommand(locale)
-            else {listeningCue();main.postDelayed({if(valid()&&WakeSession.phase=="greeting"&&hearingAllowed())captureCommand(locale)},190L)}
+            if(!spoken)listeningCue()
+            main.postDelayed({if(valid()&&WakeSession.phase=="greeting"&&hearingAllowed())captureCommand(locale)},300L)
         }
     }
     private fun followupAfterReply(){
@@ -661,15 +663,18 @@ class AirWakeService:Service(){
         if(!valid()||!hearingAllowed()||!conversation.canListen(SystemClock.elapsedRealtime())){resumeAfterCommand(300L);return}
         if(ownerRequired()){
             val account=sessionAccount
+            if(OwnerVoiceBuildPolicy.EXPERIMENTAL&&(account.endsWith("|local-device")||!try{OwnerVoiceRuntime.enabled(this,account)}catch(_:Exception){false})){
+                ownerRejection("Connect your account and enable your enrolled owner voice before giving commands.",locale);return
+            }
             val epoch=sessionGeneration
             val language=when(locale){"kn-IN"->"kn";"hi-IN"->"hi";else->"auto"}
             val work=OwnerVoiceRuntime.session(this,account){
                 valid()&&sessionAccount==account&&sessionGeneration==epoch&&hearingAllowed()&&WakeSession.phase=="command"
             }
             ownerCapture=work
-            setStatus("command","AIR · Listening for your verified command")
+            setStatus("command","AIR · Preparing owner voice microphone")
             Thread({
-                val result=work.verifyCommand(language)
+                val result=work.verifyCommand(language){main.post{if(ownerCapture===work&&valid()&&sessionAccount==account&&sessionGeneration==epoch&&WakeSession.phase=="command")setStatus("command","AIR · Listening for your verified command")}}
                 main.post{
                     if(ownerCapture!==work||!valid()||sessionAccount!=account||sessionGeneration!=epoch||WakeSession.phase!="command")return@post
                     ownerCapture=null

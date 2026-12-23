@@ -25,7 +25,7 @@ test('timer range and aliases',()=>{
  assert.deepEqual(parsePhoneCommand('launch Health'),{type:'launch',app:'veylqon health'});
  assert.deepEqual(parsePhoneCommand('next song'),{type:'media',action:'next'});
  assert.deepEqual(parsePhoneCommand('pause the music'),{type:'media',action:'pause'});
- assert.deepEqual(parsePhoneCommand('next reel'),{type:'scroll',direction:'forward'});
+ assert.deepEqual(parsePhoneCommand('next reel'),{type:'clarify',scope:'unavailable',message:'Scrolling other apps is not available in this version, sir.'});
 });
 test('no compound, negated, invented, arbitrary or broad actions',()=>{
  for(const raw of ['open Instagram and send hello','open com.example.foo','don\'t open Spotify','I said open Spotify','delete app','read my messages','send money to Alice','scroll everything until done','next','tell me how to set an alarm','open instagram then scroll','wake up AIR','set alarm at 6 pm and open Instagram','open https://example.test']) {
@@ -35,6 +35,7 @@ test('no compound, negated, invented, arbitrary or broad actions',()=>{
  assert.equal(scopeForPhoneCommand({type:'launch',app:'com.example.arbitrary'}),null);
  assert.equal(scopeForPhoneCommand({type:'alarm',hour:12,minute:99}),null);
  assert.equal(isPhoneControlCommand({type:'scroll',direction:'tap'}),false);
+ assert.equal(isPhoneControlCommand({type:'scroll',direction:'forward'}),false);
 });
 test('message draft preserves text/recipient and validates phone; names require picker',()=>{
  let c=parsePhoneCommand('Send a message to +91 98765 43210 saying See you at 6!');
@@ -60,4 +61,10 @@ test('no send or permission bypass; no message execution until explicit preview 
  assert.equal(await executePhoneCommand(module,cmd,{confirmed:true}),'Opened draft');
  assert.equal(calls[0].confirmed,true);
  assert.equal(calls[0].body,'Hi!');
+});
+
+test('scrolling is explicitly unavailable and cannot call native controls',async()=>{
+ const module={execute:()=>{throw Error('must not execute')}};
+ assert.match(await executePhoneCommand(module,parsePhoneCommand('next reel')), /not available/);
+ await assert.rejects(executePhoneCommand(module,{type:'scroll',direction:'forward'}),/Unsupported/);
 });

@@ -29,7 +29,7 @@ export default function AirPanel({account,origin,handlers,close,request,openMode
  const [grants,setGrants]=useState(()=>readGrants(key)),grantRef=useRef(grants);
  const temporary=useRef(new Set());
  const [minimized,setMinimized]=useState(false),[greeting,setGreeting]=useState(false),[speaking,setSpeaking]=useState(false),[appActive,setAppActive]=useState(AppState.currentState==='active');
- const [text,setText]=useState(''),[message,setMessage]=useState(''),[turns,setTurns]=useState([]),[busy,setBusy]=useState(false),[listening,setListening]=useState(false);
+ const [text,setText]=useState(''),[message,setMessage]=useState(''),[turns,setTurns]=useState([]),[busy,setBusy]=useState(false),[listening,setListening]=useState(false),[micReady,setMicReady]=useState(false);
  const [language,setLanguage]=useState(()=>{try{const v=db.getFirstSync('SELECT value FROM speech_language WHERE owner=?',key)?.value;return ['en','kn','hi'].includes(v)?v:'en'}catch{return 'en'}}),[available,setAvailable]=useState(false),[chatAvailable,setChatAvailable]=useState(false),[settings,setSettings]=useState(false);
  const epoch=useRef(0),heardTurn=useRef(null),replySerial=useRef(0);
  const [voiceEpoch,setVoiceEpoch]=useState(0),[voiceChoices,setVoiceChoices]=useState([]);
@@ -136,7 +136,7 @@ export default function AirPanel({account,origin,handlers,close,request,openMode
        if(sessionAtRequest&&conversationRef.current===sessionAtRequest){
          const next=nextVoiceConversation(sessionAtRequest,{rememberedMicrophone:grantRef.current.microphone,active:AppState.currentState==='active',spoken});
          if(next){setConversation(next);setMinimized(false);return}
-         finishVoiceSession(true,sessionAtRequest);
+         finishVoiceSession(spoken,sessionAtRequest);
        }else if(!conversationRef.current&&requestActivation>0)setMinimized(true);
      }).catch(()=>{
        if(live.current&&serial===replySerial.current){setSpeaking(false);if(activationRef.current===requestActivation&&!conversationRef.current)setMinimized(true);else if(conversationRef.current===sessionAtRequest)finishVoiceSession(true,sessionAtRequest)}
@@ -185,7 +185,7 @@ export default function AirPanel({account,origin,handlers,close,request,openMode
  useEffect(()=>{if(minimized)Keyboard.dismiss()},[minimized]);
  const autoCapture=conversation?.activation===activation&&conversation.capture>0&&!minimized&&appActive;
  const firstCapture=!!autoCapture&&conversation.turns===0&&automaticMic(activation,initialTranscript);
- const S=styles(),status=greeting?'I’m here…':listening?'Listening…':busy?'Thinking…':speaking?'Speaking…':minimized?'AIR resting':'Ready to help';
+ const S=styles(),status=greeting?'I’m here…':listening?(micReady?'Listening…':'Preparing microphone…'):busy?'Thinking…':speaking?'Speaking…':minimized?'AIR resting':'Ready to help';
  const character=lumenPhase({minimized,listening,busy,speaking,greeting,dialog:!!dialog});
  const btn=(label,fn,primary=false,disabled=false)=><Pressable accessibilityRole="button" disabled={disabled} onPress={fn} style={[S.button,primary&&S.primary,disabled&&{opacity:.5}]}><Text style={primary?S.primaryText:S.text}>{label}</Text></Pressable>;
  return <View pointerEvents="box-none" style={S.overlay}>
@@ -195,7 +195,7 @@ export default function AirPanel({account,origin,handlers,close,request,openMode
    <View style={S.row}><Text style={[S.badge,{flex:1}]}>Health-only · Fast local AIR</Text>{btn('Permissions',()=>{finishVoiceSession(false);setSettings(true)},false,busy||listening||speaking)}</View>
    {turns.length>1&&turns.slice(0,-1).slice(-2).map((turn,i)=><View key={i} style={S.earlier}><Text style={S.badge}>YOU · {turn.request}</Text><Text style={S.muted}>{turn.reply}</Text></View>)}
    {!!message&&<View style={S.reply}><Text style={S.eyebrow}>AIR RESPONSE</Text><Text accessibilityLiveRegion="polite" style={S.replyText}>{message}</Text></View>}
-   <AirMic key={activation} hideTrigger voice={voice} autoListen={!!autoCapture} autoToken={conversation?.capture||0} captureAllowed={!!autoCapture} wakeGreeting={firstCapture?lumenGreeting(language):null} onGreeting={setGreeting} language={language} disabled={busy||speaking||!!dialog||settings||!appActive} beforeListen={beforeListen} onListening={value=>{setVoiceEpoch(activation);setListening(value)}} onNoSpeech={()=>{if(activation>0&&!inFlight.current&&live.current)finishVoiceSession(true)}} onCaptureFailure={()=>{if(live.current&&conversationRef.current)finishVoiceSession(false)}} onTranscript={(transcript,metadata)=>run(transcript,metadata?.uncertain===true,true)}/>
+   <AirMic key={activation} hideTrigger voice={voice} autoListen={!!autoCapture} autoToken={conversation?.capture||0} captureAllowed={!!autoCapture} wakeGreeting={firstCapture?lumenGreeting(language):null} onGreeting={setGreeting} onReady={setMicReady} language={language} disabled={busy||speaking||!!dialog||settings||!appActive} beforeListen={beforeListen} onListening={value=>{setVoiceEpoch(activation);setListening(value)}} onNoSpeech={()=>{if(activation>0&&!inFlight.current&&live.current)finishVoiceSession(true)}} onCaptureFailure={reason=>{if(live.current&&conversationRef.current){finishVoiceSession(false);if(reason)setMessage(reason)}}} onTranscript={(transcript,metadata)=>run(transcript,metadata?.uncertain===true,true)}/>
    <View style={S.row}><TextInput accessibilityLabel="Type an AIR command" style={S.input} placeholder="Ask AIR anything" placeholderTextColor={mineralPaint('#ADC2D4','color')} value={text} onChangeText={setText} maxLength={1200} editable={!busy&&!listening&&!speaking} onSubmitEditing={()=>{if(!listening&&!speaking)run(text)}}/>{btn('Send',()=>run(text),true,busy||listening||speaking||!text.trim())}</View>
    <View style={S.row}>{btn('Record my run',()=>run('record my run'),false,busy||listening||speaking)}{btn('Open coach',()=>run('open coach'),false,busy||listening||speaking)}</View>
   </ScrollView></View>

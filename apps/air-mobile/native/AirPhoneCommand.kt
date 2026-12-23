@@ -9,7 +9,6 @@ internal sealed class AirDeviceCommand {
     data class Timer(val seconds:Int):AirDeviceCommand()
     data class Launch(val app:String):AirDeviceCommand()
     data class Media(val action:String):AirDeviceCommand()
-    data class Scroll(val direction:String):AirDeviceCommand()
     data class Clarify(val scope:String,val message:String):AirDeviceCommand()
 }
 internal object AirPhoneGrammar {
@@ -79,8 +78,8 @@ internal object AirPhoneGrammar {
             Regex("(?:play (?:the )?music|resume (?:the )?music|resume playback)").matches(text)->AirDeviceCommand.Media("play")
             Regex("(?:next (?:song|track)|skip (?:this |the )?(?:song|track))").matches(text)->AirDeviceCommand.Media("next")
             Regex("(?:previous (?:song|track)|go back (?:one |a )?(?:song|track))").matches(text)->AirDeviceCommand.Media("previous")
-            Regex("(?:next reel|next short|scroll down|scroll to (?:the )?next reel|scroll to (?:the )?next short|swipe up)").matches(text)->AirDeviceCommand.Scroll("forward")
-            Regex("(?:previous reel|previous short|scroll up|swipe down)").matches(text)->AirDeviceCommand.Scroll("backward")
+            Regex("(?:next reel|next short|scroll down|scroll to (?:the )?next reel|scroll to (?:the )?next short|swipe up)").matches(text)->AirDeviceCommand.Clarify("unavailable","Scrolling other apps is not available in this version, sir.")
+            Regex("(?:previous reel|previous short|scroll up|swipe down)").matches(text)->AirDeviceCommand.Clarify("unavailable","Scrolling other apps is not available in this version, sir.")
             else->null
         }
     }

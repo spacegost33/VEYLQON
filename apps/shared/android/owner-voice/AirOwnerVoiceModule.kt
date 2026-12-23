@@ -207,7 +207,7 @@ class AirOwnerVoiceModule(private val ctx: ReactApplicationContext):ReactContext
         val work=OwnerVoiceRuntime.session(ctx,account){current(account,stamp)&&unlocked()}
         session=work
         Thread({
-            val result=work.verifyCommand(language)
+            val result=work.verifyCommand(language){ui.post{if(current(account,stamp))event("OwnerVoiceCommandReady",Arguments.createMap().apply{putString("account",account)})}}
             ui.post{if(current(account,stamp)){val verified=result as? OwnerVoiceResult.Verified;finish(resultName(result),verified?.text)}}
         },"AIR verified command").start()
     }}

@@ -4,7 +4,7 @@ Android's assistant role can be held by an app that handles ACTION_ASSIST.
 VEYLQON AIR uses this entry point; it does not currently implement Android's
 global VoiceInteractionService or a system RecognitionService. Setting AIR as
 the default assistant is optional, never required for existing local wake word,
-and does not grant microphone, overlay, accessibility or Health permission.
+and does not grant microphone, overlay or Health permission.
 
 On supported Android 10+ phones, select AIR through the system role picker in
 AIR settings. If the picker is unavailable, go to Settings → Apps → Default

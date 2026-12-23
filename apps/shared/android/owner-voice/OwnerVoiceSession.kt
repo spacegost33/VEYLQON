@@ -101,7 +101,7 @@ internal class OwnerVoiceSession(
     }
 
     /** Locale en/kn/hi or auto. Voice mismatch intentionally has no transcript, score or account data. */
-    fun verifyCommand(language: String): OwnerVoiceResult {
+    fun verifyCommand(language: String,onReady: () -> Unit = {}): OwnerVoiceResult {
         val config = models ?: return OwnerVoiceResult.Unavailable
         if (language !in listOf("auto","en","kn","hi") || !OwnerVoiceRuntime.packReady(appContext)) return OwnerVoiceResult.Unavailable
         if (!busy.compareAndSet(false,true)) return OwnerVoiceResult.Unavailable
@@ -115,7 +115,7 @@ internal class OwnerVoiceSession(
                 if (cancelled()) return OwnerVoiceResult.Cancelled
                 // Capture first; cold hashing/model init must not make AIR miss the user's opening words.
                 // Model integrity is still checked before inference, and rejected audio never leaves RAM.
-                val buffer = capture.capture(::cancelled) ?: return invalid(cancelled())
+                val buffer = capture.capture(::cancelled,onReady) ?: return invalid(cancelled())
                 try {
                     if (!OwnerVoiceCore.quality(buffer)) return OwnerVoiceResult.InsufficientAudio
                     if (cancelled()) return OwnerVoiceResult.Cancelled

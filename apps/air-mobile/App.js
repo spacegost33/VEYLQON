@@ -20,7 +20,7 @@ const defaultLocal=()=>({language:'en',health:false,cloud:false,veylqonMessageUs
 const inboxMessenger=createVeylqonMessenger({origin,fetcher:streamingFetch});
 const KEY='veylqon-air-local-v1';
 const LOGIN='veylqon-air-login-v1';
-const scopes=[['alarm','Alarms and timers','Create alarms and timers on your phone.'],['launch','Open named apps','Open explicitly requested supported apps.'],['media','Music controls','Play, pause or skip media.'],['scroll','Scroll supported apps','Only explicit actions in supported apps; requires separately enabled accessibility service.'],['message','Message drafts','Review exact recipient and text; AIR only opens a composer. You send it.']];
+const scopes=[['alarm','Alarms and timers','Create alarms and timers on your phone.'],['launch','Open named apps','Open explicitly requested supported apps.'],['media','Music controls','Play, pause or skip media.'],['message','Message drafts','Review exact recipient and text; AIR only opens a composer. You send it.']];
 const styles=StyleSheet.create({root:{flex:1,backgroundColor:'#202922'},body:{padding:18,gap:14},title:{color:'#eef1e8',fontSize:24,fontWeight:'700'},muted:{color:'#c2cfc0',fontSize:13,lineHeight:19},text:{color:'#e6ece2',fontSize:16,lineHeight:22},panel:{backgroundColor:'#303b33',padding:15,borderRadius:22,gap:10,borderColor:'#617565',borderWidth:1},button:{borderRadius:14,padding:13,minHeight:44,justifyContent:'center',backgroundColor:'#526a58'},buttonLabel:{color:'#fff',fontSize:15,fontWeight:'700',textAlign:'center'},row:{flexDirection:'row',gap:12,alignItems:'center',justifyContent:'space-between'},input:{minHeight:44,backgroundColor:'#263129',padding:12,borderRadius:14,borderWidth:1,borderColor:'#718477',color:'#fff',fontSize:16},warning:{color:'#f5d9b5',fontSize:14,lineHeight:20}});
 const Button=({label,onPress,disabled=false})=><Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={[styles.button,disabled&&{opacity:.55}]}><Text style={styles.buttonLabel}>{label}</Text></Pressable>;
 const ask=(title,text)=>new Promise(resolve=>Alert.alert(title,text,[{text:'Cancel',style:'cancel',onPress:()=>resolve(false)},{text:'Continue',onPress:()=>resolve(true)}],{cancelable:true,onDismiss:()=>resolve(false)}));
@@ -107,6 +107,10 @@ function AIR(){
  }
  async function run(raw,voiceTurn=false){
   if(!raw||busyRef.current||!mounted.current||AppState.currentState!=='active')return;
+  if(!voiceTurn){
+   const build=await bridge?.diagnostics(account).catch(()=>null);
+   if(!build||build.ownerTest!==false){setError("OwnerTest accepts only verified spoken commands. Enroll your voice in settings.");return}
+  }
   const fullRaw=raw.trim();
   const inboxIntent=isVeylqonMessageIntent(fullRaw);
   raw=fullRaw.slice(0,1200);
@@ -300,8 +304,9 @@ function AIR(){
   {!!answer&&<View style={styles.panel}><Text style={styles.muted}>AIR · {speaking?'Speaking':'Response'}</Text><Text style={styles.text}>{answer}</Text></View>}
   {!!error&&<Text accessibilityLiveRegion="polite" style={styles.warning}>{error}</Text>}
   <View style={styles.panel}>
+   {diag.ownerTest?<Text style={styles.muted}>OwnerTest: commands require your enrolled voice. Typed commands are disabled.</Text>:<>
    <TextInput style={styles.input} placeholder="Type a command" placeholderTextColor="#9cab9e" value={draft} onChangeText={setDraft} maxLength={1200} editable={!busy}/>
-   <Button disabled={busy||!draft.trim()} label="Send to AIR" onPress={()=>{const raw=draft;setDraft('');run(raw)}}/>
+   <Button disabled={busy||!draft.trim()} label="Send to AIR" onPress={()=>{const raw=draft;setDraft('');run(raw)}}/></>}
    {busy&&<Button label="Stop answer" onPress={()=>{abort.current?.abort();bridge?.stopReply().catch(()=>{})}}/>}
   </View>
   <Text style={styles.muted}>Local processing by default. No conversation history is saved. Stop AIR from its notification or settings.</Text>
@@ -314,7 +319,7 @@ function AIR(){
       {[['off','Off'],['in_app','Inside AIR only'],['background','Background wake']].map(([k,l])=><Button key={k} label={(mode===k?'✓ ':'')+l} disabled={busy} onPress={()=>wakeMode(k)}/>)}
       <Button disabled={mode!=='background'||busy} label={diag.overlay?'Disable floating AIR':diag.overlayGranted?'Enable floating AIR':'Open display-over-apps permission'} onPress={overlay}/>
       <View style={styles.row}><Text style={[styles.muted,{flex:1}]}>Optional “AIR” / “wake up” (may false-trigger)</Text><Switch value={!!diag.bareWake} onValueChange={v=>policy('bareWake',v)}/></View>
-      <View style={styles.panel}><OwnerVoiceSettings account={loaded?ownerAccount:''} disabled={busy||speaking} colors={{text:'#eef1e8',muted:'#c2cfc0',button:'#526a58'}} stopWake={async()=>{
+      <View style={styles.panel}><OwnerVoiceSettings mandatory={diag.ownerTest===true} account={loaded?ownerAccount:''} disabled={busy||speaking} colors={{text:'#eef1e8',muted:'#c2cfc0',button:'#526a58'}} stopWake={async()=>{
        abort.current?.abort();await bridge?.stopReply();await bridge?.sleepConversation(account);
        if(await bridge?.status()!=='off'&&!await bridge?.suspendWake(account))throw Error('Wake microphone could not pause safely.');
       }} resumeWake={async()=>{await bridge?.resumeWake(account).catch(()=>false);await refresh();await arm()}}/></View>
@@ -340,13 +345,12 @@ function AIR(){
       {voices.map(v=><Button key={v} label={(diag.voice===v?'✓ ':'')+v} onPress={()=>policy('voice',v)}/>)}
       <Button disabled={busy} label="Preview selected voice" onPress={async()=>{try{let paused=false;if(await bridge.status()!=='off')paused=await bridge.suspendWake(account);await speech('Hello, sir. I am VEYLQON AIR.',local.language);if(paused)await bridge.resumeWake(account)}catch(e){fail(e)}}}/>
     </View>
-    <View style={styles.panel}><Text style={styles.text}>Android actions</Text><Text style={styles.muted}>All scopes default off. Only explicit locally recognized commands can act; model replies never control the phone.</Text>
+    <View style={styles.panel}><Text style={styles.text}>Android actions</Text><Text style={styles.muted}>All scopes default off. Only explicit locally recognized commands can act; model replies never control the phone. Scrolling other apps is not available in this version.</Text>
       {scopes.map(([k,l,d])=><View key={k} style={{gap:4}}><View style={styles.row}><Text style={[styles.text,{flex:1}]}>{l}</Text><Switch value={!!prefs[k]} onValueChange={async v=>{try{if(v&&!await ask(l,d+' Enable this separately?'))return;await phone.setPermission(k,v);await refresh()}catch(e){fail(e)}}}/></View><Text style={styles.muted}>{d}</Text></View>)}
-      <Button label={prefs.accessibilityEnabled?'Manage accessibility service':'Open Android Accessibility settings'} onPress={()=>phone?.openAccessibilitySettings().catch(fail)}/>
       <View style={styles.row}><Text style={[styles.muted,{flex:1}]}>Connect Health (open a signed-in Health review, not automatic workout changes)</Text><Switch value={local.health} onValueChange={async v=>{if(!v||await ask('Health connection','Allow AIR to open the separate Health app for review?'))setLocalField('health',v).catch(fail)}}/></View>
     </View>
     <View style={styles.panel}><Text style={styles.text}>VEYLQON account, inbox and model answers</Text>
-      <Text style={styles.muted}>Connect your account only if you want VEYLQON inbox messaging or online answers. Each permission is separate. Only the current unhandled question is sent to the model when allowed; private inbox drafts never go to the model.</Text>
+      <Text style={styles.muted}>Connect your account for owner voice enrollment, VEYLQON inbox messaging or online answers. Each permission is separate. Only the current unhandled question is sent to the model when allowed; private inbox drafts never go to the model.</Text>
       {login?.token?<><Text style={styles.muted}>Account connected: {login.user?.email||login.user?.username||'VEYLQON account'}</Text><Button label="Disconnect account" onPress={signOut}/><View style={styles.row}><Text style={[styles.muted,{flex:1}]}>Allow VEYLQON inbox messages (exact recipient and final Send confirmation)</Text><Switch value={!!login.user?.id&&local.veylqonMessageUser===login.user.id} disabled={busy} onValueChange={async v=>{try{if(!v){await setLocalField('veylqonMessageUser',false);return}if(!login.user?.id||login.user.emailRequired&&!login.user.emailVerified)throw Error('Connect your verified VEYLQON account first.');if(await ask('VEYLQON inbox messaging','AIR may look up visible VEYLQON accounts and send one direct message only after you review the exact recipient and text and press Send message. No draft history or automatic retries. Enable?'))await setLocalField('veylqonMessageUser',login.user.id)}catch(e){fail(e)}}}/></View><View style={styles.row}><Text style={[styles.muted,{flex:1}]}>Allow cloud model text</Text><Switch value={local.cloud} onValueChange={async v=>{if(!v||await ask('Text-only model answers','Allow your unhandled questions to be sent as text to the VEYLQON model?'))setLocalField('cloud',v).catch(fail)}}/></View></>:<>
         <TextInput style={styles.input} autoCapitalize="none" autoCorrect={false} placeholder="VEYLQON email or username" placeholderTextColor="#9cab9e" value={username} onChangeText={setUsername}/>
         <TextInput style={styles.input} secureTextEntry placeholder="Password" placeholderTextColor="#9cab9e" value={password} onChangeText={setPassword}/>

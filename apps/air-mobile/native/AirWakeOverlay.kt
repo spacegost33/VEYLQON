@@ -152,6 +152,8 @@ internal class AirWakeSpeech(private val context:Context){
     private var recognizer:SpeechRecognizer?=null
     private var callback:((String?,String?)->Unit)?=null
     private var timeout:Runnable?=null
+    private var retry:Runnable?=null
+    private var generation=0L
     fun available(allowPlatform:Boolean=false):Boolean=try{
         (Build.VERSION.SDK_INT>=31&&SpeechRecognizer.isOnDeviceRecognitionAvailable(context))||(allowPlatform&&SpeechRecognizer.isRecognitionAvailable(context))
     }catch(_:Exception){false}
@@ -161,8 +163,13 @@ internal class AirWakeSpeech(private val context:Context){
         if(!offline&&!allowPlatform){done(null,"Offline speech unavailable. Download Android speech data or explicitly allow Android speech service.");return}
         if(!available(allowPlatform)){done(null,"No Android speech provider installed");return}
         callback=done
-        val expires=android.os.SystemClock.elapsedRealtime()+12000L
+        val expires=android.os.SystemClock.elapsedRealtime()+15000L
+        val epoch=generation
+        var retries=0
         fun begin(platform:Boolean){
+            if(epoch!=generation||callback==null)return
+            if(android.os.SystemClock.elapsedRealtime()>=expires){finish(null,"No command heard");return}
+
             try{
                 val speech=if(platform)SpeechRecognizer.createSpeechRecognizer(context) else {
                     if(Build.VERSION.SDK_INT<31){finish(null,"Offline speech requires Android 12");return}
@@ -177,16 +184,23 @@ internal class AirWakeSpeech(private val context:Context){
                     override fun onEndOfSpeech(){}
                     override fun onError(error:Int){if(recognizer===speech){
                         val noSpeech=error==SpeechRecognizer.ERROR_NO_MATCH||error==SpeechRecognizer.ERROR_SPEECH_TIMEOUT
-                        // If on-device recognition cannot start and user explicitly consented,
-                        // try the platform speech service once. Never use network by default.
-                        if(!platform&&allowPlatform&&!noSpeech){
+                        val remaining=expires-android.os.SystemClock.elapsedRealtime()
+                        val transient=noSpeech||error==SpeechRecognizer.ERROR_RECOGNIZER_BUSY||error==SpeechRecognizer.ERROR_AUDIO
+                        if(transient&&remaining>0L){
+                            recognizer=null;try{speech.cancel();speech.destroy()}catch(_:Exception){}
+                            timeout?.let{main.removeCallbacks(it)};timeout=null
+                            val delay=if(retries<5)minOf(1600L,400L+250L*retries++) else remaining
+                            retry=Runnable{if(epoch==generation&&callback!=null){retry=null;if(android.os.SystemClock.elapsedRealtime()>=expires)finish(null,"No command heard")else begin(platform)}}
+                            main.postDelayed(retry!!,minOf(delay,remaining))
+                        }else if(!platform&&allowPlatform&&!noSpeech&&remaining>0L){
+                            // Only after the user separately allowed platform speech.
                             recognizer=null;try{speech.cancel();speech.destroy()}catch(_:Exception){}
                             timeout?.let{main.removeCallbacks(it)};timeout=null;begin(true)
                         }else finish(null,if(noSpeech)"No command heard" else "Android speech failed (code $error). Check language download and microphone permission.")
                     }}
                     override fun onResults(results:Bundle?){if(recognizer===speech){
                         val text=results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim()?.take(1200)
-                        finish(text?.takeIf{it.isNotBlank()},if(text.isNullOrBlank())"No command heard" else null)
+                        if(text.isNullOrBlank())onError(SpeechRecognizer.ERROR_NO_MATCH) else finish(text,null)
                     }}
                     override fun onPartialResults(partialResults:Bundle?){}
                     override fun onEvent(eventType:Int,params:Bundle?){}
@@ -206,7 +220,8 @@ internal class AirWakeSpeech(private val context:Context){
     }
     private fun finish(text:String?,reason:String?){val done=callback;cancel();done?.invoke(text,reason)}
     fun cancel(){
-        callback=null
+        generation++;callback=null
+        retry?.let{main.removeCallbacks(it)};retry=null
         timeout?.let{main.removeCallbacks(it)};timeout=null
         val speech=recognizer;recognizer=null
         if(speech!=null){

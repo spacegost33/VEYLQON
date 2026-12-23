@@ -17,7 +17,7 @@ jobs:
     timeout-minutes: 60
     env:
       AIR_OWNER_EXPERIMENTAL: ${{ inputs.air_owner_experimental && '1' || '0' }}
-      APK_NAME: ${{ inputs.air_owner_experimental && 'VEYLQON-AIR-1.33.1-OwnerTest.apk' || 'VEYLQON-AIR-1.33.1.apk' }}
+      APK_NAME: ${{ inputs.air_owner_experimental && 'VEYLQON-AIR-1.33.2-OwnerTest.apk' || 'VEYLQON-AIR-1.33.2.apk' }}
     defaults:
       run:
         working-directory: apps/air-mobile
@@ -79,7 +79,8 @@ jobs:
           "$AAPT" dump badging "$APK_NAME" | grep -F "package: name='com.veylqon.air'"
           "$AAPT" dump permissions "$APK_NAME" | grep -F android.permission.SYSTEM_ALERT_WINDOW
           "$AAPT" dump xmltree "$APK_NAME" AndroidManifest.xml | grep -F AirWakeService
-          "$AAPT" dump xmltree "$APK_NAME" AndroidManifest.xml | grep -F AirExplicitScrollService
+          "$AAPT" dump xmltree "$APK_NAME" AndroidManifest.xml > "${RUNNER_TEMP}/air-manifest.txt"
+          if grep -Eiq "BIND_ACCESSIBILITY_SERVICE|android.accessibilityservice.AccessibilityService|AirExplicitScrollService" "${RUNNER_TEMP}/air-manifest.txt"; then echo "Unexpected accessibility service in AIR release"; exit 1; fi
           python scripts/inspect-air-apk.py "$APK_NAME"
       - uses: actions/upload-artifact@v4
         with:

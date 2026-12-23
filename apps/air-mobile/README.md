@@ -1,7 +1,7 @@
-# VEYLQON AIR 1.33.1 — standalone
+# VEYLQON AIR 1.33.2 — standalone
 Separate package `com.veylqon.air` and launcher icon. Health remains `com.novax.health`. Both may be installed side by side, using the team's existing signing secrets. AIR does not install Health's map, exercise recorder, location permission or Llama runtime. Initial build targets ARM64 Android devices supported by Expo 55; tested older/lower-memory device behavior and 32-bit support are not yet established.
 
-**Manual signed build:** on GitHub Actions open `VEYLQON AIR Android APK`, select the tested branch (`main` or `beta`), and Run workflow. Separate artifacts `veylqon-air-production-signed-apk` and `veylqon-air-beta-signed-apk` contain `VEYLQON-AIR-1.33.1.apk`; correct branch API origin is built in. No automatic push build, store publication or deploy. Existing Health workflow is separate.
+**Manual signed build:** on GitHub Actions open `VEYLQON AIR Android APK`, select the tested branch (`main` or `beta`), and Run workflow. Separate artifacts `veylqon-air-production-signed-apk` and `veylqon-air-beta-signed-apk` contain `VEYLQON-AIR-1.33.2.apk`; correct branch API origin is built in. No automatic push build, store publication or deploy. Existing Health workflow is separate.
 
 Local wake model and nine approved Silk images are reused; the native Android service, opt-ins and install are independent. Wake starts only after a visible AIR permission flow, then background operation is a visible microphone foreground service; no automatic service restart from boot/background and no permission bypass.
 
@@ -9,7 +9,7 @@ Local wake model and nine approved Silk images are reused; the native Android se
 1. In AIR settings select In AIR only or Background wake, grant microphone and visible notification; enable display-over-apps, then Enable Floating AIR separately. Confirm wake model ready, phase wake, and permission status. Default external placement is top-center; drag to reposition if necessary.
 2. Say Hey AIR / Hello AIR / Hi AIR / Wake up AIR / AIR wake up and wait for the acknowledgment before speaking a short command. Same-breath wake plus command is not guaranteed. Optional “AIR” and “wake up” are off by default because they can false-trigger. Re-enable explicitly if you previously allowed bare “wake up”. All matches only wake listening, including early short matches of longer phrases. Silence returns to wake state; stop via notification or settings. Enhanced sensitivity is experimental and off by default; enable only if the standard detector misses short phrases. It can increase false wakes and never verifies who is speaking. Android force-stop/task removal, OEM battery restrictions, lock screen, competing microphone or missing recognition pack can stop/limit behavior.
 3. Offline Android recognition requires available installed offline language model. If not, install device speech data or explicitly opt into the Android speech provider fallback (it may send audio to its provider). Typed commands remain available. Android supplies installed offline TTS; AIR prefers a named male voice if available and lets user preview/select a voice. Male gender and exact naturalness cannot be guaranteed by Android voice metadata. Greetings and clock answers are local. Voice pronounces VEYLQON as Vayl-kon.
-4. Open Instagram/Spotify, set an explicit alarm/timer or control media only after granting that scope. Scrolling requires additional Android Accessibility Service disclosure/permission and performs only one requested swipe in supported foreground apps. Message scope only opens a composer after explicit recipient/text review; user sends it personally. No unrestricted app access, screen reading, direct message sends or model-driven actions.
+4. Open Instagram/Spotify, set an explicit alarm/timer or control media only after granting that scope. Scrolling other apps is not available: this release contains no Accessibility Service. Message scope only opens a composer after explicit recipient/text review; user sends it personally. No unrestricted app access, screen reading, direct message sends or model-driven actions.
 5. Optionally enable the Health connection. Run requests open a fixed review URI in the separate Health app; its existing account, permissions and confirmation remain necessary. Health lifecycle signal uses signature-protected permission, parking standalone wake while Health is visible; reopening AIR clears stale park if Health crashes. Do not keep the previous Health global background wake APK enabled; update Health to the foreground-only AIR release first.
 6. Optional connected model answers require separately signing into the VEYLQON account and granting text-only consent. The app sends only the current unhandled question to the first-party streaming endpoint. Backend must be configured; no trained model or hosting is claimed by the app. Revocable permissions are independent; clearing latest command doesn't revoke wake. No conversation history persisted in app. Native transcript handoff is volatile, one-time account-scoped UUID; no raw transcript in notification/URL. The signed APK, Kotlin compilation and actual wake, latency, device support and third-party app behavior require the workflow/device tests.
 
@@ -18,7 +18,7 @@ After an explicit wake, AIR acknowledges locally, then opens one short speech
 recognition turn. Once the spoken reply finishes, AIR listens again (no wake
 phrase needed). Say “go to sleep”, “stop listening”, or remain silent to return
 to wake-only detection. A session ends after 6 commands, 90 seconds total, a
-12-second recognition idle/recognition deadline, app exit from foreground,
+15-second recognition idle/recognition deadline, app exit from foreground,
 permission revocation, lost overlay, lock screen, or Health microphone takeover.
 A foreground reply must finish (or be stopped); speech recognition never runs
 concurrently with AIR speech. A background turn may continue only in an unlocked
@@ -32,3 +32,8 @@ The keyword engine now requests one trailing blank and 50ms audio chunks to
 reduce detector latency while retaining the existing threshold and exact
 wake words. Actual miss/false-positive rates, brief “Hey AIR” pronunciation,
 background handling, and latency need signed-APK tests on representative phones.
+
+### OwnerTest (private only)
+The OwnerTest workflow requires per-account voice enrollment and explicit activation before any spoken command executes. Guest, unenrolled, unavailable or rejected voices cannot fall back to unrestricted recognition; typed commands are disabled in OwnerTest. A generic wake acknowledgment can still be triggered by anyone. The standard build does not provide owner-only voice recognition. This is a research filter, not strong biometric authentication: real phone calibration and replay resistance are unverified. Do not publish the OwnerTest APK as production.
+
+Transient empty/no-match or busy/audio failures retry within a single 15-second command window; no extra permission or new wake phrase is needed. Fatal errors remain explicit; owner-mode never falls back to general speech recognition.

@@ -1,14 +1,12 @@
 // Device actions are parsed only from explicit human speech/text. Never feed
 // model-generated text or the output of another app into this command parser.
-export const PHONE_SCOPES=Object.freeze(['alarm','launch','media','scroll','message']);
+export const PHONE_SCOPES=Object.freeze(['alarm','launch','media','message']);
 export const PHONE_SCOPE_COPY=Object.freeze({
   alarm:'Ask Android Clock to set alarms and timers you specify.',
   launch:'Open only listed installed apps when you name one.',
   media:'Request play, pause, next or previous from Android’s active media player.',
-  scroll:'Experimental: one requested swipe in Instagram or YouTube. AIR checks only the foreground app identifier; no screen contents, recording, storage or sharing.',
   message:'Review recipient and message, then open Android’s SMS composer. You choose whether to send.'
 });
-export const SCROLL_DISCLOSURE='AIR uses Android Accessibility only to recognize the foreground app package and perform one requested swipe in Instagram or YouTube. AIR does not read screen content, record gestures, capture text, store or share accessibility data, or automatically plan actions. You can turn it off anytime.';
 export const PHONE_APPS=Object.freeze({
   spotify:'Spotify',instagram:'Instagram',youtube:'YouTube','youtube music':'YouTube Music',
   whatsapp:'WhatsApp',chrome:'Chrome','veylqon health':'VEYLQON Health',clock:'Clock',settings:'Settings'
@@ -83,19 +81,18 @@ export function parsePhoneCommand(raw){
   if(/^(?:play (?:the )?music|resume (?:the )?music|resume playback)$/.test(text))return {type:'media',action:'play'};
   if(/^(?:next (?:song|track)|skip (?:this |the )?(?:song|track))$/.test(text))return {type:'media',action:'next'};
   if(/^(?:previous (?:song|track)|go back (?:one |a )?(?:song|track))$/.test(text))return {type:'media',action:'previous'};
-  if(/^(?:next reel|next short|scroll down|scroll to (?:the )?next reel|scroll to (?:the )?next short|swipe up)$/.test(text))return {type:'scroll',direction:'forward'};
-  if(/^(?:previous reel|previous short|scroll up|swipe down)$/.test(text))return {type:'scroll',direction:'backward'};
+  if(/^(?:next reel|next short|scroll down|scroll to (?:the )?next reel|scroll to (?:the )?next short|swipe up)$/.test(text))return {type:'clarify',scope:'unavailable',message:'Scrolling other apps is not available in this version, sir.'};
+  if(/^(?:previous reel|previous short|scroll up|swipe down)$/.test(text))return {type:'clarify',scope:'unavailable',message:'Scrolling other apps is not available in this version, sir.'};
   return null;
 }
 export function isPhoneControlCommand(command){return typeof command==='string'?parsePhoneCommand(command)!==null:scopeForPhoneCommand(command)!==null;}
 export function scopeForPhoneCommand(c){
   if(!c||typeof c!=='object')return null;
-  if(c.type==='clarify'&&typeof c.message==='string'&&c.scope==='alarm')return 'alarm';
+  if(c.type==='clarify'&&typeof c.message==='string'&&['alarm','unavailable'].includes(c.scope))return 'alarm';
   if(c.type==='alarm'&&Number.isInteger(c.hour)&&c.hour>=0&&c.hour<=23&&Number.isInteger(c.minute)&&c.minute>=0&&c.minute<=59)return 'alarm';
   if(c.type==='timer'&&Number.isInteger(c.seconds)&&c.seconds>=1&&c.seconds<=86400)return 'alarm';
   if(c.type==='launch'&&Object.hasOwn(PHONE_APPS,c.app))return 'launch';
   if(c.type==='media'&&['pause','play','next','previous'].includes(c.action))return 'media';
-  if(c.type==='scroll'&&['forward','backward'].includes(c.direction))return 'scroll';
   if(c.type==='message'&&typeof c.recipient==='string'&&c.recipient.length>=1&&c.recipient.length<=80&&typeof c.body==='string'&&c.body.trim().length>0&&c.body.length<=500&&!/[\u0000-\u001f\u007f]/u.test(c.body)&&(!c.number||normalizePhoneNumber(c.number)))return 'message';
   return null;
 }

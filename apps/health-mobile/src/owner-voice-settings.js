@@ -23,7 +23,7 @@ const resultCopy={
     cancelled:'Cancelled.',not_enrolled:'Enroll your voice first.'
 };
 /** Shared settings view, account bound. Parent has already set the native account. */
-export default function OwnerVoiceSettings({account,stopWake,resumeWake,disabled=false,colors:{text='#eef1e8',muted='#c2cfc0',button='#526a58'}={}}){
+export default function OwnerVoiceSettings({account,stopWake,resumeWake,disabled=false,mandatory=false,colors:{text='#eef1e8',muted='#c2cfc0',button='#526a58'}={}}){
     const [status,setStatus]=useState(null),[step,setStep]=useState(0),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
     const alive=useRef(true),operation=useRef(false),latest=useRef(account);
     latest.current=account;
@@ -57,7 +57,7 @@ export default function OwnerVoiceSettings({account,stopWake,resumeWake,disabled
       <Text style={{color:text,fontSize:18,fontWeight:'700'}}>Owner voice (experimental)</Text>
       <Text style={{color:muted}}>Voice profiles are private to your signed-in account and this installation. AIR verifies the audio of each command, not merely the wake word. This is an experimental voice filter, not secure biometric authentication; recordings and synthetic voices may fool it. Protected actions still require device unlock and separate confirmations.</Text>
       {!account?<Text style={{color:muted}}>Connect a VEYLQON account before enrolling your own voice.</Text>:<>
-       <Text style={{color:text}}>{status?.enabled?'Owner voice required · unavailable or mismatched voices cannot run commands':'Owner voice not required'}</Text>
+       <Text style={{color:text}}>{status?.enabled?'Owner voice required · unavailable or mismatched voices cannot run commands':mandatory?'Voice commands blocked until you enroll and require your voice':'Owner voice not required'}</Text>
        {!status?.available?<><Text style={{color:muted}}>This standard release does not include the experimental model configuration. A separately labeled owner-test build is required.</Text>{status?.enabled&&Btn('Turn off owner voice requirement',()=>work(async()=>{if(!await consent('Turn off owner voice?','Other voices may be able to use granted commands. Confirm this change.'))return {status:'cancelled'};return bridge.setEnabled(account,false)}),busy)}</>:<>
         <Text style={{color:muted}}>Models: {status.packReady?'Verified pack installed':'Import the pinned local owner-model ZIP first.'} · Profile: {status.status==='enrolled'?'enrolled':status.status==='enrollment_invalid'?'invalid':'not enrolled'}</Text>
         {Btn('Import local owner model ZIP',()=>work(async()=>{if(!await consent('Import local models','Select the exact pinned owner-model ZIP you prepared from the public model sources. The app checks every file hash. Models stay on this device; no voice data is uploaded.'))return {status:'cancelled'};return bridge.selectModelPack(account)}),busy)}
@@ -68,11 +68,11 @@ export default function OwnerVoiceSettings({account,stopWake,resumeWake,disabled
           {Btn('Record this sample',async()=>{try{if(await bridge.recordEnrollmentStep(account,step)){setStep(0);setMessage('Listening / checking your sample…')}}catch(e){setMessage(e.message)}},false)}
         </View>}
         {busy&&Btn('Cancel owner voice setup',()=>bridge.cancelCapture(account).catch(()=>{}),false)}
-        {Btn(status.enabled?'Turn off owner voice requirement':'Require my voice for every spoken command',()=>work(async()=>{
+        {(!mandatory||!status.enabled)&&Btn(status.enabled?'Turn off owner voice requirement':'Require my voice for every spoken command',()=>work(async()=>{
             if(!await consent(status.enabled?'Turn off owner voice?':'Enable owner-only voice filter?',status.enabled?'Other voices may be able to use the already granted voice commands. Confirm this change.':'Each command will be matched to your local enrolled voice. Short or noisy speech may be rejected; copied voices may still match. If models or audio are unavailable, AIR will refuse voice commands rather than fall back. Continue?'))return {status:'cancelled'};
             return bridge.setEnabled(account,!status.enabled);
         }),busy||(!status.enabled&&status.status!=='enrolled'))}
-        {Btn('Delete my voice template',()=>work(async()=>{if(!await consent('Delete voice template?','This removes the encrypted local template. If owner voice is required, speech stays blocked until you re-enroll or explicitly disable it.'))return {status:'cancelled'};return bridge.revoke(account)}),busy||!['enrolled','enrollment_invalid'].includes(status.status))}
+        {Btn('Delete my voice template',()=>work(async()=>{if(!await consent('Delete voice template?','This removes the encrypted local template. If owner voice is required, speech stays blocked until you re-enroll; standard builds may explicitly disable it.'))return {status:'cancelled'};return bridge.revoke(account)}),busy||!['enrolled','enrollment_invalid'].includes(status.status))}
        </>}
       </>}
       {!!message&&<Text accessibilityLiveRegion="polite" style={{color:text}}>{message}</Text>}

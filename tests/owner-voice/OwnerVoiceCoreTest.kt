@@ -6,7 +6,8 @@ fun main() {
     check(!OwnerVoiceCore.quality(ShortArray(16000*4){32767}))
     val signal = ShortArray(16000*4){if(it%2==0) 1000 else -1000}
     check(OwnerVoiceCore.quality(signal))
-    check(!OwnerVoiceCore.quality(ShortArray(16000*11){1000}))
+    check(!OwnerVoiceCore.quality(ShortArray(16000*16){1000}))
+    check(OwnerVoiceCore.quality(ShortArray(16000*11){1000}))
     val a = FloatArray(16).apply { this[0]=1f }
     val b = FloatArray(16).apply { this[1]=1f }
     val c = FloatArray(16).apply { this[0]=0.9f;this[1]=0.1f }

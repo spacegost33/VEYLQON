@@ -26,6 +26,11 @@ export function uncertainVoice(results) {
 export const AIR_CONVERSATION_MAX_MS=120000;
 export const AIR_CONVERSATION_MAX_TURNS=8;
 export const AIR_CONVERSATION_IDLE_MS=15000;
+export const AIR_RECOGNITION_RETRIES=5;
+// An OEM recognizer may end immediately during microphone handoff, or time out
+// earlier than the conversational window. Retry only clean, transient outcomes.
+export function retryableVoiceEnd(reason){return ['no-speech','speech-timeout','busy','audio-capture','empty'].includes(reason)}
+
 export function startVoiceConversation(activation,initialTranscript='',now=Date.now()){
   if(!Number.isSafeInteger(activation)||activation<=0)return null;
   return {activation,capture:initialTranscript?0:1,turns:0,deadline:now+AIR_CONVERSATION_MAX_MS};

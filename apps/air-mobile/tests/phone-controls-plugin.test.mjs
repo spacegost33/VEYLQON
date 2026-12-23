@@ -6,7 +6,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import Module from 'node:module';
 const require=createRequire(import.meta.url);
-test('standalone plugin registers bounded phone controls and protected, optional accessibility service',async()=>{
+test('standalone plugin registers bounded phone controls with no accessibility service',async()=>{
  const dir=await mkdtemp(join(tmpdir(),'air-phone-plugin-'));
  const manifest={manifest:{application:[{}]}};
  const main={contents:'val packageList = PackageList(this).packages.apply {'};
@@ -24,21 +24,15 @@ test('standalone plugin registers bounded phone controls and protected, optional
    plugin({android:{package:'com.veylqon.air'}});
    plugin({android:{package:'com.veylqon.air'}});
    assert.deepEqual([...new Set(permissions)],['com.android.alarm.permission.SET_ALARM']);
-   const services=manifest.manifest.application[0].service;
-   assert.equal(services.length,1);
-   assert.equal(services[0].$['android:permission'],'android.permission.BIND_ACCESSIBILITY_SERVICE');
-   assert.equal(services[0]['intent-filter'][0].action[0].$['android:name'],'android.accessibilityservice.AccessibilityService');
+   assert.doesNotMatch(JSON.stringify(manifest),/BIND_ACCESSIBILITY_SERVICE|android.accessibilityservice.AccessibilityService|AirExplicitScrollService/);
    assert.equal(manifest.manifest.queries[0].package.length,7);
    assert.equal((main.contents.match(/add\(AirPhoneControlsPackage\(\)\)/g)||[]).length,1);
    const base=join(dir,'app/src/main');
-   const resources=await readFile(join(base,'res/xml/air_explicit_scroll_service.xml'),'utf8');
-   assert.match(resources,/android:canRetrieveWindowContent="false"/);
-   assert.match(resources,/android:isAccessibilityTool="false"/);
-   assert.match(resources,/android:canPerformGestures="true"/);
+   await assert.rejects(readFile(join(base,'res/xml/air_explicit_scroll_service.xml'),'utf8'),{code:'ENOENT'});
    const kotlin=await readFile(join(base,'java/com/veylqon/air/AirPhoneControls.kt'),'utf8');
    assert.match(kotlin,/class AirPhoneControlsPackage/);
    assert.match(kotlin,/fun executeBackground\(/);
    assert.match(kotlin,/Intent\.ACTION_SENDTO,Uri.fromParts\("smsto"/);
-   assert.doesNotMatch(kotlin,/SmsManager\.|rootInActiveWindow|getRootInActiveWindow|takeScreenshot\(/);
+   assert.doesNotMatch(kotlin,/AccessibilityService|dispatchGesture|openAccessibilitySettings|SmsManager\.|rootInActiveWindow|getRootInActiveWindow|takeScreenshot\(/);
  }finally{Module._load=loader;await rm(dir,{recursive:true,force:true});}
 });

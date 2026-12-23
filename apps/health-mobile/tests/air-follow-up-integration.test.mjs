@@ -130,3 +130,37 @@ test('owner voice capture returns only verified commands; mismatch never falls b
   r.update({autoToken:2});await r.flush();time.advance(25);await r.flush();assert.deepEqual(transcripts,['what time is it']);assert.equal(starts.length,0);
  }finally{r.close()}
 });
+
+test('early Android no-match or busy does not end conversation: retries same authorized turn, waits for real ready',async()=>{
+ const h=hooks(),time=timers(),rn=platform(),listeners=new Map(),starts=[],transcripts=[],idle=[],failures=[],ready=[];let state='inactive',gates=0,requests=0;
+ const rec={supportsOnDeviceRecognition:()=>true,isRecognitionAvailable:()=>true,getPermissionsAsync:async()=>({granted:true}),requestPermissionsAsync:async()=>{requests++;return {granted:true}},getStateAsync:async()=>state,start(opts){assert.equal(state,'inactive');state='recognizing';starts.push(opts)},abort(){state='inactive'}};
+ const events={ExpoSpeechRecognitionModule:rec,useSpeechRecognitionEvent(name,fn){h.react.useEffect(()=>{listeners.set(name,fn);return()=>{if(listeners.get(name)===fn)listeners.delete(name)}},[name,fn])}};
+ const Speech={getAvailableVoicesAsync:async()=>[],stop:async()=>{},speak(_text,o){o.onDone()}};
+ const Mic=component('air-voice.js',{'react':h.react,'react-native':rn,'expo-speech-recognition':events,'expo-speech':Speech,'./theme.mjs':theme,'./air-language.mjs':language,'./air-session-state.mjs':session},time).AirMic;
+ const r=h.render(Mic,{autoListen:true,autoToken:1,hideTrigger:true,wakeGreeting:'Hello, sir. I am here.',beforeListen:async()=>{gates++;return {offlineOnly:true}},onTranscript:text=>transcripts.push(text),onNoSpeech:()=>idle.push(true),onCaptureFailure:e=>failures.push(e),onReady:v=>ready.push(v)});
+ try{
+  await r.flush();time.advance(25);await r.flush();assert.equal(starts.length,0); // settle after TTS before opening actual mic
+  time.advance(300);await r.flush();assert.equal(starts.length,1);assert.equal(ready.at(-1),false);
+  listeners.get('error')({error:'busy'});state='inactive';listeners.get('end')();await r.flush();assert.deepEqual(idle,[]);assert.deepEqual(failures,[]);
+  time.advance(400);await r.flush();assert.equal(starts.length,2);listeners.get('start')();assert.equal(ready.at(-1),true);
+  listeners.get('error')({error:'no-speech'});state='inactive';listeners.get('end')();await r.flush();assert.equal(ready.at(-1),false);assert.deepEqual(idle,[]);
+  time.advance(650);await r.flush();assert.equal(starts.length,3);listeners.get('start')();listeners.get('result')({isFinal:true,results:[{transcript:'what time is it',confidence:.99}]});state='inactive';listeners.get('end')();await r.flush();
+  assert.deepEqual(transcripts,['what time is it']);assert.equal(gates,1);assert.equal(requests,0);assert.ok(starts.every(o=>o.requiresOnDeviceRecognition));assert.deepEqual(failures,[]);
+  r.update({autoToken:2,wakeGreeting:null});await r.flush();time.advance(25);await r.flush();assert.equal(starts.length,4);
+  listeners.get('error')({error:'language-not-supported'});state='inactive';listeners.get('end')();await r.flush();assert.match(failures.at(-1),/Speech language unavailable/);time.advance(15000);await r.flush();assert.equal(starts.length,4);
+ }finally{r.close()}
+});
+
+test('early failures retain the bounded idle window, and background cancels pending retry',async()=>{
+ const h=hooks(),time=timers(),rn=platform(),listeners=new Map(),starts=[],idle=[];let state='inactive';
+ const rec={supportsOnDeviceRecognition:()=>true,requestPermissionsAsync:async()=>({granted:true}),getStateAsync:async()=>state,start(){state='recognizing';starts.push(1)},abort(){state='inactive'}};
+ const events={ExpoSpeechRecognitionModule:rec,useSpeechRecognitionEvent(name,fn){h.react.useEffect(()=>{listeners.set(name,fn);return()=>{if(listeners.get(name)===fn)listeners.delete(name)}},[name,fn])}};
+ const Mic=component('air-voice.js',{'react':h.react,'react-native':rn,'expo-speech-recognition':events,'expo-speech':{stop:async()=>{}},'./theme.mjs':theme,'./air-language.mjs':language,'./air-session-state.mjs':session},time).AirMic;
+ const r=h.render(Mic,{autoListen:true,autoToken:1,hideTrigger:true,beforeListen:async()=>({offlineOnly:true}),onNoSpeech:()=>idle.push(true)});
+ try{
+  await r.flush();time.advance(25);await r.flush();
+  for(let i=0;i<=session.AIR_RECOGNITION_RETRIES;i++){state='inactive';listeners.get('error')({error:'speech-timeout'});listeners.get('end')();await r.flush();assert.equal(idle.length,0);time.advance(Math.min(1600,400+i*250));await r.flush()}
+  assert.equal(starts.length,1+session.AIR_RECOGNITION_RETRIES);time.advance(15000);await r.flush();assert.equal(idle.length,1);
+  r.update({autoToken:2});await r.flush();time.advance(25);await r.flush();let before=starts.length;state='inactive';listeners.get('error')({error:'busy'});listeners.get('end')();await r.flush();rn.AppState.change('background');await r.flush();time.advance(20000);await r.flush();assert.equal(starts.length,before);assert.equal(idle.length,1);
+ }finally{r.close()}
+});

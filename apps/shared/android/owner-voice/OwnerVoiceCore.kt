@@ -5,7 +5,7 @@ import kotlin.math.sqrt
 /** Prototype: no default production threshold. A held-out risk evaluation is required. */
 internal object OwnerVoiceCore {
     const val SAMPLE_RATE = 16000
-    const val MAX_SAMPLES = SAMPLE_RATE * 10
+    const val MAX_SAMPLES = SAMPLE_RATE * 15
     const val MIN_SPEECH_SAMPLES = SAMPLE_RATE * 3
     const val ENROLL_UTTERANCES = 3
     /** Energy gate only, not speaker matching or a VAD. Reject silence, clips and too-short utterances. */

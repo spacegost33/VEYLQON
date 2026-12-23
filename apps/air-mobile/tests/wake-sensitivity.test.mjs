@@ -31,3 +31,12 @@ test('owner research builds are explicit and standard source does not enable the
  assert.match(workflow,/air_owner_experimental:[\s\S]*default: false/);
  assert.match(workflow,/owner-experimental-signed-apk/);
 });
+
+test('standalone OwnerTest makes voice requirement mandatory and blocks unenrolled or guest commands',()=>{
+ const native=read('../native/AirWake.kt');
+ assert.match(native,/ownerRequired\(\):Boolean=OwnerVoiceBuildPolicy\.EXPERIMENTAL\|\|/);
+ assert.match(native,/account\.endsWith\("\|local-device"\)/);
+ assert.match(native,/if\(ownerRequired\(\)&&!verifiedOwner\)/);
+ assert.match(read('../App.js'),/build\.ownerTest!==false/);
+ assert.match(read('../../../.github/workflows/veylqon-air-android.yml'),/Unexpected accessibility service in AIR release/);
+});

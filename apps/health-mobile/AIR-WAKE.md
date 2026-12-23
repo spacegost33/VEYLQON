@@ -63,3 +63,5 @@ and correct permissions, verify each phrase separately, then say the next
 command after AIR's acknowledgment. Test denied permissions, revoked
 permissions, airplane mode, app interruption and recording recovery. A green
 bundle/native compile is not proof of actual phone microphone performance.
+
+A command turn retains a single bounded 15-second listening window. Transient early no-match, speech timeout, busy and audio-capture results retry locally rather than immediately minimizing AIR. Fatal speech/language/permission errors remain visible for setup; AIR never silently enables online speech.

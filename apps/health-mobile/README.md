@@ -1,7 +1,7 @@
-# VEYLQON Health — 1.33.1
+# VEYLQON Health — 1.33.2
 
 Android Health retains package ID com.novax.health and its original signing
-identity. Android voice update 1.33.1 preserves the server 1.33.0 configuration. Original production setup is in
+identity. Android voice update 1.33.2 preserves the server 1.33.0 configuration. Original production setup is in
 [VEYLQON 1.33.0](../../docs/VEYLQON-1.33.0-RELEASE.md). Health AIR listens
 only inside Health; the separate VEYLQON AIR APK provides phone-wide Silk.
 See [Health AIR setup](AIR-WAKE.md). After waking, AIR listens for follow-ups after each reply, ending after silence (15s), up to eight replies / two minutes, or “go to sleep.” Optional enhanced sensitivity may help brief phrases but can false-trigger. This is not owner-voice verification. Never create a new Health signing key
@@ -23,3 +23,5 @@ From repo root: `cd apps/health-mobile`, `npm install`, `npx expo install --fix`
 6. Once tested, publish Health APK separately on GitHub Releases; keep Health web download disabled until actual public release exists. Do not modify Life OS download URL.
 
 Tests: `npm test` uses Node's test runner and needs no native libraries. JS/JSX transpilation and logic tests do not verify SDK/Gradle compilation or device behavior.
+
+A command turn retains a single bounded 15-second listening window. Transient early no-match, speech timeout, busy and audio-capture results retry locally rather than immediately minimizing AIR. Fatal speech/language/permission errors remain visible for setup; AIR never silently enables online speech.
