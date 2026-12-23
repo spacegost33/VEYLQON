@@ -36,7 +36,7 @@ class AirWakeModule(private val ctx:ReactApplicationContext):ReactContextBaseJav
     @ReactMethod fun status(promise:Promise) { promise.resolve(if(WakeSession.active) WakeSession.mode else "off") }
     @ReactMethod fun start(mode:String,promise:Promise) {
         if(mode!="in_app"&&mode!="background"){promise.reject("MODE","Invalid wake mode");return}
-        if(!WakeSession.visible||currentActivity==null){promise.reject("VISIBLE","Open Health to enable AIR wake");return}
+        if(!WakeSession.visible||ctx.currentActivity==null){promise.reject("VISIBLE","Open Health to enable AIR wake");return}
         if(ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){promise.reject("MIC","Allow microphone first");return}
         if(Build.VERSION.SDK_INT>=33&&ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED){promise.reject("NOTICE","Allow notifications so microphone activity is always visible");return}
         if(WakeSession.active||WakeSession.mode!="off"){promise.reject("BUSY","Stop the current wake session first");return}
