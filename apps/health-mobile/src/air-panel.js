@@ -10,6 +10,8 @@ import {interpretAirOnDevice} from './air-offline';
 import {airPermissionKey,airPermissionRecord,updateAirPermission} from './air-permissions.mjs';
 import {AirMic,speakAir,stopAirSpeech,downloadOfflineSpeech} from './air-voice';
 import {AirWakeSettings,setAirWakeSpeechLanguage} from './air-wake';
+import Lumen from './lumen';
+import {lumenPhase,lumenGreeting} from './lumen-state.mjs';
 import {wakeReady,automaticMic} from './air-session-state.mjs';
 const db=SQLite.openDatabaseSync('veylqon-air-permissions.db');
 db.execSync('CREATE TABLE IF NOT EXISTS grants(owner TEXT PRIMARY KEY, settings TEXT NOT NULL); CREATE TABLE IF NOT EXISTS speech_language(owner TEXT PRIMARY KEY, value TEXT NOT NULL)');
@@ -24,7 +26,7 @@ export default function AirPanel({account,origin,handlers,close,request,openMode
  const key=airPermissionKey(origin,account);
  const [grants,setGrants]=useState(()=>readGrants(key)),grantRef=useRef(grants);
  const temporary=useRef(new Set());
- const [minimized,setMinimized]=useState(false),[speaking,setSpeaking]=useState(false),[appActive,setAppActive]=useState(AppState.currentState==='active');
+ const [minimized,setMinimized]=useState(false),[greeting,setGreeting]=useState(false),[speaking,setSpeaking]=useState(false),[appActive,setAppActive]=useState(AppState.currentState==='active');
  const [text,setText]=useState(''),[message,setMessage]=useState(''),[turns,setTurns]=useState([]),[busy,setBusy]=useState(false),[listening,setListening]=useState(false);
  const [language,setLanguage]=useState(()=>{try{const v=db.getFirstSync('SELECT value FROM speech_language WHERE owner=?',key)?.value;return ['en','kn','hi'].includes(v)?v:'en'}catch{return 'en'}}),[available,setAvailable]=useState(false),[chatAvailable,setChatAvailable]=useState(false),[settings,setSettings]=useState(false);
  const epoch=useRef(0),heardTurn=useRef(null),replySerial=useRef(0);
@@ -55,7 +57,7 @@ export default function AirPanel({account,origin,handlers,close,request,openMode
    request('/api/ai/providers').then(list=>{if(live.current){const provider=Array.isArray(list)&&list.find(p=>p.available&&p.id==='veylqon');setAvailable(!!provider);setChatAvailable(provider?.chatAvailable===true)}}).catch(()=>{});
    const sub=AppState.addEventListener('change',state=>{
      setAppActive(state==='active');
-     if(state!=='active') {setMinimized(true);epoch.current++;replySerial.current++;setSpeaking(false);stopAirSpeech();inference.current?.abort();temporary.current.clear();if(pending.current)resolveDialog(false)}
+     if(state!=='active') {setMinimized(true);epoch.current++;replySerial.current++;setSpeaking(false);setGreeting(false);stopAirSpeech();inference.current?.abort();temporary.current.clear();if(pending.current)resolveDialog(false)}
    });
    return()=>{live.current=false;epoch.current++;inference.current?.abort();sub.remove();pending.current?.(false);pending.current=null;temporary.current.clear();stopAirSpeech()};
  },[]);
@@ -74,7 +76,7 @@ export default function AirPanel({account,origin,handlers,close,request,openMode
  }
  useEffect(()=>{setAirWakeSpeechLanguage(account,language).catch(()=>{})},[account,language]);
  useEffect(()=>{setMinimized(false)},[expandSignal,activation]);
- useEffect(()=>{onWakeReady?.(wakeReady({minimized,busy,listening,speaking,settings,dialog}));},[minimized,busy,listening,speaking,settings,dialog]);
+ useEffect(()=>{onWakeReady?.(wakeReady({minimized,busy,listening,speaking:speaking||greeting,settings,dialog}));},[minimized,busy,listening,speaking,greeting,settings,dialog]);
  useEffect(()=>{const back=BackHandler.addEventListener('hardwareBackPress',()=>{if(dialog){resolveDialog(false);return true}if(settings){if(!setupBusy)setSettings(false);return true}if(!minimized){setMinimized(true);return true}return false});return()=>back.remove()},[dialog,settings,minimized,setupBusy]);
  useEffect(()=>{if(appActive&&initialTranscript&&activation>0&&heardTurn.current!==activation&&!inFlight.current){heardTurn.current=activation;run(initialTranscript,true)}},[activation,initialTranscript,appActive]);
  async function run(raw,fromBackground=false){
@@ -135,20 +137,21 @@ export default function AirPanel({account,origin,handlers,close,request,openMode
    const offlineOnly=!allowed('networkSpeech');temporary.current.delete('networkSpeech');return {offlineOnly};
  }
  useEffect(()=>{if(minimized)Keyboard.dismiss()},[minimized]);
- const S=styles(),status=listening?'Listening…':busy?'Thinking…':speaking?'Speaking…':'Ready to help';
+ const S=styles(),status=greeting?'I’m here…':listening?'Listening…':busy?'Thinking…':speaking?'Speaking…':minimized?'AIR resting':'Ready to help';
+ const character=lumenPhase({minimized,listening,busy,speaking,greeting,dialog:!!dialog});
  const btn=(label,fn,primary=false,disabled=false)=><Pressable accessibilityRole="button" disabled={disabled} onPress={fn} style={[S.button,primary&&S.primary,disabled&&{opacity:.5}]}><Text style={primary?S.primaryText:S.text}>{label}</Text></Pressable>;
  return <View pointerEvents="box-none" style={S.overlay}>
   <View pointerEvents={minimized?'none':'auto'} importantForAccessibility={minimized?'no-hide-descendants':'auto'} style={[S.window,minimized&&S.hidden]}>
-   <View style={[S.row,S.header]}><View style={S.row}><View style={[S.orb,listening&&S.orbActive]}><Ionicons name={listening?'mic':'sparkles-outline'} size={22} color={mineralPaint('#E7EFF0','color')}/></View><View><Text style={S.title}>AIR</Text><Text accessibilityLiveRegion="polite" style={S.eyebrow}>{status}</Text></View></View><View style={S.row}><Pressable accessibilityRole="button" accessibilityLabel="Minimize AIR" onPress={()=>setMinimized(true)} style={S.button}><Ionicons name="remove" size={22} color={mineralPaint('#E7EFF0','color')}/></Pressable><Pressable accessibilityRole="button" accessibilityLabel="End AIR conversation" accessibilityState={{disabled:busy}} disabled={busy} onPress={close} style={[S.button,busy&&{opacity:.55}]}><Ionicons name="close" size={22} color={mineralPaint('#E7EFF0','color')}/></Pressable></View></View>
+   <View style={[S.row,S.header]}><View style={S.row}>{!minimized&&<Lumen phase={character} size={68} wakeKey={activation}/>}<View><Text style={S.title}>AIR</Text><Text accessibilityLiveRegion="polite" style={S.eyebrow}>{status}</Text></View></View><View style={S.row}><Pressable accessibilityRole="button" accessibilityLabel="Minimize AIR" onPress={()=>setMinimized(true)} style={S.button}><Ionicons name="remove" size={22} color={mineralPaint('#E7EFF0','color')}/></Pressable><Pressable accessibilityRole="button" accessibilityLabel="End AIR conversation" accessibilityState={{disabled:busy}} disabled={busy} onPress={close} style={[S.button,busy&&{opacity:.55}]}><Ionicons name="close" size={22} color={mineralPaint('#E7EFF0','color')}/></Pressable></View></View>
   <ScrollView style={{maxHeight:275,width:'100%'}} contentContainerStyle={S.sheet} keyboardShouldPersistTaps="handled">
    <View style={S.row}><Text style={[S.badge,{flex:1}]}>{chatAvailable?'VEYLQON online + offline':available?'Offline-first · VEYLQON connected':'Offline-first'}</Text>{btn('Permissions',()=>setSettings(true),false,busy||listening||speaking)}</View>
    {turns.length>1&&turns.slice(0,-1).slice(-2).map((turn,i)=><View key={i} style={S.earlier}><Text style={S.badge}>YOU · {turn.request}</Text><Text style={S.muted}>{turn.reply}</Text></View>)}
    {!!message&&<View style={S.reply}><Text style={S.eyebrow}>AIR RESPONSE</Text><Text accessibilityLiveRegion="polite" style={S.replyText}>{message}</Text></View>}
-   <AirMic key={activation} autoListen={automaticMic(activation,initialTranscript)} language={language} disabled={busy||speaking||!!dialog||settings} beforeListen={beforeListen} onListening={setListening} onNoSpeech={()=>{if(activation>0&&!inFlight.current&&live.current)setMinimized(true)}} onTranscript={(transcript,metadata)=>run(transcript,metadata?.uncertain===true)}/>
+   <AirMic key={activation} autoListen={automaticMic(activation,initialTranscript)} wakeGreeting={automaticMic(activation,initialTranscript)?lumenGreeting(language):null} onGreeting={setGreeting} language={language} disabled={busy||speaking||!!dialog||settings} beforeListen={beforeListen} onListening={setListening} onNoSpeech={()=>{if(activation>0&&!inFlight.current&&live.current)setMinimized(true)}} onTranscript={(transcript,metadata)=>run(transcript,metadata?.uncertain===true)}/>
    <View style={S.row}><TextInput accessibilityLabel="Type an AIR command" style={S.input} placeholder="Ask AIR anything" placeholderTextColor={mineralPaint('#ADC2D4','color')} value={text} onChangeText={setText} maxLength={1200} editable={!busy&&!listening&&!speaking} onSubmitEditing={()=>{if(!listening&&!speaking)run(text)}}/>{btn('Send',()=>run(text),true,busy||listening||speaking||!text.trim())}</View>
    <View style={S.row}>{btn('Record my run',()=>run('record my run'),false,busy||listening||speaking)}{btn('Open coach',()=>run('open coach'),false,busy||listening||speaking)}</View>
   </ScrollView></View>
-  {minimized&&!(settings||dialog)&&<Pressable accessibilityRole="button" accessibilityLabel={'Expand AIR, '+status} onPress={()=>{onWakeReady?.(false);setMinimized(false)}} style={S.bubble}><Ionicons name={listening?'mic':busy?'hourglass-outline':speaking?'volume-high':'sparkles-outline'} size={24} color={mineralPaint('#E7EFF0','color')}/><View><Text style={S.bubbleTitle}>AIR</Text><Text style={S.badge}>{status}</Text></View></Pressable>}
+  {minimized&&!(settings||dialog)&&<Pressable accessibilityRole="button" accessibilityLabel={'Expand AIR, '+status} onPress={()=>{onWakeReady?.(false);setMinimized(false)}} style={S.bubble}><Lumen phase={character} size={68}/><View><Text style={S.bubbleTitle}>AIR</Text><Text style={S.badge}>{status}</Text></View></Pressable>}
   {(settings||dialog)&&<View style={S.shade} accessibilityViewIsModal><ScrollView style={{maxHeight:'85%',width:'100%'}} contentContainerStyle={S.permission}>
    {dialog?<><Text style={S.eyebrow}>{dialog.kind==='permission'?'AIR PERMISSION':'AIR ACTION'}</Text><Text style={S.heading}>{dialog.title}</Text><Text style={S.text}>{dialog.details}</Text>
     {dialog.kind==='permission'?<>{btn('Allow and remember',()=>resolveDialog('always'),true)}{btn('Allow this time',()=>resolveDialog('once'))}{btn('Not now',()=>resolveDialog(false))}</>:<>{dialogVoiceReady&&<AirMic label="Say confirm or cancel" autoListen language={language} beforeListen={()=>({offlineOnly:!grantRef.current.networkSpeech})} onTranscript={confirmVoice}/>} {!!dialogHint&&<Text style={S.muted}>{dialogHint}</Text>}{btn('Confirm',()=>resolveDialog(true),true)}{btn('Cancel',()=>resolveDialog(false))}</>}
@@ -169,7 +172,7 @@ const styles=mineralObject(()=>(StyleSheet.create({
  window:{alignSelf:'stretch',borderRadius:22,elevation:12,shadowOpacity:.2,shadowRadius:12,backgroundColor:mineralPaint('#101B30','background'),borderWidth:1,borderColor:mineralPaint('#6F9C98','border'),overflow:'hidden'},
  header:{paddingHorizontal:14,paddingVertical:10,borderBottomWidth:1,borderBottomColor:mineralPaint('#407287','border')},
  hidden:{position:'absolute',opacity:0,width:1,height:1,overflow:'hidden',bottom:0,right:0},
- bubble:{alignSelf:'flex-end',flexDirection:'row',gap:10,alignItems:'center',padding:12,minHeight:55,borderRadius:28,backgroundColor:mineralPaint('#346B68','background'),borderWidth:1,borderColor:mineralPaint('#6F9C98','border'),elevation:8},
+ bubble:{alignSelf:'flex-end',flexDirection:'row',gap:10,alignItems:'center',paddingHorizontal:10,paddingVertical:2,minHeight:70,borderRadius:28,backgroundColor:mineralPaint('#346B68','background'),borderWidth:1,borderColor:mineralPaint('#6F9C98','border'),elevation:8},
  bubbleTitle:{fontSize:15,fontWeight:'900',color:mineralPaint('#E7EFF0','color')},
  sheet:{padding:14,gap:10},
  row:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8},

@@ -21,6 +21,8 @@ module.exports=config=>{
    const libs=path.join(c.modRequest.platformProjectRoot,'app/libs');fs.mkdirSync(libs,{recursive:true});fs.copyFileSync(path.join(src,'sherpa-onnx.aar'),path.join(libs,'sherpa-onnx.aar'));
    const dst=path.join(c.modRequest.platformProjectRoot,'app/src/main/assets/air-kws');fs.mkdirSync(dst,{recursive:true});
    for(const f of files.slice(1))fs.copyFileSync(path.join(src,f),path.join(dst,f));
+   const lumenDir=path.join(c.modRequest.platformProjectRoot,'app/src/main/assets/air-lumen');fs.mkdirSync(lumenDir,{recursive:true});
+   for(let i=0;i<=8;i++){const f='lumen_'+String(i).padStart(2,'0')+'.png';fs.copyFileSync(path.join(__dirname,'assets/lumen',f),path.join(lumenDir,f));}
    if(!c.modResults.contents.includes('libs/sherpa-onnx.aar'))c.modResults.contents+=`
 // AIR optional keyword JNI uses only libonnxruntime and libsherpa-onnx-jni.
 // Inspected official ARM64 DT_NEEDED dependencies; no C API libraries needed.

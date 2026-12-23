@@ -1,8 +1,12 @@
 package com.novax.health
 
+import android.animation.ValueAnimator
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.widget.ImageView
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
@@ -29,20 +33,63 @@ internal class AirWakeOverlay(private val context:Context,private val onTap:()->
     private val manager=context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
     private var root:LinearLayout?=null
     private var caption:TextView?=null
+    private var lumen:ImageView?=null
+    private val main=Handler(Looper.getMainLooper())
+    private var bitmaps:List<Bitmap?>?=null
+    private var frame=0
+    private var visualPhase="rest"
+    private var compactMode:Boolean?=null
+    private var animator:Runnable?=null
+    private fun animate(phase:String){
+        if(visualPhase==phase&&animator!=null)return
+        animator?.let{main.removeCallbacks(it)};animator=null
+        visualPhase=phase
+        val image=lumen?:return
+        val images=bitmaps?:return
+        val target=if(phase=="rest")0 else 6
+        if(Build.VERSION.SDK_INT>=26&&!ValueAnimator.areAnimatorsEnabled()){
+            frame=target;image.setImageBitmap(images.getOrNull(if(phase=="thinking")8 else target))
+            animator=Runnable{};return
+        }
+        var mouth=false
+        val step=object:Runnable{
+            override fun run(){
+                if(lumen!==image||visualPhase!=phase)return
+                if(frame!=target)frame+=if(target>frame)1 else -1
+                val index=if(frame==6&&phase=="speaking"&&mouth)7 else if(frame==6&&phase=="thinking")8 else frame
+                image.setImageBitmap(images.getOrNull(index))
+                mouth=!mouth
+                if(frame!=target||phase=="speaking")main.postDelayed(this,if(frame==target)160L else 44L)
+                // Keep the token so a periodic status update won't restart it.
+            }
+        }
+        animator=step;step.run()
+    }
+    private fun phaseOf(phase:String)=when(phase){
+        "greeting","reply"->"speaking"
+        "release","command"->"listening"
+        "handoff"->"thinking"
+        else->"rest"
+    }
     private var savedX:Int?=null
     private var savedY:Int?=null
     private fun dp(n:Int)=(n*context.resources.displayMetrics.density).toInt()
     private fun chip(color:Int)=GradientDrawable().apply{setColor(color);cornerRadius=dp(22).toFloat();setStroke(dp(1),Color.rgb(137,171,174))}
     fun visible():Boolean=root?.let{it.isAttachedToWindow&&it.isShown&&it.windowVisibility==View.VISIBLE}==true
-    fun show(label:String):Boolean{
+    fun show(label:String,phase:String):Boolean{
         if(Build.VERSION.SDK_INT<26||!Settings.canDrawOverlays(context)){hide();return false}
         if(root==null)try{
             val row=LinearLayout(context).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL;background=chip(Color.rgb(25,43,45));setPadding(dp(7),dp(4),dp(7),dp(4))}
             val text=TextView(context).apply{
                 setTextColor(Color.rgb(231,239,240));textSize=12f;gravity=Gravity.CENTER_VERTICAL;setPadding(dp(9),0,dp(7),0);maxWidth=dp(180);minHeight=dp(44);contentDescription="AIR, tap to speak or continue";isClickable=true;setOnClickListener{onTap()}
             }
+            if(bitmaps==null)bitmaps=(0..8).map{index->
+                try{context.assets.open("air-lumen/lumen_%02d.png".format(Locale.ROOT,index)).use{BitmapFactory.decodeStream(it)}}catch(_:Exception){null}
+            }
+            val mascot=ImageView(context).apply{scaleType=ImageView.ScaleType.FIT_CENTER;importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_YES;contentDescription="AIR floating companion, tap to speak";setImageBitmap(bitmaps?.getOrNull(0))}
+            if(bitmaps?.getOrNull(0)!=null)row.addView(mascot,LinearLayout.LayoutParams(dp(76),dp(76)))
             row.addView(text)
-            val off=TextView(context).apply{text="×";setTextColor(Color.rgb(231,239,240));textSize=24f;gravity=Gravity.CENTER;minWidth=dp(44);minHeight=dp(44);contentDescription="Turn off AIR wake";isClickable=true;setOnClickListener{onOff()}}
+            val off=TextView(context).apply{text="×";setTextColor(Color.rgb(231,239,240));textSize=24f;gravity=Gravity.CENTER;minWidth=dp(44);minHeight=dp(44);contentDescription="Turn off AIR wake";isClickable=true;background=chip(Color.rgb(25,43,45));setOnClickListener{onOff()}}
             row.addView(off)
             val params=WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT,WindowManager.LayoutParams.WRAP_CONTENT,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,PixelFormat.TRANSLUCENT)
             params.gravity=Gravity.TOP or Gravity.START
@@ -58,7 +105,7 @@ internal class AirWakeOverlay(private val context:Context,private val onTap:()->
             }
             var initialX=0;var initialY=0;var downX=0f;var downY=0f;var dragging=false
             val slop=ViewConfiguration.get(context).scaledTouchSlop
-            text.setOnTouchListener{view,event->
+            val dragListener=View.OnTouchListener{view,event->
                 when(event.actionMasked){
                     MotionEvent.ACTION_DOWN->{initialX=params.x;initialY=params.y;downX=event.rawX;downY=event.rawY;dragging=false;true}
                     MotionEvent.ACTION_MOVE->{
@@ -72,11 +119,20 @@ internal class AirWakeOverlay(private val context:Context,private val onTap:()->
                     else->true
                 }
             }
+            text.setOnTouchListener(dragListener)
+            mascot.isClickable=true;mascot.setOnClickListener{onTap()};mascot.setOnTouchListener(dragListener)
             manager.addView(row,params)
-            root=row;caption=text
+            root=row;caption=text;lumen=mascot;frame=0;visualPhase="rest"
             row.post{if(root===row)relocate(savedX?:maxOf(dp(4),metrics.widthPixels-row.width-dp(8)),savedY?:params.y)}
         }catch(_:Exception){hide();return false}
         caption?.text=label.take(90)
+        // At rest show the character itself instead of a wide text pill.
+        // Keep the explicit stop affordance and accessible status available.
+        val compact=phase=="wake"&&bitmaps?.getOrNull(0)!=null
+        caption?.visibility=if(compact)View.GONE else View.VISIBLE
+        lumen?.contentDescription=label.take(90)+", tap to speak or drag"
+        if(compactMode!=compact){compactMode=compact;root?.background=if(compact)null else chip(Color.rgb(25,43,45))}
+        animate(phaseOf(phase))
         root?.let{row->
             val params=row.layoutParams as? WindowManager.LayoutParams
             if(params!=null&&row.width>0&&row.height>0){
@@ -88,7 +144,7 @@ internal class AirWakeOverlay(private val context:Context,private val onTap:()->
         }
         return visible()
     }
-    fun hide(){val old=root;root=null;caption=null;if(old!=null)try{manager.removeViewImmediate(old)}catch(_:Exception){}}
+    fun hide(){animator?.let{main.removeCallbacks(it)};animator=null;lumen=null;compactMode=null;val old=root;root=null;caption=null;if(old!=null)try{manager.removeViewImmediate(old)}catch(_:Exception){}}
 }
 
 internal class AirWakeSpeech(private val context:Context){
@@ -148,31 +204,51 @@ internal class AirWakeSpeech(private val context:Context){
 internal class AirWakeLocalVoice(private val context:Context){
     private val main=Handler(Looper.getMainLooper())
     private var tts:TextToSpeech?=null
+    private var ready=false
+    private var generation=0
     private var done:((Boolean)->Unit)?=null
+    private var pending:Runnable?=null
     private var timeout:Runnable?=null
-    fun speak(text:String,finished:(Boolean)->Unit){
-        stop();done=finished
-        val deadline=Runnable{finish(false)}
-        timeout=deadline;main.postDelayed(deadline,8000L)
-        try {
+    // Initialize before wake so acknowledgment does not pay the cold-start cost.
+    fun prepare(){
+        if(tts!=null)return
+        try{
             tts=TextToSpeech(context){status->main.post{
-                val engine=tts?:return@post
-                if(status!=TextToSpeech.SUCCESS){finish(false);return@post}
-                try{
-                    val voice=engine.voices?.filter{!it.isNetworkConnectionRequired&&it.locale.language=="en"}?.sortedByDescending{it.locale.country=="IN"}?.firstOrNull()
-                    if(voice==null||engine.setVoice(voice)!=TextToSpeech.SUCCESS){finish(false);return@post}
-                    engine.setOnUtteranceProgressListener(object:UtteranceProgressListener(){
-                        override fun onStart(utteranceId:String?){}
-                        override fun onDone(utteranceId:String?){main.post{finish(true)}}
-                        override fun onError(utteranceId:String?){main.post{finish(false)}}
-                    })
-                    if(engine.speak(text,TextToSpeech.QUEUE_FLUSH,null,"air-clock")!=TextToSpeech.SUCCESS)finish(false)
-                }catch(_:Exception){finish(false)}
+                if(tts==null)return@post
+                ready=status==TextToSpeech.SUCCESS
+                if(ready)pending?.run() else finish(generation,false)
             }}
-        }catch(_:Exception){finish(false)}
+        }catch(_:Exception){ready=false}
     }
-    private fun finish(ok:Boolean){val cb=done;stop();cb?.invoke(ok)}
-    fun stop(){done=null;timeout?.let{main.removeCallbacks(it)};timeout=null;val engine=tts;tts=null;try{engine?.stop();engine?.shutdown()}catch(_:Exception){}}
+    fun speak(text:String,locale:String="en-IN",limit:Long=8000L,finished:(Boolean)->Unit){
+        stop();val token=generation;done=finished
+        val deadline=Runnable{finish(token,false)}
+        timeout=deadline;main.postDelayed(deadline,limit)
+        val request=Runnable{
+            pending=null
+            if(token!=generation)return@Runnable
+            val engine=tts
+            if(engine==null||!ready){finish(token,false);return@Runnable}
+            try{
+                val language=Locale.forLanguageTag(locale)
+                val voice=engine.voices?.filter{!it.isNetworkConnectionRequired&&it.locale.language==language.language}
+                    ?.sortedByDescending{it.locale.country==language.country}?.firstOrNull()
+                if(voice==null||engine.setVoice(voice)!=TextToSpeech.SUCCESS){finish(token,false);return@Runnable}
+                engine.setOnUtteranceProgressListener(object:UtteranceProgressListener(){
+                    override fun onStart(utteranceId:String?){}
+                    override fun onDone(utteranceId:String?){if(utteranceId=="air-$token")main.post{finish(token,true)}}
+                    override fun onError(utteranceId:String?){if(utteranceId=="air-$token")main.post{finish(token,false)}}
+                })
+                if(engine.speak(text,TextToSpeech.QUEUE_FLUSH,null,"air-$token")!=TextToSpeech.SUCCESS)finish(token,false)
+            }catch(_:Exception){finish(token,false)}
+        }
+        pending=request
+        prepare()
+        if(ready)request.run()
+    }
+    private fun finish(token:Int,ok:Boolean){if(token!=generation)return;val cb=done;stop();cb?.invoke(ok)}
+    fun stop(){generation++;done=null;pending=null;timeout?.let{main.removeCallbacks(it)};timeout=null;try{tts?.stop()}catch(_:Exception){}}
+    fun destroy(){stop();val engine=tts;tts=null;ready=false;try{engine?.shutdown()}catch(_:Exception){}}
 }
 
 internal fun airLocalClockAnswer(raw:String):String?{

@@ -37,3 +37,28 @@ Verified asset sizes: approximately 5 MB model files, 46 MB AAR (all ABIs), appr
 - Verify no alert/action starts workout or changes plans before the independent service permissions.
 
 References: Android docs for microphone foreground services https://developer.android.com/develop/background-work/services/fgs/service-types ; restrictions https://developer.android.com/develop/background-work/services/fgs/restrictions-bg-start ; Sherpa ONNX KWS https://k2-fsa.github.io/sherpa/onnx/kws/index.html ; AAR release https://github.com/k2-fsa/sherpa-onnx/releases/tag/v1.12.34 ; models https://github.com/k2-fsa/sherpa-onnx/releases/tag/kws-models .
+
+## Lumen companion — approved Silk design
+The character uses the approved 02 Silk visual: flowing, interlocking satin-silver
+ribbons, a curly sweeping top feather, and the pale sage core. At rest the
+ribbons wrap the face like a blanket, then unfurl around the same face. The
+actual device assets are nine transparent 256px sprites derived from the
+approved design's image-generated animation atlas (not a simplified live 3D
+mesh). The atlas is supplied in the upgrade ZIP; scripts/slice-silk.sh reproduces
+the runtime textures. This lightweight approach avoids a continuous 3D renderer.
+The wrapped feather cloak is the resting state, not proof that the microphone is on.
+The in-app resting companion and Android external overlay are draggable.
+On actual Hey AIR / Hello AIR activation the curved feather cloak opens over ~260 ms.
+AIR says a short acknowledgment in the selected language, then listens; the
+external path uses offline TTS and its listening cue. If offline TTS is absent
+or slow, the acknowledgment times out after 1.8 seconds and capture proceeds.
+Wait for the listening indicator/cue. Do not speak during the greeting; this
+prevents AIR from transcribing its own voice. Continuous same-breath recognition
+is still not guaranteed on Android. A microphone permission prompt can precede
+the greeting on first use. Thinking and speaking use separate expression frames;
+the feather cloak closes when the conversation is minimized and idle. Reduced motion
+disables transition animation. No new permission, model download, or network
+call is required for the character itself. The external overlay still needs
+explicit wake and display-over-other-apps permission, offline speech support and
+a running microphone foreground service. Wake and overlay behavior need testing
+on the actual phone.

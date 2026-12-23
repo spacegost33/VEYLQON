@@ -8,14 +8,14 @@ import * as Speech from 'expo-speech';
 
 export const airVoiceSupported = Platform.OS === 'android';
 let speechGeneration=0,recognitionOwner=null;
-export function speakAir(text,language=detectAirLanguage(text||'','auto')) {
+export function speakAir(text,language=detectAirLanguage(text||'','auto'),limit=45000) {
     if (!airVoiceSupported || AppState.currentState !== 'active' || !text) return Promise.resolve(false);
     const generation=++speechGeneration;
     const speech=String(text).slice(0,3200).replace(/[*#`]/g,'');
     return new Promise(resolve=>{
         let settled=false;
         const done=ok=>{if(settled)return;settled=true;clearTimeout(timer);resolve(ok)};
-        const timer=setTimeout(()=>done(false),45000);
+        const timer=setTimeout(()=>{if(speechGeneration===generation){speechGeneration++;Speech.stop().catch(()=>{})}done(false)},limit);
         Speech.stop().then(()=>{
             if(speechGeneration!==generation||AppState.currentState!=='active'){done(false);return}
             Speech.speak(speech,{rate:0.94,language:airLanguages[language]||'en-IN',onDone:()=>done(true),onStopped:()=>done(false),onError:()=>done(false)});
@@ -39,16 +39,17 @@ async function mixedOptions(language,offlineOnly){
         return {androidRecognitionServicePackage:service,androidIntentOptions:{EXTRA_ENABLE_LANGUAGE_SWITCH:'balanced',EXTRA_LANGUAGE_SWITCH_ALLOWED_LANGUAGES:locales}};
     }catch{return {}}
 }
-export function AirMic({label='Tap to speak', disabled, onTranscript, onListening, language='en',autoListen=false,beforeListen,onNoSpeech}) {
+export function AirMic({label='Tap to speak', disabled, onTranscript, onListening, language='en',autoListen=false,beforeListen,onNoSpeech,wakeGreeting,onGreeting}) {
     const [phase,setPhase]=useState('idle'),[error,setError]=useState('');
     const current=useRef(null),alive=useRef(true),timeout=useRef(null);
+    const greetingCallback=useRef(onGreeting);greetingCallback.current=onGreeting;
     const callback=useRef(onTranscript), listening=useRef(onListening), gate=useRef(beforeListen),idle=useRef(onNoSpeech);
     callback.current=onTranscript; listening.current=onListening; gate.current=beforeListen;idle.current=onNoSpeech;
     function clear() {
         clearTimeout(timeout.current);
         if(recognitionOwner===current.current)recognitionOwner=null;
         current.current=null;
-        if(alive.current){setPhase('idle');listening.current?.(false);}
+        if(alive.current){setPhase('idle');listening.current?.(false);greetingCallback.current?.(false);}
     }
     function abort() {
         const capture=current.current;
@@ -58,13 +59,13 @@ export function AirMic({label='Tap to speak', disabled, onTranscript, onListenin
     useEffect(()=>{
         alive.current=true;
         const sub=AppState.addEventListener('change',state=>{
-            if(state!=='active'&&current.current?.started)abort();
+            if(state!=='active'&&current.current){stopAirSpeech();abort();}
         });
         return ()=>{
-            alive.current=false;sub.remove();abort();
+            alive.current=false;sub.remove();if(current.current&&!current.current.started)stopAirSpeech();abort();
         };
     },[]);
-    useEffect(()=>{if(autoListen&&airVoiceSupported){const t=setTimeout(()=>listen(),350);return()=>clearTimeout(t);}},[]);
+    useEffect(()=>{if(autoListen&&airVoiceSupported){const t=setTimeout(()=>listen(true),50);return()=>clearTimeout(t);}},[]);
     useSpeechRecognitionEvent('result',event=>{
         if(current.current?.started&&event.isFinal){current.current.text=event.results[0]?.transcript?.trim()||'';current.current.uncertain=uncertainVoice(event.results);}
     });
@@ -84,7 +85,7 @@ export function AirMic({label='Tap to speak', disabled, onTranscript, onListenin
         if(item.text)callback.current(item.text,{uncertain:item.uncertain===true});
         else {setError('No speech heard. Tap to try again.');idle.current?.();}
     });
-    async function listen(){
+    async function listen(fromWake=false){
         if(phase==='listening'){abort();return;}
         if(disabled||current.current)return;
         if(recognitionOwner){setError('Another AIR voice turn is active. Wait for it to finish.');return;}
@@ -108,6 +109,13 @@ export function AirMic({label='Tap to speak', disabled, onTranscript, onListenin
             for(let attempt=0;autoListen&&state!=='inactive'&&attempt<8;attempt++){await new Promise(resolve=>setTimeout(resolve,250));if(!alive.current||current.current!==item||AppState.currentState!=='active'){if(current.current===item)clear();return;}state=await Recognizer.getStateAsync();}
             if(!alive.current||current.current!==item||AppState.currentState!=='active'){if(current.current===item)clear();return;}
             if(state!=='inactive')throw Error('The microphone is busy. Wait for the current voice session to finish.');
+            if(fromWake===true&&wakeGreeting){
+                greetingCallback.current?.(true);
+                await speakAir(wakeGreeting,language,1800);
+                greetingCallback.current?.(false);
+                if(!alive.current||current.current!==item||AppState.currentState!=='active'){if(current.current===item)clear();return;}
+                await Speech.stop().catch(()=>{});
+            }
             const mixed=await mixedOptions(language,offlineOnly);
             if(!alive.current||current.current!==item||AppState.currentState!=='active'){if(current.current===item)clear();return;}
             item.started=true;setPhase('listening');
@@ -121,7 +129,7 @@ export function AirMic({label='Tap to speak', disabled, onTranscript, onListenin
     }
     if(!airVoiceSupported)return null;
     return <View style={{gap:5}}><Pressable accessibilityRole="button" accessibilityLabel={phase==='listening'?'Cancel listening':label}
-        disabled={phase==='permission'||(disabled&&phase!=='listening')} onPress={listen}
+        disabled={phase==='permission'||(disabled&&phase!=='listening')} onPress={()=>listen(false)}
         style={{minHeight:44,paddingHorizontal:13,paddingVertical:9,justifyContent:'center',borderRadius:18,backgroundColor:phase==='listening'?mineralPaint("#346B68","background"):mineralPaint("#17414A","background")}}>
         <Text style={{color:mineralPaint("#F8FAFF","color"),fontWeight:'800'}}>{phase==='listening'?'Listening… tap to cancel':phase==='permission'?'Opening microphone…':label}</Text>
     </Pressable>{!!error&&<Text accessibilityLiveRegion="polite" style={{color:mineralPaint("#FFD0D4","color")}}>{error}</Text>}</View>;

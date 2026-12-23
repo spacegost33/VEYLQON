@@ -17,6 +17,9 @@ with zipfile.ZipFile(path) as apk:
         for n in ['encoder.onnx','decoder.onnx','joiner.onnx','tokens.txt','keywords.txt']:
             name='assets/air-kws/'+n
             if name not in names or apk.getinfo(name).file_size==0: errors.append('Missing AIR wake asset '+n)
+        for i in range(9):
+            name=f'assets/air-lumen/lumen_{i:02}.png'
+            if name not in names or apk.getinfo(name).file_size==0: errors.append('Missing Lumen animation frame '+name)
     size=path.stat().st_size
     if size>80000000: errors.append('Above the 80 MB download budget')
     report=['## NOVA Health signed APK',f'{size/1e6:.3f} MB ({size:,} bytes)', 'SHA256 '+hashlib.sha256(path.read_bytes()).hexdigest(),'','Largest entries by compressed size','']

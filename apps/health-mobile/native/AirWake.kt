@@ -227,8 +227,8 @@ class AirWakeService:Service(){
         override fun run(){
             if(!valid()){shutdown();return}
             visibilityChanged()
-            if(WakeSession.phase=="command"&&(!unlocked()||!WakeSession.overlayGranted(this@AirWakeService)||!WakeSession.overlay(this@AirWakeService,sessionAccount)||!WakeSession.visible&&!bubble.visible())){
-                speech.cancel();releaseTone()
+            if(WakeSession.phase in setOf("command","greeting")&&(!unlocked()||!WakeSession.overlayGranted(this@AirWakeService)||!WakeSession.overlay(this@AirWakeService,sessionAccount)||!WakeSession.visible&&!bubble.visible())){
+                speech.cancel();localVoice.stop();releaseTone()
                 if(WakeSession.visible)resumeAfterCommand(300L) else fallback(null,"Open Health to continue AIR")
             }
             if(valid())main.postDelayed(this,650L)
@@ -238,7 +238,7 @@ class AirWakeService:Service(){
     override fun onCreate(){
         super.onCreate();WakeSession.serviceBusy=true;WakeSession.service=this
         bubble=AirWakeOverlay(this,{bubbleTap()},{turnOff()})
-        speech=AirWakeSpeech(this);localVoice=AirWakeLocalVoice(this)
+        speech=AirWakeSpeech(this);localVoice=AirWakeLocalVoice(this);localVoice.prepare()
     }
     private fun notificationManager()=getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     private fun channels(){
@@ -271,7 +271,7 @@ class AirWakeService:Service(){
     private fun overlayEnabled():Boolean=sessionMode=="background"&&WakeSession.overlay(this,sessionAccount)&&WakeSession.overlayGranted(this)&&unlocked()
     fun visibilityChanged(){
         if(!::bubble.isInitialized)return
-        if(valid()&&overlayEnabled()&&!WakeSession.visible)bubble.show(statusLabel) else bubble.hide()
+        if(valid()&&overlayEnabled()&&!WakeSession.visible)bubble.show(statusLabel,WakeSession.phase) else bubble.hide()
         // Health cancels its own microphone turn when it loses visibility.
         // Resume the existing foreground service even if React timers are
         // suspended, never use this path to start a new microphone service.
@@ -286,8 +286,8 @@ class AirWakeService:Service(){
     fun overlayChanged(account:String){
         if(account!=sessionAccount)return
         visibilityChanged()
-        if(WakeSession.phase=="command"&&!WakeSession.overlay(this,sessionAccount)){
-            speech.cancel();releaseTone();resumeAfterCommand(300L)
+        if(WakeSession.phase in setOf("command","greeting")&&!WakeSession.overlay(this,sessionAccount)){
+            speech.cancel();localVoice.stop();releaseTone();resumeAfterCommand(300L)
         }
     }
     private fun shutdown(){
@@ -295,7 +295,7 @@ class AirWakeService:Service(){
         main.removeCallbacksAndMessages(null)
         releaseTone()
         if(::speech.isInitialized)speech.cancel()
-        if(::localVoice.isInitialized)localVoice.stop()
+        if(::localVoice.isInitialized)localVoice.destroy()
         if(::bubble.isInitialized)bubble.hide()
         try{recorder?.stop()}catch(_:Exception){}
         if(WakeSession.matches(sessionGeneration,sessionAccount,sessionMode))WakeSession.state("off")
@@ -364,7 +364,7 @@ class AirWakeService:Service(){
     }
     fun resumeTurn():Boolean{
         if(sessionMode!="background"||!valid())return false
-        if(WakeSession.phase=="handoff"||WakeSession.phase=="command"||WakeSession.phase=="reply"||WakeSession.phase=="starting"||WakeSession.phase=="wake")return true
+        if(WakeSession.phase=="handoff"||WakeSession.phase=="greeting"||WakeSession.phase=="command"||WakeSession.phase=="reply"||WakeSession.phase=="starting"||WakeSession.phase=="wake")return true
         if(!paused.getAndSet(false))return true
         startDetector()
         return true
@@ -373,7 +373,7 @@ class AirWakeService:Service(){
         if(!valid()||!overlayEnabled()||!bubble.visible()||WakeSession.visible)return
         when(WakeSession.phase){
             "handoff"->launchPending()
-            "command"->{speech.cancel();resumeAfterCommand(300L)}
+            "command","greeting"->{speech.cancel();localVoice.stop();resumeAfterCommand(300L)}
             "wake"->{tapRequested.set(true);setStatus("release","AIR · opening microphone")}
             "paused","suspended"->resumeTurn()
             else->{}
@@ -450,8 +450,22 @@ class AirWakeService:Service(){
             fallback(null,"Tap to speak in Health");return
         }
         paused.set(true)
+        val locale=WakeSession.language(this,sessionAccount)
+        val greeting=when(locale){"kn-IN"->"ನಾನು ಇಲ್ಲಿದ್ದೇನೆ.";"hi-IN"->"मैं यहाँ हूँ।";else->"I'm here."}
+        setStatus("greeting","AIR · I’m here")
+        // Speak before opening the command microphone, never recognize AIR's own voice.
+        // On a slow/unavailable offline TTS engine the short timeout falls back to the cue.
+        localVoice.speak(greeting,locale,1800L){
+            if(!valid()||WakeSession.phase!="greeting")return@speak
+            if(WakeSession.visible){commandTurn();return@speak}
+            if(!overlayEnabled()||!bubble.visible()){fallback(null,"Tap to speak in Health");return@speak}
+            captureCommand(locale)
+        }
+    }
+    private fun captureCommand(locale:String){
+        if(!valid())return
         setStatus("command","AIR · preparing offline speech")
-        speech.listen(WakeSession.language(this,sessionAccount),{
+        speech.listen(locale,{
             if(valid()){setStatus("command","AIR · Listening — speak now");listeningCue()}
         }){text,reason->
             if(!valid()||WakeSession.phase!="command")return@listen
@@ -513,7 +527,10 @@ class AirWakeService:Service(){
                     val audio=FloatArray(n){buffer[it]/32768f}
                     try{input.acceptWaveform(audio,16000);while(engine.isReady(input)){engine.decode(input);val keyword=engine.getResult(input).keyword;if(keyword=="HEY_AIR"||keyword=="HELLO_AIR"){heard=true;break}}}
                     finally{audio.fill(0f);buffer.fill(0)}
-                    if(heard)break
+                    if(heard){
+                        main.post{if(valid()&&seq==detectorSeq&&!WakeSession.visible)setStatus("release","AIR · waking up")}
+                        break
+                    }
                 }
             }finally{buffer.fill(0)}
         }catch(_:Throwable){failed=running.get()&&!paused.get()}
@@ -555,7 +572,7 @@ class AirWakeService:Service(){
         main.removeCallbacksAndMessages(null)
         releaseTone()
         if(::speech.isInitialized)speech.cancel()
-        if(::localVoice.isInitialized)localVoice.stop()
+        if(::localVoice.isInitialized)localVoice.destroy()
         if(::bubble.isInitialized)bubble.hide()
         if(WakeSession.matches(sessionGeneration,sessionAccount,sessionMode))WakeSession.invalidateSession()
         try{recorder?.stop()}catch(_:Exception){}

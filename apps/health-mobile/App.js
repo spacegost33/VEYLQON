@@ -2,6 +2,7 @@ import MineralToday from './src/mineral-today';
 import {mineralPaint,mineralObject} from './src/theme.mjs';
 import {AirWakeSettings,useAirWake,stopAirWake,suspendAirWake,consumeAirWakeLink} from './src/air-wake';
 import AirPanel from './src/air-panel';
+import {RestingLumen} from './src/lumen';
 import {wakeTranscript} from './src/air-session-state.mjs';
 import {airVoiceSupported} from './src/air-voice';
 import {controlAirRun} from './src/air-core.mjs';
@@ -226,7 +227,7 @@ if(!user || (user.emailRequired&&!user.emailVerified) || !onboardingReady)return
  onComplete={async data=>{await saveOnboarding(user.id,data);OBR(true)}}
  onLogout={async()=>{if(user?.id)local.clear(user.id);await SecureStore.deleteItemAsync(KEY);active.current='';U(null);T('');OBR(false);E('')}}
 />;
-const withAir=screen=><View style={{flex:1}}>{screen}{airOpen&&<AirPanel key={user.id} activation={wakeTurn} initialTranscript={airTranscript} expandSignal={airExpand} onWakeReady={AirReady} stopWake={async()=>{AirReady(false);await suspendAirWake(user.id)}} account={user.id} origin={origin} request={(path,method='GET',data)=>request(path,token,method,data)} handlers={airHandlers} openModels={()=>{AirOpen(false);AirReady(false);V('ModelPacks')}} close={()=>{AirOpen(false);AirReady(false);AirTranscript('')}}/>}</View>;
+const withAir=screen=><View style={{flex:1}}>{screen}{!airOpen&&openAir&&<RestingLumen onOpen={openAir}/>}{airOpen&&<AirPanel key={user.id} activation={wakeTurn} initialTranscript={airTranscript} expandSignal={airExpand} onWakeReady={AirReady} stopWake={async()=>{AirReady(false);await suspendAirWake(user.id)}} account={user.id} origin={origin} request={(path,method='GET',data)=>request(path,token,method,data)} handlers={airHandlers} openModels={()=>{AirOpen(false);AirReady(false);V('ModelPacks')}} close={()=>{AirOpen(false);AirReady(false);AirTranscript('')}}/>}</View>;
 if(tab==='OfflineCoach'||tab==='ModelPacks')return withAir(<SafeAreaView style={{flex:1,backgroundColor:mineralPaint("#000","background")}}><StatusBar barStyle={mode==='light'?'dark-content':'light-content'} backgroundColor={C.bg}/><OfflineCoach manager={tab==='ModelPacks'} key={user.id+tab} user={user} activities={activities} today={today} registerBack={registerBack} exit={()=>{const prev=trail.current.pop()||'Coach';currentTab.current=prev;setScreen(prev)}}/><Dock tab="Home" go={t=>{ED(null);SEL(null);if(t==='Maps')openMaps();else V(t)}}/></SafeAreaView>);
 if(['Coach','PlanBuilder','AirCoach'].includes(tab))return withAir(<SafeAreaView style={{flex:1,backgroundColor:mineralPaint("#000","background")}}><StatusBar barStyle={mode==='light'?'dark-content':'light-content'} backgroundColor={C.bg}/><CoachExperience key={user.id} initial={tab} registerBack={registerBack} token={token} user={user} activities={activities} today={today} nav={V} exit={()=>{const prev=trail.current.pop()||'Home';currentTab.current=prev;setScreen(prev)}} onRecord={type=>{if(!draft)SP(['Run','Walk','Cycle','Swim','Hike','Workout'].includes(type)?type:type==='Strength'?'Workout':'Run');V('Track')}}/><Dock tab="Home" go={t=>{ED(null);SEL(null);if(t==='Maps')openMaps();else V(t)}}/></SafeAreaView>);
 const full=tab==='Track'&&draft&&!summary&&!draft.finished&&!draft.submitted;
