@@ -6,7 +6,8 @@ import {RestingLumen} from './src/lumen';
 import {wakeTranscript} from './src/air-session-state.mjs';
 import {healthAirReview} from './src/air-health-review.mjs';
 import {airVoiceSupported} from './src/air-voice';
-import {controlAirRun} from './src/air-core.mjs';
+import {controlAirWorkout} from './src/health-air-control.mjs';
+import {airSports} from './src/health-air-activity.mjs';
 import OfflineCoach from './src/offline-coach';
 import CoachExperience from './src/coach-experience';
 import {Counter,chromeCard,notifyChromeScroll} from './src/chrome';
@@ -184,24 +185,33 @@ useEffect(()=>{if(boot||!user?.id||!draft?.id||recoveredPrompt.current===draft.i
 const logout=()=>guard(async()=>{AirReview('');await stopAirWake();local.clear(user.id);ReminderModules.NovaReminder?.connectHeart?.("").catch(()=>{});positions.current={};ReminderModules.NovaReminder?.cancel();await rec.stop(user.id);try{await request('/api/logout',token,'POST',{})}catch(e){if(e.status!==401)console.warn('Remote logout unavailable; local session cleared')}await SecureStore.deleteItemAsync(KEY);active.current='';U(null);T('');R([]);SC({});RD(false);D(null);ED(null);SEL(null);ST(null);RPROFILE('Only Me');RAUDIENCE(null);PLANROUTE(null);SUMMARY(false);FOLLOWREQ([]);V('Home')});
 const start=()=>guard(async()=>{await rec.start(user.id,draft?.type||sport,today,{autoPause,route:plannedRoute});D(rec.draft(user.id));SUMMARY(false)});
 const pause=()=>guard(async()=>{await rec.stop(user.id);D(rec.draft(user.id))});
-const airRun=async action=>{
- if(!user?.id||AppState.currentState!=='active')throw Error('Open Health to control a run.');
+const airWorkout=async(action,type='Run')=>{
+ if(!airSports.includes(type)||!user?.id||AppState.currentState!=='active')throw Error('Open Health to control this activity.');
  if(lock.current)throw Error('Health is busy. Try again in a moment.');
  lock.current=true;Q(true);E('');
- try{return await controlAirRun(action,{
+ try{return await controlAirWorkout(action,type,{
   read:()=>rec.draft(user.id),
-  start:()=>rec.start(user.id,'Run',today,{autoPause,route:plannedRoute?.sport==='Run'?plannedRoute:null}),
+  start:()=>rec.start(user.id,type,today,{autoPause,route:plannedRoute?.sport===type?plannedRoute:null}),
   stop:()=>rec.stop(user.id),
-  showTrack:()=>{SP('Run');SUMMARY(false);ED(null);V('Track');}
+  showTrack:()=>{SP(type);if(plannedRoute?.sport!==type)PLANROUTE(null);SUMMARY(false);ED(null);V('Track');}
  });}
  finally{lock.current=false;Q(false);D(rec.draft(user.id));}
 };
 const openAir=airVoiceSupported?async()=>{try{AirReady(false);await suspendAirWake(user.id);if(!airOpen||airReady){AirFollowUp(true);WakeTurn(v=>v+1);AirTranscript('');AirOpen(true);}AirExpand(v=>v+1);}catch(e){E(e.message||'AIR microphone is unavailable.')}}:undefined;
+const airFinish=async(type='Run')=>{
+ const d=rec.draft(user.id);if(!airSports.includes(type)||!d||d.type!==type||d.submitted||d.finished)throw Error('There is no unfinished '+type.toLowerCase()+' to review.');
+ const ok=await finish();if(!ok||rec.draft(user.id)?.runningSince)throw Error('AIR could not finish this activity. Use Record to review it.');
+ V('Track');return type+' stopped. Review and save it on the Record screen.';
+};
 const airHandlers={
- 'health.run.start':()=>airRun('start'),
- 'health.run.pause':()=>airRun('pause'),
- 'health.run.resume':()=>airRun('resume'),
- 'health.run.finish':async()=>{if(!rec.draft(user.id)||rec.draft(user.id)?.type!=='Run'||rec.draft(user.id)?.submitted)throw Error('There is no unfinished run to review.');const ok=await finish();if(!ok||rec.draft(user.id)?.runningSince)throw Error('AIR could not finish this run. Use Record to review it.');V('Track');return 'Run stopped. Review and save it on the Record screen.'},
+ 'health.run.start':()=>airWorkout('start'),
+ 'health.run.pause':()=>airWorkout('pause'),
+ 'health.run.resume':()=>airWorkout('resume'),
+ 'health.run.finish':()=>airFinish(),
+ 'health.activity.start':type=>airWorkout('start',type),
+ 'health.activity.pause':type=>airWorkout('pause',type),
+ 'health.activity.resume':type=>airWorkout('resume',type),
+ 'health.activity.finish':type=>airFinish(type),
  'health.map.open':()=>{openMaps();return 'Opening your map.'},
  'health.history.open':()=>{SEL(null);V('History');return 'Opening your activity history.'},
  'health.feed.open':()=>{setHomeSection('Feed');V('Home');return 'Opening your feed.'},
@@ -234,7 +244,7 @@ if(!user || (user.emailRequired&&!user.emailVerified) || !onboardingReady)return
  onComplete={async data=>{await saveOnboarding(user.id,data);OBR(true)}}
  onLogout={async()=>{if(user?.id)local.clear(user.id);await SecureStore.deleteItemAsync(KEY);active.current='';U(null);T('');OBR(false);E('')}}
 />;
-const withAir=screen=><View style={{flex:1}}>{screen}{!airOpen&&openAir&&<RestingLumen onOpen={openAir}/>}{airOpen&&<AirPanel key={user.id} activation={wakeTurn} initialTranscript={airTranscript} allowFollowUp={airFollowUp} expandSignal={airExpand} onWakeReady={AirReady} stopWake={async()=>{AirReady(false);await suspendAirWake(user.id)}} account={user.id} origin={origin} request={(path,method='GET',data)=>request(path,token,method,data)} handlers={airHandlers} openModels={()=>{AirOpen(false);AirReady(false);V('ModelPacks')}} close={()=>{AirOpen(false);AirReady(false);AirFollowUp(false);AirTranscript('')}}/>}</View>;
+const withAir=screen=><View style={{flex:1}}>{screen}{!airOpen&&openAir&&<RestingLumen onOpen={openAir}/>}{airOpen&&<AirPanel key={user.id} activation={wakeTurn} initialTranscript={airTranscript} allowFollowUp={airFollowUp} expandSignal={airExpand} onWakeReady={AirReady} stopWake={async()=>{AirReady(false);await suspendAirWake(user.id)}} account={user.id} origin={origin} request={(path,method='GET',data)=>request(path,token,method,data)} handlers={airHandlers} token={token} activeSport={draft?.type||null} openModels={()=>{AirOpen(false);AirReady(false);V('ModelPacks')}} close={()=>{AirOpen(false);AirReady(false);AirFollowUp(false);AirTranscript('')}}/>}</View>;
 if(tab==='OfflineCoach'||tab==='ModelPacks')return withAir(<SafeAreaView style={{flex:1,backgroundColor:mineralPaint("#000","background")}}><StatusBar barStyle={mode==='light'?'dark-content':'light-content'} backgroundColor={C.bg}/><OfflineCoach manager={tab==='ModelPacks'} key={user.id+tab} user={user} activities={activities} today={today} registerBack={registerBack} exit={()=>{const prev=trail.current.pop()||'Coach';currentTab.current=prev;setScreen(prev)}}/><Dock tab="Home" go={t=>{ED(null);SEL(null);if(t==='Maps')openMaps();else V(t)}}/></SafeAreaView>);
 if(['Coach','PlanBuilder','AirCoach'].includes(tab))return withAir(<SafeAreaView style={{flex:1,backgroundColor:mineralPaint("#000","background")}}><StatusBar barStyle={mode==='light'?'dark-content':'light-content'} backgroundColor={C.bg}/><CoachExperience key={user.id} initial={tab} registerBack={registerBack} token={token} user={user} activities={activities} today={today} nav={V} exit={()=>{const prev=trail.current.pop()||'Home';currentTab.current=prev;setScreen(prev)}} onRecord={type=>{if(!draft)SP(['Run','Walk','Cycle','Swim','Hike','Workout'].includes(type)?type:type==='Strength'?'Workout':'Run');V('Track')}}/><Dock tab="Home" go={t=>{ED(null);SEL(null);if(t==='Maps')openMaps();else V(t)}}/></SafeAreaView>);
 const full=tab==='Track'&&draft&&!summary&&!draft.finished&&!draft.submitted;

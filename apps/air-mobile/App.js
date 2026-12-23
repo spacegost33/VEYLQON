@@ -6,17 +6,19 @@ import {fetch as streamingFetch} from 'expo/fetch';
 import {detectAirLanguage,localAirTime,airTime,airLanguages} from '../health-mobile/src/air-language.mjs';
 import {localAirConversation} from '../health-mobile/src/air-conversation.mjs';
 import {streamAirAnswer} from '../health-mobile/src/air-stream.mjs';
+import {rememberAirAnswer} from '../health-mobile/src/air-context.mjs';
 import {parsePhoneCommand,phoneCommandPreview,executePhoneCommand} from './src/phone-controls.mjs';
-import {airSignIn,airDisconnect,origin} from './src/api';
+import {airSignIn,airDisconnect,airRestoreSession,airSendVerification,airVerifyCode,origin} from './src/api';
+import {activeAccount,validSession} from './src/auth-session.mjs';
 import {createVeylqonMessenger,isVeylqonMessageIntent,parseVeylqonMessage} from './src/veylqon-message.mjs';
 import Silk from './src/Silk';
 import OwnerVoiceSettings,{setOwnerVoiceAccount,ownerVoiceModule} from '../health-mobile/src/owner-voice-settings';
-import {wakeKey,ownerProfileKey,preferenceStorageKey,nonceFromUrl,validNonce,healthReview,spokenText} from './src/standalone-model.mjs';
+import {preferenceStorageKey,nonceFromUrl,validNonce,healthReview,spokenText} from './src/standalone-model.mjs';
 
 const bridge=NativeModules.AirWake;
 const phone=NativeModules.AirPhoneControls;
 const assistantRole=NativeModules.AirAssistantRole;
-const defaultLocal=()=>({language:'en',health:false,cloud:false,veylqonMessageUser:false});
+const defaultLocal=()=>({language:'en',health:false,cloud:false,cloudContext:false,veylqonMessageUser:false});
 const inboxMessenger=createVeylqonMessenger({origin,fetcher:streamingFetch});
 const KEY='veylqon-air-local-v1';
 const LOGIN='veylqon-air-login-v1';
@@ -33,18 +35,21 @@ const saveSecure=(key,value)=>SecureStore.setItemAsync(key,JSON.stringify(value)
 function AIR(){
  const [diag,setDiag]=useState({}),[prefs,setPrefs]=useState({}),[mode,setMode]=useState('off'),[settings,setSettings]=useState(false);
  const [local,setLocal]=useState(defaultLocal),[login,setLogin]=useState(null),[loaded,setLoaded]=useState(false),[error,setError]=useState('');
- const account=wakeKey(origin,login?.user?.id), ownerAccount=ownerProfileKey(origin,login?.user?.id);
- const localKey=preferenceStorageKey(origin,login?.user?.id);
+ const account=loaded?activeAccount(origin,login):'', ownerAccount=account;
+ const localKey=account?preferenceStorageKey(origin,login.user.id):'';
  const [busy,setBusy]=useState(false),[speaking,setSpeaking]=useState(false),[draft,setDraft]=useState(''),[answer,setAnswer]=useState(''),[heard,setHeard]=useState('');
  const [assistantStatus,setAssistantStatus]=useState({});
  const [voices,setVoices]=useState([]),[username,setUsername]=useState(''),[password,setPassword]=useState('');
+ const [authBusy,setAuthBusy]=useState(false),[code,setCode]=useState(''),[authNotice,setAuthNotice]=useState('');
+ const authLock=useRef(false),cachedSession=useRef(null);
+ const modelHistory=useRef([]),modelVoiceConversation=useRef(false),lastPhase=useRef('off');
  const mounted=useRef(true),busyRef=useRef(false),context=useRef(null),seen=useRef(new Set()),abort=useRef(null);
  context.current={local,login,loaded,account,localKey};
  useEffect(()=>{if(loaded)setOwnerVoiceAccount(ownerAccount).catch(()=>{});return()=>{if(ownerAccount)ownerVoiceModule?.cancelCapture(ownerAccount).catch(()=>{});}},[ownerAccount,loaded]);
  const fail=e=>{if(mounted.current)setError(e?.message||String(e||'AIR could not complete the request'))};
  const refresh=useCallback(async()=>{
-  if(!mounted.current||!bridge)return;
-  try{const d=await bridge.diagnostics(account);if(mounted.current&&context.current.account===account){setDiag(d);setMode(d.mode||'off')}}catch(e){fail(e)}
+  if(!mounted.current||!bridge||!account||context.current.account!==account)return;
+  try{const d=await bridge.diagnostics(account);if(mounted.current&&context.current.account===account){setDiag(d);setMode(d.mode||'off');if(modelVoiceConversation.current&&lastPhase.current!==d.phase&&(d.phase==='wake'||d.phase==='off'))modelHistory.current=[];lastPhase.current=d.phase||'off'}}catch(e){fail(e)}
   try{const p=await phone?.getPermissions();if(mounted.current&&p)setPrefs(p)}catch{}
   try{if(assistantRole){const v=await assistantRole.getStatus();if(mounted.current)setAssistantStatus(v)}}catch{}
  },[account]);
@@ -60,7 +65,7 @@ function AIR(){
  },[refresh,account]);
  async function setLocalField(k,v){
   const next={...context.current.local,[k]:v};
-  if(k==='cloud'&&!v){abort.current?.abort();bridge?.stopReply().catch(()=>{});bridge?.sleepConversation(account).catch(()=>{})}
+  if((k==='cloud'||k==='cloudContext')&&!v){modelHistory.current=[];abort.current?.abort();bridge?.stopReply().catch(()=>{});bridge?.sleepConversation(account).catch(()=>{})}
   // Revocation takes effect before storage. Failed enable stays disabled.
   if(v===false){context.current.local=next;if(mounted.current)setLocal(next)}
   const key=context.current.localKey;if(!key)throw Error('Invalid account preferences');await saveSecure(key,next);if(context.current.localKey===key){context.current.local=next;if(mounted.current)setLocal(next);}
@@ -75,7 +80,7 @@ function AIR(){
     if(Platform.Version>=33&&await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS)!==PermissionsAndroid.RESULTS.GRANTED)throw Error('Allow notifications for the visible microphone service.');
    }
    await bridge.setPreference(account,next);
-   if(next==='off'){abort.current?.abort();await bridge.stopReply();await bridge.stop()}
+   if(next==='off'){modelHistory.current=[];abort.current?.abort();await bridge.stopReply();await bridge.stop()}
    await refresh();
    if(next!=='off')await arm();
   }catch(e){fail(e)}
@@ -106,11 +111,12 @@ function AIR(){
   try{return await bridge.speakReply(account,spokenText(text),airLanguages[language]||'en-IN')}finally{if(mounted.current)setSpeaking(false)}
  }
  async function run(raw,voiceTurn=false){
-  if(!raw||busyRef.current||!mounted.current||AppState.currentState!=='active')return;
+  if(!raw||!account||context.current.account!==account||!context.current.loaded||busyRef.current||!mounted.current||AppState.currentState!=='active')return;
   if(!voiceTurn){
    const build=await bridge?.diagnostics(account).catch(()=>null);
    if(!build||build.ownerTest!==false){setError("OwnerTest accepts only verified spoken commands. Enroll your voice in settings.");return}
   }
+  modelVoiceConversation.current=voiceTurn;
   const fullRaw=raw.trim();
   const inboxIntent=isVeylqonMessageIntent(fullRaw);
   raw=fullRaw.slice(0,1200);
@@ -129,7 +135,7 @@ function AIR(){
    // Own-account inbox messaging is a separate explicit command, never a model
    // fallback. Do not retain the draft in conversation history or share it with AI.
    if(inboxIntent){
-    keepListening=false;
+    keepListening=false;modelHistory.current=[];
     const command=parseVeylqonMessage(fullRaw);
     if(!command){await reply('Sir, say “send VEYLQON message to @username saying” followed by the exact message.');return}
     const currentSession=context.current.login;
@@ -201,14 +207,17 @@ function AIR(){
    if(!context.current.local.cloud||!session?.token){await reply('Sir, I can help with local commands. Connect your VEYLQON account and enable text-only model answers for general questions.');return}
    let output='',spoken=false,queue=Promise.resolve();
    setAnswer('Thinking, sir…');
-   const streaming=streamAirAnswer({fetcher:streamingFetch,origin,token:session.token,text:raw,language:replyLanguage,signal:controller.signal,
+   const cue=({en:'Let me think, sir.',kn:'ಒಂದು ಕ್ಷಣ, ಸರ್.',hi:'एक क्षण, सर।'})[replyLanguage]||'Let me think, sir.';
+   queue=live()?speech(cue,replyLanguage).catch(()=>false):Promise.resolve(false);
+   const streaming=streamAirAnswer({fetcher:streamingFetch,origin,token:session.token,text:raw,language:replyLanguage,history:context.current.local.cloudContext?modelHistory.current:[],signal:controller.signal,
     onStart:lang=>{if(airLanguages[lang])replyLanguage=lang},
     onDelta:chunk=>{if(live()){output+=chunk;setAnswer(output)}},
     onSentence:(sentence,lang)=>{spoken=true;queue=queue.then(()=>live()?speech(sentence,lang||replyLanguage):false).catch(()=>false)}
    });
-   await streaming;
+   let result;try{result=await streaming}catch(e){await queue;if(live()){await reply('The VEYLQON model could not finish that reply, sir. Try again.')}return}
    await queue;
    if(output&&!spoken&&live())await speech(output,replyLanguage);
+   if(live()&&context.current.local.cloud&&context.current.local.cloudContext)modelHistory.current=rememberAirAnswer(modelHistory.current,raw,result.reply);
   }catch(e){if(live()){fail(e);await reply('I could not complete that request, sir. Please check the status below.')}}finally{
    busyRef.current=false;if(mounted.current)setBusy(false);abort.current=null;
    if(didSuspend&&AppState.currentState==='active'){
@@ -220,7 +229,7 @@ function AIR(){
  }
  const runRef=useRef(run);runRef.current=run;
  async function consume(nonce){
-  if(!bridge||!validNonce(nonce)||seen.current.has(nonce))return;
+  if(!bridge||!account||context.current.account!==account||!validNonce(nonce)||seen.current.has(nonce))return;
   if(AppState.currentState!=='active'){pending.current=nonce;return}
   if(!context.current?.loaded){pending.current=nonce;return}
   // Deduplicate the native event and the deep link. Native consumes once.
@@ -228,19 +237,43 @@ function AIR(){
   try{const data=await bridge.consumeHandoff(account,nonce);if(typeof data?.transcript==='string'&&data.transcript.trim())await runRef.current(data.transcript,true);else if(data){setSettings(true);await bridge.resumeWake(account);await refresh()}}catch(e){fail(e)}
  }
  const pending=useRef(null),consumeRef=useRef(consume);consumeRef.current=consume;
+ async function activateSession(session){
+  if(!validSession(origin,session))throw Error('Session expired. Sign in again.');
+  const key=activeAccount(origin,session);
+  const prefs=key?await loadSecure(preferenceStorageKey(origin,session.user.id),defaultLocal()):defaultLocal();
+  await saveSecure(LOGIN,session);
+  if(!mounted.current)return;
+  if(!bridge?.setAuthenticatedAccount)throw Error('Install the updated AIR APK.');
+  await bridge.setAuthenticatedAccount(key, key?Date.parse(session.expires):0);
+  if(!mounted.current)return;
+  cachedSession.current=session;
+  setLocal({...defaultLocal(),...prefs});setLogin(session);setLoaded(true);
+ }
+ async function restoreSession(){
+  if(authLock.current)return;
+  authLock.current=true;setAuthBusy(true);setError('');
+  try{
+   await bridge?.setAuthenticatedAccount('',0);
+   const cached=await loadSecure(LOGIN,null);
+   cachedSession.current=cached;
+   const session=await airRestoreSession(cached);
+   if(session){await activateSession(session)}
+   else {await SecureStore.deleteItemAsync(LOGIN);cachedSession.current=null;setLogin(null);setLoaded(true)}
+  }catch(e){setLogin(null);setLoaded(true);fail(e)}
+  finally{authLock.current=false;if(mounted.current)setAuthBusy(false)}
+ }
  useEffect(()=>{
-  mounted.current=true;
-  let cancelled=false;
-  (async()=>{const cached=await loadSecure(LOGIN,null);const session=cached?.origin===origin&&ownerProfileKey(origin,cached?.user?.id)?cached:null;
-    const key=preferenceStorageKey(origin,session?.user?.id);
-    const initial=defaultLocal();
-    // Never import an old device-global cloud or workout permission into an account.
-    const stored=await loadSecure(key,initial);
-    if(!cancelled&&mounted.current){setLocal({...initial,...stored});setLogin(session);setLoaded(true);}
-  })().catch(fail);
-  return()=>{cancelled=true;mounted.current=false;abort.current?.abort();bridge?.stopReply().catch(()=>{})};
+  mounted.current=true;restoreSession();
+  return()=>{mounted.current=false;abort.current?.abort();bridge?.stopReply().catch(()=>{})};
  },[]);
  useEffect(()=>{
+  if(!login?.expires)return;
+  const ms=Math.max(0,Date.parse(login.expires)-Date.now());
+  const timer=setTimeout(()=>{signOut().catch(fail)},ms);
+  return()=>clearTimeout(timer);
+ },[login?.expires]);
+ useEffect(()=>{
+  if(!account)return;
   const ev=bridge?new NativeEventEmitter(bridge):null;
   const subscriptions=[
    ev?.addListener('AirWakeDiagnostic',refresh),
@@ -250,23 +283,21 @@ function AIR(){
    ev?.addListener('AirWakeError',fail),
    ev?.addListener('AirWakeCommandReady',raw=>{try{const data=JSON.parse(raw);if(data.account===account)consumeRef.current(data.nonce)}catch{}}),
    Linking.addEventListener('url',({url})=>{const n=nonceFromUrl(url);if(n)consumeRef.current(n)}),
-   AppState.addEventListener('change',state=>{if(state==='active'){refresh();arm();if(pending.current){const n=pending.current;pending.current=null;consumeRef.current(n)}}else{abort.current?.abort();bridge?.stopReply().catch(()=>{})}})
+   AppState.addEventListener('change',state=>{if(state==='active'){refresh();arm();if(pending.current){const n=pending.current;pending.current=null;consumeRef.current(n)}}else{modelHistory.current=[];abort.current?.abort();bridge?.stopReply().catch(()=>{})}})
   ];
   Linking.getInitialURL().then(url=>{const n=nonceFromUrl(url);if(n)consumeRef.current(n)}).catch(()=>{});
   const timer=setInterval(()=>{if(AppState.currentState==='active'){refresh();arm()}},2500);
   return()=>{subscriptions.forEach(x=>x?.remove());clearInterval(timer)};
  },[arm,refresh,account]);
- useEffect(()=>{if(loaded){refresh();arm();if(pending.current){const n=pending.current;pending.current=null;consumeRef.current(n)}}},[loaded,arm,refresh]);
+ useEffect(()=>{if(loaded&&account){refresh();arm();if(pending.current){const n=pending.current;pending.current=null;consumeRef.current(n)}}},[loaded,arm,refresh]);
  async function stopForAccountSwitch(){
-  // Stop old mic and invalidate its native handoff BEFORE making another account active.
-  context.current.loaded=false;setLoaded(false);abort.current?.abort();await setOwnerVoiceAccount('');
-  await bridge?.stopReply();await bridge?.sleepConversation(context.current.account);await bridge?.stop();
-  // A disconnected account must not implicitly restore unverified guest wake.
-  await bridge?.setPreference(wakeKey(origin),'off');
-  // Native phone-control grants are device-local in this build; revoke them on
-  // account switch rather than silently letting another account inherit them.
-  if(phone){for(const [scope] of scopes){if(!await phone.setPermission(scope,false))throw Error('Could not revoke old phone permission: '+scope);}}
-  pending.current=null;seen.current.clear();setDiag({});setMode('off');setHeard('');setAnswer('');setDraft('');setPassword('');
+  // Fail closed before clearing UI or starting an authentication network request.
+  const previous=context.current.account;
+  context.current.loaded=false;context.current.account='';setLoaded(false);abort.current?.abort();
+  await bridge?.setAuthenticatedAccount('',0);
+  await setOwnerVoiceAccount('');
+  if(previous)await bridge?.sleepConversation(previous);
+  pending.current=null;seen.current.clear();modelHistory.current=[];modelVoiceConversation.current=false;lastPhase.current='off';setSettings(false);setDiag({});setMode('off');setHeard('');setAnswer('');setDraft('');setPassword('');setCode('');setAuthNotice('');
  }
  async function closeSettings(){
   if(ownerAccount)await ownerVoiceModule?.cancelCapture(ownerAccount).catch(()=>{});
@@ -274,22 +305,59 @@ function AIR(){
   await bridge?.resumeWake(account).catch(()=>false);await refresh();await arm();
  }
  async function signIn(){
-  try{setError('');await stopForAccountSwitch();const session=await airSignIn(username.trim(),password);
-    if(!ownerProfileKey(origin,session.user?.id))throw Error('Account has no verified identifier.');
-    const prefs=await loadSecure(preferenceStorageKey(origin,session.user.id),defaultLocal());
-    await saveSecure(LOGIN,session);setLocal({...defaultLocal(),...prefs});setLogin(session);setLoaded(true);
-    if(session.user?.emailRequired&&!session.user?.emailVerified)setError('Verify your email through VEYLQON before connected model answers.');
-  }catch(e){setLoaded(true);fail(e)}
+  if(authLock.current)return;
+  authLock.current=true;setAuthBusy(true);setError('');setAuthNotice('');
+  try{
+   await stopForAccountSwitch();
+   await SecureStore.deleteItemAsync(LOGIN);cachedSession.current=null;setLogin(null);
+   const session=await airSignIn(username.trim(),password);
+   await activateSession(session);
+  }catch(e){setLogin(null);setLoaded(true);fail(e)}
+  finally{authLock.current=false;setAuthBusy(false)}
+ }
+ async function verifyEmail(sendOnly){
+  if(authLock.current||!validSession(origin,login))return;
+  authLock.current=true;setAuthBusy(true);setError('');setAuthNotice('');
+  try{
+   if(sendOnly){await airSendVerification(login.token);setAuthNotice('Verification code requested. Check your email.')}
+   else{
+    await airVerifyCode(login.token,code.trim());
+    const verified=await airRestoreSession(login);
+    if(!verified||!activeAccount(origin,verified))throw Error('Email verification not yet confirmed. Try again.');
+    await activateSession(verified);setCode('');
+   }
+  }catch(e){fail(e)}finally{authLock.current=false;setAuthBusy(false)}
  }
  async function signOut(){
-  const token=context.current.login?.token;
+  if(authLock.current)return;
+  authLock.current=true;setAuthBusy(true);setError('');
+  const token=context.current.login?.token||cachedSession.current?.token;
   try{
-    await stopForAccountSwitch();
-    await SecureStore.deleteItemAsync(LOGIN);
-    context.current.login=null;setLogin(null);setLocal(defaultLocal());setLoaded(true);
-    if(!await airDisconnect(token)&&mounted.current)setError('Account disconnected locally. Server logout could not be confirmed.');
-  }catch(e){setLoaded(true);fail(e)}
+   await stopForAccountSwitch();
+   await SecureStore.deleteItemAsync(LOGIN);cachedSession.current=null;
+   context.current.login=null;setLogin(null);setLocal(defaultLocal());setLoaded(true);
+   if(!await airDisconnect(token)&&mounted.current)setError('Signed out locally. Server logout could not be confirmed.');
+  }catch(e){context.current.login=null;setLogin(null);setLoaded(true);fail(e)}
+  finally{authLock.current=false;setAuthBusy(false)}
  }
+ if(!loaded||!account)return <SafeAreaView style={styles.root}>
+  <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.body,{flexGrow:1,justifyContent:'center'}]}>
+   <View style={{alignItems:'center',gap:8}}><Silk phase="rest"/><Text style={styles.title}>VEYLQON AIR</Text><Text style={[styles.muted,{textAlign:'center'}]}>Your personal AI assistant. One VEYLQON account.</Text></View>
+   <View style={styles.panel}>
+   {!loaded?<Text style={styles.text}>Checking your account…</Text>:login?.token&&login.user?.emailRequired&&!login.user?.emailVerified?<><Text style={styles.title}>Verify your email</Text><Text style={styles.muted}>Check {login.user.email} for your verification code. AIR stays off until verification is complete.</Text><Button label="Send verification code" disabled={authBusy} onPress={()=>verifyEmail(true)}/><TextInput style={styles.input} placeholder="6-digit code" placeholderTextColor="#9cab9e" keyboardType="number-pad" maxLength={6} value={code} onChangeText={setCode}/><Button label="Verify and continue" disabled={authBusy||!/^\d{6}$/.test(code)} onPress={()=>verifyEmail(false)}/><Button label="Use another account" disabled={authBusy} onPress={signOut}/></>:<>
+    <Text style={styles.title}>Sign in</Text><Text style={styles.muted}>Sign in to your existing VEYLQON account to enable AIR. No microphone or floating assistant is active while signed out.</Text>
+    <TextInput accessibilityLabel="Email or username" style={styles.input} autoCapitalize="none" autoCorrect={false} placeholder="Email or username" placeholderTextColor="#9cab9e" autoComplete="username" value={username} onChangeText={setUsername} editable={!authBusy}/>
+    <TextInput accessibilityLabel="Password" style={styles.input} secureTextEntry placeholder="Password" placeholderTextColor="#9cab9e" autoComplete="current-password" value={password} onChangeText={setPassword} editable={!authBusy} onSubmitEditing={()=>{if(username.trim()&&password)signIn()}}/>
+    <Button label={authBusy?'Signing in…':'Sign in to AIR'} disabled={authBusy||!username.trim()||!password} onPress={signIn}/>
+    {!!cachedSession.current&&<Button label="Retry saved session" disabled={authBusy} onPress={restoreSession}/>}
+    <Pressable accessibilityRole="link" onPress={()=>Linking.openURL('https://veylqon.pages.dev/').catch(fail)}><Text style={[styles.muted,{textAlign:'center',textDecorationLine:'underline'}]}>Create an account or recover your password on VEYLQON</Text></Pressable>
+   </>}
+   {!!authNotice&&<Text accessibilityLiveRegion="polite" style={styles.muted}>{authNotice}</Text>}
+   {!!error&&<Text accessibilityLiveRegion="polite" style={styles.warning}>{error}</Text>}
+   </View>
+   <Text style={[styles.muted,{textAlign:'center'}]}>Your account opens AIR. Voice, background wake and phone actions still require your own permission.</Text>
+  </ScrollView>
+ </SafeAreaView>;
  const phase=speaking?'speaking':busy?'thinking':diag.phase==='command'||diag.phase==='release'||diag.phase==='followup'?'listening':diag.phase==='greeting'||diag.phase==='reply'?'speaking':'rest';
  return <SafeAreaView style={styles.root}>
  <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
@@ -297,7 +365,7 @@ function AIR(){
    <Pressable accessibilityRole="button" accessibilityLabel="Silk, open AIR or manage wake" disabled={busy} onPress={async()=>{if(mode==='off')setSettings(true);else if(!await bridge?.requestTurn(account)){setSettings(true);setError('Wake microphone is not ready. Check diagnostics.')}}}><Silk phase={phase}/></Pressable>
    <Text style={styles.title}>VEYLQON AIR</Text><Text style={styles.muted}>{mode==='off'?'Wake disabled – configure in settings':diag.phase==='wake'?'Listening for your wake phrase – locally':diag.phase==='followup'?'Ready for your next question':diag.phase==='command'?'Listening – speak now':busy?'Processing your request':diag.phase==='greeting'?'Hello, sir…':'Wake engine: '+(diag.phase||'off')}</Text>
    <Button label="Permissions and settings" onPress={()=>{bridge?.sleepConversation(account).catch(()=>{});setSettings(true)}}/>
-   {mode!=='off'&&diag.phase!=='wake'&&<Button label="Go to sleep" onPress={()=>{abort.current?.abort();bridge?.stopReply().catch(()=>{});bridge?.sleepConversation(account).catch(()=>{})}}/>}
+   {mode!=='off'&&diag.phase!=='wake'&&<Button label="Go to sleep" onPress={()=>{modelHistory.current=[];abort.current?.abort();bridge?.stopReply().catch(()=>{});bridge?.sleepConversation(account).catch(()=>{})}}/>}
   </View>
   <View style={styles.panel}><Text style={styles.text}>Hello, sir. How can I help?</Text><Text style={styles.muted}>Say “Hey AIR”, “Hi AIR”, “Hello AIR” “Wake up AIR” or “AIR wake up” after enabling voice. Wait for Silk to open and acknowledge. After a response, ask again without the wake word. Say “Go to sleep” or stop speaking to return to wake-only listening. Sessions are limited to 6 questions or 90 seconds.</Text></View>
   {!!heard&&<View style={styles.panel}><Text style={styles.muted}>Your latest command</Text><Text style={styles.text}>{heard}</Text></View>}
@@ -309,7 +377,7 @@ function AIR(){
    <Button disabled={busy||!draft.trim()} label="Send to AIR" onPress={()=>{const raw=draft;setDraft('');run(raw)}}/></>}
    {busy&&<Button label="Stop answer" onPress={()=>{abort.current?.abort();bridge?.stopReply().catch(()=>{})}}/>}
   </View>
-  <Text style={styles.muted}>Local processing by default. No conversation history is saved. Stop AIR from its notification or settings.</Text>
+  <Text style={styles.muted}>Local commands by default. Optional model conversation context is held only during the session and not saved on this device. Stop AIR from its notification or settings.</Text>
  </ScrollView>
  <Modal visible={settings} animationType="slide" onRequestClose={closeSettings}>
   <SafeAreaView style={styles.root}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
@@ -350,15 +418,12 @@ function AIR(){
       <View style={styles.row}><Text style={[styles.muted,{flex:1}]}>Connect Health (open a signed-in Health review, not automatic workout changes)</Text><Switch value={local.health} onValueChange={async v=>{if(!v||await ask('Health connection','Allow AIR to open the separate Health app for review?'))setLocalField('health',v).catch(fail)}}/></View>
     </View>
     <View style={styles.panel}><Text style={styles.text}>VEYLQON account, inbox and model answers</Text>
-      <Text style={styles.muted}>Connect your account for owner voice enrollment, VEYLQON inbox messaging or online answers. Each permission is separate. Only the current unhandled question is sent to the model when allowed; private inbox drafts never go to the model.</Text>
-      {login?.token?<><Text style={styles.muted}>Account connected: {login.user?.email||login.user?.username||'VEYLQON account'}</Text><Button label="Disconnect account" onPress={signOut}/><View style={styles.row}><Text style={[styles.muted,{flex:1}]}>Allow VEYLQON inbox messages (exact recipient and final Send confirmation)</Text><Switch value={!!login.user?.id&&local.veylqonMessageUser===login.user.id} disabled={busy} onValueChange={async v=>{try{if(!v){await setLocalField('veylqonMessageUser',false);return}if(!login.user?.id||login.user.emailRequired&&!login.user.emailVerified)throw Error('Connect your verified VEYLQON account first.');if(await ask('VEYLQON inbox messaging','AIR may look up visible VEYLQON accounts and send one direct message only after you review the exact recipient and text and press Send message. No draft history or automatic retries. Enable?'))await setLocalField('veylqonMessageUser',login.user.id)}catch(e){fail(e)}}}/></View><View style={styles.row}><Text style={[styles.muted,{flex:1}]}>Allow cloud model text</Text><Switch value={local.cloud} onValueChange={async v=>{if(!v||await ask('Text-only model answers','Allow your unhandled questions to be sent as text to the VEYLQON model?'))setLocalField('cloud',v).catch(fail)}}/></View></>:<>
-        <TextInput style={styles.input} autoCapitalize="none" autoCorrect={false} placeholder="VEYLQON email or username" placeholderTextColor="#9cab9e" value={username} onChangeText={setUsername}/>
-        <TextInput style={styles.input} secureTextEntry placeholder="Password" placeholderTextColor="#9cab9e" value={password} onChangeText={setPassword}/>
-        <Button label="Connect account" disabled={!username||!password} onPress={signIn}/></>}
+      <Text style={styles.muted}>Your account is required to use AIR. Owner voice, inbox and online answers remain separate permissions. Each permission is separate. Only unanswered questions are sent to the VEYLQON model when allowed. Recent model turns are included only with the separate conversation-context permission. Private inbox drafts never go to the model.</Text>
+      <><Text style={styles.muted}>Account connected: {login.user?.email||login.user?.username||'VEYLQON account'}</Text><Button label="Sign out of AIR" disabled={authBusy||busy||speaking} onPress={signOut}/><View style={styles.row}><Text style={[styles.muted,{flex:1}]}>Allow VEYLQON inbox messages (exact recipient and final Send confirmation)</Text><Switch value={!!login.user?.id&&local.veylqonMessageUser===login.user.id} disabled={busy} onValueChange={async v=>{try{if(!v){await setLocalField('veylqonMessageUser',false);return}if(!login.user?.id||login.user.emailRequired&&!login.user.emailVerified)throw Error('Connect your verified VEYLQON account first.');if(await ask('VEYLQON inbox messaging','AIR may look up visible VEYLQON accounts and send one direct message only after you review the exact recipient and text and press Send message. No draft history or automatic retries. Enable?'))await setLocalField('veylqonMessageUser',login.user.id)}catch(e){fail(e)}}}/></View><View style={styles.row}><Text style={[styles.muted,{flex:1}]}>Allow cloud model text</Text><Switch value={local.cloud} onValueChange={async v=>{if(!v||await ask('Text-only model answers','Allow your unhandled questions to be sent as text to the VEYLQON model?'))setLocalField('cloud',v).catch(fail)}}/></View><View style={styles.row}><Text style={[styles.muted,{flex:1}]}>Remember up to three hosted model turns during the conversation</Text><Switch disabled={!local.cloud||busy} value={local.cloud&&local.cloudContext} onValueChange={async v=>{if(!v||await ask('Conversation context','Send up to three recent model questions and replies from this session to the VEYLQON model so it can understand follow-up questions? No voice recordings or executed commands are included.'))setLocalField('cloudContext',v).catch(fail)}}/></View></>
     </View>
     {!!error&&<Text style={styles.warning}>{error}</Text>}
     <Button label="Turn off microphone and floating AIR" onPress={()=>wakeMode('off')}/>
-    <Button label="Clear latest command and response" onPress={()=>{abort.current?.abort();bridge?.stopReply();setHeard('');setAnswer('');setDraft('')}}/>
+    <Button label="Clear latest command and response" onPress={()=>{modelHistory.current=[];abort.current?.abort();bridge?.stopReply();setHeard('');setAnswer('');setDraft('')}}/>
   </ScrollView></SafeAreaView>
  </Modal>
  </SafeAreaView>

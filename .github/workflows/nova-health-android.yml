@@ -23,7 +23,7 @@ jobs:
     env:
       AIR_WAKE_ENABLED: ${{ inputs.air_wake && '1' || '0' }}
       AIR_OWNER_EXPERIMENTAL: ${{ inputs.air_owner_experimental && '1' || '0' }}
-      APK_NAME: ${{ inputs.air_owner_experimental && 'VEYLQON-Health-1.33.2-OwnerTest.apk' || 'VEYLQON-Health-1.33.2.apk' }}
+      APK_NAME: ${{ inputs.air_owner_experimental && 'VEYLQON-Health-1.33.3-OwnerTest.apk' || 'VEYLQON-Health-1.33.3.apk' }}
 
     defaults:
       run:

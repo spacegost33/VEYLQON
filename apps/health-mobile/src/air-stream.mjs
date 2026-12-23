@@ -1,3 +1,4 @@
+import {validAirHistory} from './air-context.mjs';
 // Portable bounded UTF-8 line reader. Also used by the server/gateway to avoid
 // depending on an unbounded response body, including on broken connections.
 export async function* readAirLines(body,{maxBytes=262144,maxLine=16384,signal}={}){
@@ -39,9 +40,10 @@ function nextSpeechSegment(pending){
  if(pending.length>240){const at=pending.lastIndexOf(' ',240);return at>75?at+1:240}
  return 0;
 }
-export async function streamAirAnswer({fetcher=fetch,origin,token,text,language='auto',signal,onStart,onDelta,onSentence}={}){
+export async function streamAirAnswer({fetcher=fetch,origin,token,text,language='auto',history=[],scope='general',signal,onStart,onDelta,onSentence}={}){
  if(typeof text!=='string'||!text.trim()||text.length>1200||!['en','kn','hi','auto'].includes(language))throw Error('Invalid AIR request');
  if(typeof token!=='string'||!token.trim()||/\s/.test(token))throw Error('Sign in to AIR first');
+ if(!validAirHistory(history)||!['general','health'].includes(scope))throw Error('Invalid AIR conversation context');
  const base=new URL(origin);
  if(base.protocol!=='https:'||base.username||base.password||base.pathname!=='/'||base.search||base.hash)throw Error('Invalid AIR service origin');
  const ctl=new AbortController(),abort=()=>ctl.abort(),timeout=setTimeout(abort,26000);
@@ -51,7 +53,7 @@ export async function streamAirAnswer({fetcher=fetch,origin,token,text,language=
   if(signal?.aborted)throw Error('AIR request cancelled');
   const response=await fetcher(base.origin+'/api/ai/air-answer-stream',{method:'POST',
    headers:{'Content-Type':'application/json','Accept':'application/x-ndjson','Authorization':'Bearer '+token},
-   body:JSON.stringify({consent:true,provider:'veylqon',text:text.trim(),language}),credentials:'omit',redirect:'error',signal:ctl.signal});
+   body:JSON.stringify({consent:true,provider:'veylqon',text:text.trim(),language,...(scope==='health'?{scope}:{}),...(history.length?{history,historyConsent:true}:{})}),credentials:'omit',redirect:'error',signal:ctl.signal});
   if(!response.ok)throw Error(response.status===503?'AIR model service is unavailable.':response.status===429?'AIR model is busy. Try again shortly.':'AIR could not connect. Try again.');
   if(!/^application\/x-ndjson(?:\s*;|$)/i.test(response.headers.get('content-type')||''))throw Error('AIR streaming protocol unavailable');
   for await(const line of readAirLines(response.body,{maxBytes:65536,maxLine:4096,signal:ctl.signal})){

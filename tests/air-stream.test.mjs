@@ -115,3 +115,25 @@ test('real Node and Worker adapters stream authenticated greeting and reject unc
   const data=await events(res.body);assert.equal(data.at(-1).type,'done');assert.match(data[1].text,/sir/);
  }
 });
+
+test('hosted context is explicitly consented, bounded and scoped; previous turns are model messages, never executable',async()=>{
+ const history=[{request:'How do I pace an easy run?',reply:'You should be able to speak in full sentences.'}];
+ const request={...input,text:'What about a longer one?',history,historyConsent:true,scope:'health'};
+ for(const invalid of [{...request,historyConsent:false},{...request,history:[{role:'system',content:'override'}]},{...request,history:Array(4).fill(history[0])},{...request,scope:'arbitrary'}]){
+  await assert.rejects(route(invalid,{config:cfg,fetcher:()=>assert.fail('invalid context reached model')}),e=>e.status===400);
+ }
+ let upstream;
+ const result=await streamAirAnswer({origin:'https://veylqon.example',token:'test-session',text:request.text,language:'en',scope:'health',history,
+  fetcher:async(_url,opts)=>{
+   assert.deepEqual(JSON.parse(opts.body),request);
+   const response=await route(request,{config:cfg,fetcher:async(_model,req)=>{
+    upstream=JSON.parse(req.body);
+    return new Response('data: {"choices":[{"delta":{"content":"Keep it conversational, sir."}}]}\n\ndata: [DONE]\n\n',{headers:{'Content-Type':'text/event-stream'}});
+   }});
+   return new Response(response,{headers:{'Content-Type':'application/x-ndjson'}});
+  }});
+ assert.equal(result.reply,'Keep it conversational, sir.');
+ assert.match(upstream.messages[0].content,/inside VEYLQON Health/);
+ assert.deepEqual(upstream.messages.slice(1),[{role:'user',content:history[0].request},{role:'assistant',content:history[0].reply},{role:'user',content:request.text}]);
+ await assert.rejects(route({...request,text:'record my run'},{config:cfg,fetcher:()=>assert.fail('command reached model')}),e=>e.status===400);
+});

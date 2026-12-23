@@ -1,6 +1,6 @@
 // These are local, purpose-specific permissions, not Android system permissions.
 // The caller still checks Android permissions and executes only registered actions.
-export const airPermissionKeys=Object.freeze(['microphone','networkSpeech','workout','cloud']);
+export const airPermissionKeys=Object.freeze(['microphone','networkSpeech','workout','otherActivity','cloud','modelCloud']);
 export function airPermissionRecord(input){
   return Object.fromEntries(airPermissionKeys.map(key=>[key,input?.[key]===true]));
 }

@@ -1,13 +1,13 @@
 import {mineralPaint,mineralObject} from './theme.mjs';
 import {airLanguages,detectAirLanguage} from './air-language.mjs';
-import {uncertainVoice,AIR_CONVERSATION_IDLE_MS,AIR_RECOGNITION_RETRIES,retryableVoiceEnd} from './air-session-state.mjs';
+import {uncertainVoice,AIR_CONVERSATION_IDLE_MS,AIR_RECOGNITION_RETRIES,retryableVoiceEnd,airReplyEcho} from './air-session-state.mjs';
 import React, {useEffect, useRef, useState} from 'react';
 import {AppState, Platform, NativeModules, NativeEventEmitter, Pressable, Text, View} from 'react-native';
 import {ExpoSpeechRecognitionModule as Recognizer, useSpeechRecognitionEvent} from 'expo-speech-recognition';
 import * as Speech from 'expo-speech';
 
 export const airVoiceSupported = Platform.OS === 'android';
-let speechGeneration=0,recognitionOwner=null;
+let speechGeneration=0,recognitionOwner=null,lastSpeechEnd=0,lastSpeechText='';
 let voiceCache=[];
 export async function getAirVoices(language='en'){
     try{voiceCache=await Speech.getAvailableVoicesAsync();}catch{}
@@ -28,7 +28,7 @@ export function speakAir(text,language=detectAirLanguage(text||'','auto'),limit=
     const speech=spokenBrand(text).slice(0,3200).replace(/[*#`]/g,'');
     return new Promise(resolve=>{
         let settled=false;
-        const done=ok=>{if(settled)return;settled=true;clearTimeout(timer);resolve(ok)};
+        const done=ok=>{if(settled)return;settled=true;if(ok){lastSpeechEnd=Date.now();lastSpeechText=speech;}clearTimeout(timer);resolve(ok)};
         const timer=setTimeout(()=>{if(speechGeneration===generation){speechGeneration++;Speech.stop().catch(()=>{})}done(false)},limit);
         Speech.stop().then(()=>{
             if(speechGeneration!==generation||AppState.currentState!=='active'){done(false);return}
@@ -160,7 +160,13 @@ export function AirMic({label='Tap to speak', disabled, onTranscript, onListenin
         const item=current.current;
         if(!item?.started||item.ownerAccount)return;
         if(!alive.current||AppState.currentState!=='active'){clear();return;}
-        if(item.text&&!item.reason){const {text,uncertain}=item;clear();callback.current(text,{uncertain:uncertain===true});return;}
+        if(item.text&&!item.reason){
+            const {text,uncertain}=item;
+            if(Date.now()-lastSpeechEnd<10000&&airReplyEcho(text,lastSpeechText)){
+                handlePlatformEnd(item,'empty');return;
+            }
+            clear();callback.current(text,{uncertain:uncertain===true});return;
+        }
         handlePlatformEnd(item,item.reason||'empty');
     });
     async function listen(fromWake=false){
@@ -187,6 +193,12 @@ export function AirMic({label='Tap to speak', disabled, onTranscript, onListenin
             speechGeneration++;
             await Speech.stop().catch(()=>{});
             if(!alive.current||current.current!==item||AppState.currentState!=='active'){if(current.current===item)clear();return;}
+            // Some OEM audio paths still emit the end of the TTS phrase
+            // briefly after Android reports completion. Wait a short bounded
+            // interval before every follow-up and confirmation capture.
+            const settle=Math.max(0,Math.min(350,350-(Date.now()-lastSpeechEnd)));
+            if(settle)await new Promise(resolve=>setTimeout(resolve,settle));
+            if(!alive.current||current.current!==item||AppState.currentState!=='active')return;
             if(fromWake===true&&wakeGreeting){
                 greetingCallback.current?.(true);
                 await speakAir(owner?'Hello, sir. Please say a full command.':wakeGreeting.replace(/I’m listening|I'm listening/i,"I'm here"),language,2600,voice);
@@ -213,7 +225,7 @@ export function AirMic({label='Tap to speak', disabled, onTranscript, onListenin
             }
             const mixed=await Promise.race([mixedOptions(language,offlineOnly),new Promise(resolve=>setTimeout(()=>resolve({}),550))]);
             if(!alive.current||current.current!==item||AppState.currentState!=='active'){if(current.current===item)clear();return;}
-            item.options={lang:airLanguages[language]||'en-IN',continuous:false,interimResults:false,maxAlternatives:3,requiresOnDeviceRecognition:offlineOnly,...mixed,contextualStrings:language==='kn'?['AIR','ನನ್ನ ಓಟ ದಾಖಲಿಸು','ಓಟ ನಿಲ್ಲಿಸು','ಓಟ ಮುಂದುವರಿಸು']:language==='hi'?['AIR','मेरी दौड़ रिकॉर्ड करो','दौड़ रोक दो','दौड़ फिर शुरू करो']:['Hey AIR','Hello AIR','Hi AIR','wake up AIR','go to sleep','stop listening','record my run','pause my run','resume my run','finish my run','open my feed','open coach','open my map']};
+            item.options={lang:airLanguages[language]||'en-IN',continuous:false,interimResults:false,maxAlternatives:3,requiresOnDeviceRecognition:offlineOnly,...mixed,contextualStrings:language==='kn'?['AIR','ನನ್ನ ಓಟ ದಾಖಲಿಸು','ನನ್ನ ನಡಿಗೆ ದಾಖಲಿಸು','ಸೈಕ್ಲಿಂಗ್ ಪ್ರಾರಂಭಿಸು','ಓಟ ನಿಲ್ಲಿಸು','ಓಟ ಮುಂದುವರಿಸು']:language==='hi'?['AIR','मेरी दौड़ रिकॉर्ड करो','वॉक शुरू करो','साइक्लिंग शुरू करो','दौड़ रोक दो','दौड़ फिर शुरू करो']:['Hey AIR','Hello AIR','Hi AIR','wake up AIR','go to sleep','stop listening','record my run','start walking activity','record my walk','start cycling','start hiking','pause my activity','resume my activity','finish my activity','pause my run','resume my run','finish my run','open my feed','open coach','open my map']};
             timeout.current=setTimeout(()=>{
                 if(current.current===item){abort();setError('Listening timed out. Say a wake phrase again.');idle.current?.();}
             },AIR_CONVERSATION_IDLE_MS);

@@ -1,7 +1,7 @@
-# VEYLQON AIR 1.33.2 — standalone
+# VEYLQON AIR 1.33.3 — standalone
 Separate package `com.veylqon.air` and launcher icon. Health remains `com.novax.health`. Both may be installed side by side, using the team's existing signing secrets. AIR does not install Health's map, exercise recorder, location permission or Llama runtime. Initial build targets ARM64 Android devices supported by Expo 55; tested older/lower-memory device behavior and 32-bit support are not yet established.
 
-**Manual signed build:** on GitHub Actions open `VEYLQON AIR Android APK`, select the tested branch (`main` or `beta`), and Run workflow. Separate artifacts `veylqon-air-production-signed-apk` and `veylqon-air-beta-signed-apk` contain `VEYLQON-AIR-1.33.2.apk`; correct branch API origin is built in. No automatic push build, store publication or deploy. Existing Health workflow is separate.
+**Manual signed build:** on GitHub Actions open `VEYLQON AIR Android APK`, select the tested branch (`main` or `beta`), and Run workflow. Separate artifacts `veylqon-air-production-signed-apk` and `veylqon-air-beta-signed-apk` contain `VEYLQON-AIR-1.33.3.apk`; correct branch API origin is built in. No automatic push build, store publication or deploy. Existing Health workflow is separate.
 
 Local wake model and nine approved Silk images are reused; the native Android service, opt-ins and install are independent. Wake starts only after a visible AIR permission flow, then background operation is a visible microphone foreground service; no automatic service restart from boot/background and no permission bypass.
 
@@ -37,3 +37,26 @@ background handling, and latency need signed-APK tests on representative phones.
 The OwnerTest workflow requires per-account voice enrollment and explicit activation before any spoken command executes. Guest, unenrolled, unavailable or rejected voices cannot fall back to unrestricted recognition; typed commands are disabled in OwnerTest. A generic wake acknowledgment can still be triggered by anyone. The standard build does not provide owner-only voice recognition. This is a research filter, not strong biometric authentication: real phone calibration and replay resistance are unverified. Do not publish the OwnerTest APK as production.
 
 Transient empty/no-match or busy/audio failures retry within a single 15-second command window; no extra permission or new wake phrase is needed. Fatal errors remain explicit; owner-mode never falls back to general speech recognition.
+
+### Sign-in required (1.33.3)
+AIR now starts with a dedicated VEYLQON sign-in screen. A valid account and any
+required email verification must be confirmed before voice or phone actions are
+enabled. The existing production mobile login, session and email-code APIs are
+used. The secure saved token is checked on cold launch; a fresh connection is
+required then, and pre-1.33.3 saved sessions need one new sign-in. Local commands
+can continue offline during an established session, subject to each consent.
+When the seven-day session expires, or you sign out, the native wake service,
+speech, overlay and pending handoffs stop. Phone permissions are account-scoped;
+legacy device-global grants are not carried forward. OwnerTest still additionally
+requires the experimental per-account voice enrollment before spoken actions.
+
+### Contextual reasoning (1.33.3 combined)
+Basic commands and greetings are handled locally without a language model.
+For general questions enable the VEYLQON hosted text model, and separately
+enable the recent conversation-context switch. The latter sends only the last
+three completed hosted-model question/answer pairs in that session and is off
+by default. Model replies stream to speech one sentence at a time; they never
+execute actions. The history is held in memory, not persisted, and clears on
+sign-out, sleep, backgrounding or disabling the permission. The hosted model
+must be configured and the main API deployed; without it AIR still handles
+supported local commands, but cannot generate arbitrary reasoning answers.

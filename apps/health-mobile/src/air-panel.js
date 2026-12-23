@@ -3,8 +3,15 @@ import {Linking, AppState, BackHandler, Keyboard, ScrollView, Pressable, StyleSh
 import {Ionicons} from '@expo/vector-icons';
 import React,{useEffect,useRef,useState} from 'react';
 import * as SQLite from 'expo-sqlite';
+import {fetch as streamingFetch} from 'expo/fetch';
+import {interpretAirOnDevice} from './air-offline';
+import {streamAirAnswer} from './air-stream.mjs';
+import {rememberAirAnswer} from './air-context.mjs';
+import {safetyReply} from './offline-coach-model.mjs';
 import {localAirTime,airTime,detectAirLanguage,actionPrompt,normalizeVoiceCommand} from './air-language.mjs';
-import {airIntent,invokeAir,airScopes} from './air-core.mjs';
+import {airIntent} from './air-core.mjs';
+import {invokeHealthAir as invokeAir,healthAirScopes as airScopes} from './health-air-control.mjs';
+import {parseHealthWorkoutCommand,healthWorkoutId,healthWorkoutPrompt} from './health-air-activity.mjs';
 import {classifyAirIntent,localAirConversation,permitsAirModelAction} from './air-model.mjs';
 import {airPermissionKey,airPermissionRecord,updateAirPermission} from './air-permissions.mjs';
 import {AirMic,speakAir,stopAirSpeech,downloadOfflineSpeech,getAirVoices,warmAirVoice} from './air-voice';
@@ -13,16 +20,18 @@ import Lumen from './lumen';
 import OwnerVoiceSettings,{ownerVoicePolicy,setOwnerVoiceAccount,ownerVoiceModule} from './owner-voice-settings';
 import {wakeAccountKey} from './air-wake-model.mjs';
 import {lumenPhase,lumenGreeting} from './lumen-state.mjs';
-import {wakeReady,automaticMic,startVoiceConversation,nextVoiceConversation,airSleepCommand} from './air-session-state.mjs';
+import {wakeReady,automaticMic,startVoiceConversation,nextVoiceConversation,airSleepCommand,airReplyEcho} from './air-session-state.mjs';
 const db=SQLite.openDatabaseSync('veylqon-air-permissions.db');
 db.execSync('CREATE TABLE IF NOT EXISTS grants(owner TEXT PRIMARY KEY, settings TEXT NOT NULL); CREATE TABLE IF NOT EXISTS speech_language(owner TEXT PRIMARY KEY, value TEXT NOT NULL); CREATE TABLE IF NOT EXISTS speech_voice(owner TEXT PRIMARY KEY, value TEXT NOT NULL)');
 const descriptions={
  microphone:{name:'Microphone',details:'Listen after a wake phrase or opening Silk, then for up to 15 seconds after each reply. A conversation ends after silence, a sleep request, or a bounded session. Audio is not saved by AIR.'},
  networkSpeech:{name:'Android online speech',details:'Allow Android speech recognition to process audio using its recognition service. Leave off for offline-only voice recognition.'},
- workout:{name:'Workout control',details:'Start, pause, resume or finish recording your run when you clearly ask. GPS permission remains separate. Finishing opens a review; AIR does not save, share or delete workouts.'}
+ otherActivity:{name:'Walking, cycling and hiking control',details:'Allow AIR to start, pause, resume or finish those GPS activities when you clearly ask. Finishing opens a review; AIR does not save or discard the activity.'},
+ modelCloud:{name:'Hosted VEYLQON reasoning',details:'Allow AIR to send unanswered questions and up to three previous hosted-model turns from this conversation to the VEYLQON model service. Raw audio, workout/location records and local model conversations are not sent. Off by default.'},
+ workout:{name:'Run control',details:'Start, pause, resume or finish recording your run when you clearly ask. GPS permission remains separate. Finishing opens a review; AIR does not save, share or delete workouts.'}
 };
 function readGrants(key){try{return airPermissionRecord(JSON.parse(db.getFirstSync('SELECT settings FROM grants WHERE owner=?',key)?.settings||'{}'))}catch{return airPermissionRecord(null)}}
-export default function AirPanel({account,origin,handlers,close,request,openModels,activation=0,initialTranscript="",allowFollowUp=false,expandSignal=0,onWakeReady,stopWake}) {
+export default function AirPanel({account,origin,token,handlers,activeSport=null,close,request,openModels,activation=0,initialTranscript="",allowFollowUp=false,expandSignal=0,onWakeReady,stopWake}) {
  const key=airPermissionKey(origin,account);
  const ownerAccount=wakeAccountKey(origin,account);
  useEffect(()=>{setOwnerVoiceAccount(ownerAccount).catch(()=>{});return()=>{ownerVoiceModule?.cancelCapture(ownerAccount).catch(()=>{});setOwnerVoiceAccount('').catch(()=>{});}},[ownerAccount]);
@@ -32,6 +41,8 @@ export default function AirPanel({account,origin,handlers,close,request,openMode
  const [text,setText]=useState(''),[message,setMessage]=useState(''),[turns,setTurns]=useState([]),[busy,setBusy]=useState(false),[listening,setListening]=useState(false),[micReady,setMicReady]=useState(false);
  const [language,setLanguage]=useState(()=>{try{const v=db.getFirstSync('SELECT value FROM speech_language WHERE owner=?',key)?.value;return ['en','kn','hi'].includes(v)?v:'en'}catch{return 'en'}}),[available,setAvailable]=useState(false),[chatAvailable,setChatAvailable]=useState(false),[settings,setSettings]=useState(false);
  const epoch=useRef(0),heardTurn=useRef(null),replySerial=useRef(0);
+ const localModelHistory=useRef([]),cloudModelHistory=useRef([]);
+ const lastSpoken=useRef(null),misses=useRef(0),echoes=useRef(0),awaitingSport=useRef(false);
  const [voiceEpoch,setVoiceEpoch]=useState(0),[voiceChoices,setVoiceChoices]=useState([]);
  const [conversation,setConversationState]=useState(()=>allowFollowUp?startVoiceConversation(activation,initialTranscript):null);
  const conversationRef=useRef(conversation),activationRef=useRef(activation),sessionActivation=useRef(activation);
@@ -39,14 +50,14 @@ export default function AirPanel({account,origin,handlers,close,request,openMode
  function setConversation(next){conversationRef.current=next;setConversationState(next)}
  function finishVoiceSession(minimize=true,expected=null){
    if(expected&&conversationRef.current!==expected)return;
-   setConversation(null);
+   if(inference.current){inference.current.abort();stopAirSpeech()}localModelHistory.current=[];cloudModelHistory.current=[];setConversation(null);awaitingSport.current=false;misses.current=0;echoes.current=0;lastSpoken.current=null;
    if(pending.current&&dialogRef.current?.kind==='permission'&&dialogRef.current?.scope==='microphone')resolveDialog(false);
    setVoiceEpoch(activationRef.current);
    if(minimize)setMinimized(true);
  }
  useEffect(()=>{
    if(sessionActivation.current===activation)return;
-   sessionActivation.current=activation;
+   sessionActivation.current=activation;localModelHistory.current=[];cloudModelHistory.current=[];awaitingSport.current=false;misses.current=0;echoes.current=0;lastSpoken.current=null;
    setConversation(allowFollowUp?startVoiceConversation(activation,initialTranscript):null);
  },[activation,allowFollowUp,initialTranscript]);
  // A hard cap prevents indefinite capture after accidental spoken replies;
@@ -76,7 +87,7 @@ export default function AirPanel({account,origin,handlers,close,request,openMode
    const next=updateAirPermission(grantRef.current,scope,value);
    db.runSync('INSERT INTO grants(owner,settings) VALUES(?,?) ON CONFLICT(owner) DO UPDATE SET settings=excluded.settings',key,JSON.stringify(next));
    grantRef.current=next;setGrants(next);
-   if(!value)temporary.current.delete(scope);
+   if(!value){temporary.current.delete(scope);if(scope==='modelCloud'){cloudModelHistory.current=[];inference.current?.abort();stopAirSpeech()}}
  };
  const allowed=scope=>grantRef.current[scope]||temporary.current.has(scope);
  async function ensure(scope){
@@ -117,6 +128,17 @@ export default function AirPanel({account,origin,handlers,close,request,openMode
  useEffect(()=>{if(appActive&&initialTranscript&&activation>0&&heardTurn.current!==activation&&!inFlight.current){heardTurn.current=activation;run(initialTranscript,true,allowFollowUp)}},[activation,initialTranscript,appActive,busy]);
  async function run(raw,fromBackground=false,voiceTurn=false){
    if(inFlight.current||!live.current||AppState.currentState!=='active')return;
+   // Ignore a recognizer's capture of AIR's own reply, without speaking it
+   // back again. One silent retry, then return to the normal wake detector.
+   if(voiceTurn&&lastSpoken.current&&Date.now()-lastSpoken.current.at<10000&&airReplyEcho(raw,lastSpoken.current.text)){
+     const current=conversationRef.current;
+     if(current&&echoes.current++===0){
+       const next=nextVoiceConversation(current,{rememberedMicrophone:grantRef.current.microphone,active:true,spoken:true});
+       if(next){setConversation(next);return}
+     }
+     finishVoiceSession(true,current);return;
+   }
+   echoes.current=0;
    // Typed commands and cross-app review links don't renew microphone capture.
    const sessionAtRequest=voiceTurn?conversationRef.current:null;
    const requestActivation=activationRef.current;
@@ -124,7 +146,17 @@ export default function AirPanel({account,origin,handlers,close,request,openMode
    inFlight.current=true;
    const generation=++epoch.current,stillCurrent=()=>live.current&&epoch.current===generation&&AppState.currentState==='active';
    raw=normalizeVoiceCommand(raw).slice(0,1200);setText(raw);setBusy(true);try{await stopWake?.()}catch{inFlight.current=false;if(live.current){setBusy(false);finishVoiceSession(false);setMessage('Could not pause the wake microphone. Try again.')}return}if(!stillCurrent()){inFlight.current=false;if(live.current)setBusy(false);return;}
-   let id=airIntent(raw),replyLanguage=detectAirLanguage(raw,raw?'auto':language),inferred=fromBackground;
+   const workout=parseHealthWorkoutCommand(raw,{activeSport,awaitingSport:awaitingSport.current});
+   let id=workout?healthWorkoutId(workout):airIntent(raw),replyLanguage=detectAirLanguage(raw,raw?'auto':language),inferred=fromBackground||!!workout?.confirm;
+   function completeSpeech(reply,spoken){
+     if(!stillCurrent()||activationRef.current!==requestActivation)return;
+     if(spoken)lastSpoken.current={text:reply,at:Date.now()};
+     if(sessionAtRequest&&conversationRef.current===sessionAtRequest){
+       const next=nextVoiceConversation(sessionAtRequest,{rememberedMicrophone:grantRef.current.microphone,active:AppState.currentState==='active',spoken});
+       if(next){setConversation(next);setMinimized(false);return}
+       finishVoiceSession(spoken,sessionAtRequest);
+     }else if(!conversationRef.current&&requestActivation>0)setMinimized(true);
+   }
    const report=(reply,lang=replyLanguage,complete=false)=>{
      if(!stillCurrent())return;
      setMessage(reply);setTurns(old=>[...old,{request:raw,reply}].slice(-6));
@@ -132,45 +164,106 @@ export default function AirPanel({account,origin,handlers,close,request,openMode
      speakAir(reply,lang,45000,voice).then(spoken=>{
        if(!live.current||serial!==replySerial.current)return;
        setSpeaking(false);
-       if(!complete||!stillCurrent()||activationRef.current!==requestActivation)return;
-       if(sessionAtRequest&&conversationRef.current===sessionAtRequest){
-         const next=nextVoiceConversation(sessionAtRequest,{rememberedMicrophone:grantRef.current.microphone,active:AppState.currentState==='active',spoken});
-         if(next){setConversation(next);setMinimized(false);return}
-         finishVoiceSession(spoken,sessionAtRequest);
-       }else if(!conversationRef.current&&requestActivation>0)setMinimized(true);
+       if(complete)completeSpeech(reply,spoken);
      }).catch(()=>{
-       if(live.current&&serial===replySerial.current){setSpeaking(false);if(activationRef.current===requestActivation&&!conversationRef.current)setMinimized(true);else if(conversationRef.current===sessionAtRequest)finishVoiceSession(true,sessionAtRequest)}
+       if(live.current&&serial===replySerial.current){setSpeaking(false);if(complete)completeSpeech(reply,false)}
      })
    };
    if(airSleepCommand(raw)){
      inFlight.current=false;setBusy(false);finishVoiceSession(false);
      report(({kn:'ಮತ್ತೆ ಕರೆದಾಗ ನಾನು ಇಲ್ಲಿರುತ್ತೇನೆ.',hi:'फिर बुलाइए, मैं यहीं हूँ।',en:"Of course, sir. I'm here whenever you need me."})[replyLanguage],replyLanguage,true);return
    }
-   if(!raw){inFlight.current=false;setBusy(false);report(lumenGreeting(replyLanguage),replyLanguage,true);return}
-   if(localAirTime(raw)){inFlight.current=false;setBusy(false);report(airTime(replyLanguage),replyLanguage,true);return}
+   if(!raw){
+     inFlight.current=false;setBusy(false);
+     if(++misses.current>1){finishVoiceSession(true);return}
+     report('I am listening, sir. What activity should I record?',replyLanguage,true);return
+   }
+   if(localAirTime(raw)){misses.current=0;awaitingSport.current=false;inFlight.current=false;setBusy(false);report(airTime(replyLanguage),replyLanguage,true);return}
    const localReply=localAirConversation(raw,language==='en'?'auto':language);
-   if(localReply){inFlight.current=false;setBusy(false);report(localReply.reply,localReply.language,true);return}
+   if(localReply){misses.current=0;awaitingSport.current=false;inFlight.current=false;setBusy(false);report(localReply.reply,localReply.language,true);return}
    inFlight.current=true;setBusy(true);setMessage('');
    try{
+     if(workout?.phase==='clarify'){
+       awaitingSport.current=true;misses.current=0;
+       report('Which activity, sir? Running, walking, cycling or hiking?',replyLanguage,true);return
+     }
+     if(workout&&!workout.sport){awaitingSport.current=false;misses.current=0;report('There is no supported activity open to control, sir.',replyLanguage,true);return}
+     awaitingSport.current=false;
      if(!id){
        const candidate=classifyAirIntent(raw);
        if(candidate){id=candidate.action;inferred=true}
      }
-     if(!id){report("I can help with recording workouts, your progress, map and Health coach, sir. For other questions, use the standalone VEYLQON AIR app.",replyLanguage,true);return}
+     // A genuine model only handles what the fast command path could not.
+     // It receives no GPS data, account records or prior executed commands.
+     if(!id){
+       const caution=safetyReply(raw);
+       if(caution){misses.current=0;report(caution,replyLanguage,true);return}
+       const ctl=new AbortController();inference.current=ctl;
+       const modelLive=()=>stillCurrent()&&!ctl.signal.aborted;
+       let ack=Promise.resolve(),saidThinking=false;
+       const acknowledge=()=>{
+         if(saidThinking||!modelLive())return;
+         saidThinking=true;setMessage('Thinking, sir…');
+         const cue=({en:'Let me think, sir.',kn:'ಒಂದು ಕ್ಷಣ, ಸರ್.',hi:'एक क्षण, सर।'})[replyLanguage];
+         ack=speakAir(cue,replyLanguage,5000,voice).catch(()=>false);
+       };
+       const local=await interpretAirOnDevice(raw,{signal:ctl.signal,language:replyLanguage,history:localModelHistory.current,onThinking:acknowledge});
+       await ack;
+       if(!modelLive())return;
+       if(local){
+         if(local.action==='answer'||local.action==='clarify'){
+           misses.current=0;
+           localModelHistory.current=rememberAirAnswer(localModelHistory.current,raw,local.reply);
+           report(local.reply,local.language,true);return
+         }
+         // Model actions are proposals only. A lexical guard plus explicit
+         // confirmation must validate the current request before execution.
+         if(Object.hasOwn(airScopes,local.action)&&permitsAirModelAction(local.action,raw)){id=local.action;inferred=true}
+       }
+       if(!id&&allowed('modelCloud')&&token){
+         acknowledge();
+         let queue=ack,reply='',spokenAny=false;
+         try{
+           setSpeaking(true);
+           const result=await streamAirAnswer({fetcher:streamingFetch,origin,token,text:raw,scope:'health',language:replyLanguage,history:cloudModelHistory.current,signal:ctl.signal,
+             onDelta:(_chunk,full)=>{if(modelLive()){reply=full;setMessage(full)}},
+             onSentence:(sentence,lang)=>{queue=queue.then(async()=>{if(modelLive()&&allowed('modelCloud')){const said=await speakAir(sentence,lang,20000,voice);spokenAny=spokenAny||said}}).catch(()=>{})}
+           });
+           await queue;
+           if(!modelLive()){setSpeaking(false);return}
+           if(!spokenAny)spokenAny=await speakAir(result.reply,result.language,20000,voice);
+           if(!modelLive()){setSpeaking(false);return}
+           cloudModelHistory.current=rememberAirAnswer(cloudModelHistory.current,raw,result.reply);misses.current=0;
+           setMessage(result.reply);setTurns(old=>[...old,{request:raw,reply:result.reply}].slice(-6));setSpeaking(false);completeSpeech(result.reply,spokenAny);return;
+         }catch(e){
+           await queue;setSpeaking(false);
+           if(!modelLive())return;
+           // Never speak the partial answer a second time or claim success.
+           report('The VEYLQON model could not finish that answer, sir. Try again or use an installed local model.',replyLanguage,true);return
+         }
+       }
+     }
+     if(!id){
+       if(++misses.current>=2&&voiceTurn){finishVoiceSession(false);report('I still could not understand, sir. Say Hey AIR to try again.',replyLanguage,true);return}
+       const activityWords=/\b(?:record|start|walk|walking|run|running|activity|workout|cycle|cycling|hike|hiking)\b/i.test(raw);
+       report(activityWords?'I could not identify the activity, sir. Try saying start my walk, record my run, start cycling or start hiking.':'I need a language model for that question, sir. Install a local model pack or enable hosted VEYLQON reasoning in permissions.',replyLanguage,true);return
+     }
+     misses.current=0;
      if(!id.startsWith('health.')&&id!=='time.now'){report("This is your Health assistant, sir. Please use the standalone VEYLQON AIR app for that request.",replyLanguage,true);return}
      if(id==='time.now'){report(airTime(replyLanguage),replyLanguage,true);return}
      if(!Object.hasOwn(airScopes,id))throw Error('AIR could not verify the requested action.');
-     if(id.startsWith('health.run.')){
-       if(!await ensure('workout')){report('Workout control was not granted.',replyLanguage,true);return}
+     if(id.startsWith('health.run.')||id.startsWith('health.activity.')){
+       const permission=id.startsWith('health.activity.')?'otherActivity':'workout';
+       if(!await ensure(permission)){report('Workout control was not granted.',replyLanguage,true);return}
        // A model's prediction is not an authorization. Exact unambiguous commands
        // can run hands-free after explicit persistent permission.
-       if(inferred&&!await prompt('action','Confirm action',actionPrompt(id,replyLanguage)||(id==='health.run.finish'?'Stop your run and open the review screen?':'Continue with this workout action?'))){report('No action taken.',replyLanguage,true);return}
+       if(inferred&&!await prompt('action','Confirm action',(workout?healthWorkoutPrompt(workout):actionPrompt(id,replyLanguage))||(id==='health.run.finish'?'Stop your run and open the review screen?':'Continue with this workout action?'))){report('No action taken.',replyLanguage,true);return}
      } else if(inferred&&id!=='life.capture'&&!await prompt('action','Confirm action',({'life.plan.open':'Open Life OS to plan your day?','health.coach.open':'Open your Health coach?','health.map.open':'Open your map?','health.history.open':'Open your activity history?','health.feed.open':'Open your feed?','health.progress.open':'Open your progress?','health.messages.open':'Open your messages?','health.profile.open':'Open your profile?'})[id]||'Open this screen?')){report('No action taken.',replyLanguage,true);return}
-     if(!stillCurrent())return;
-     const result=await invokeAir(id,{account,grants:new Set(allowed('workout')?['health.recordWorkout']:[]),handlers});
+     if(!stillCurrent()||inference.current?.signal.aborted)return;
+     const result=await invokeAir(id,{account,grants:new Set([...(allowed('workout')?['health.recordWorkout']:[]),...(allowed('otherActivity')?['health.recordOtherActivity']:[])]),handlers,sport:workout?.sport});
      if(result)report(result,replyLanguage,true);else if(sessionAtRequest)finishVoiceSession(true,sessionAtRequest);
    }catch(e){if(stillCurrent())report(e.message||'AIR couldn’t complete that action.',replyLanguage,true)}
-   finally{inFlight.current=false;inference.current=null;temporary.current.delete('workout');temporary.current.delete('cloud');if(live.current)setBusy(false)}
+   finally{inFlight.current=false;inference.current=null;temporary.current.delete('workout');temporary.current.delete('otherActivity');temporary.current.delete('cloud');temporary.current.delete('modelCloud');if(live.current)setBusy(false)}
  }
  async function beforeListen(){
    epoch.current++;
@@ -207,6 +300,7 @@ export default function AirPanel({account,origin,handlers,close,request,openMode
     <AirWakeSettings account={account}/><Text style={S.muted}>After a reply, AIR listens again until silence or “go to sleep.” Wake words re-arm afterwards.</Text>
     <OwnerVoiceSettings account={ownerAccount} disabled={busy||listening||speaking} stopWake={async()=>{await stopWake?.();stopAirSpeech()}} colors={{text:mineralPaint('#E7EFF0','color'),muted:mineralPaint('#B8C8C7','color'),button:mineralPaint('#346B68','background')}}/>
     {Object.entries(descriptions).map(([scope,info])=><View key={scope} style={S.permissionRow}><Text style={S.headingSmall}>{info.name}</Text><Text style={S.muted}>{info.details}</Text>{btn(grants[scope]?'Revoke':'Grant',async()=>{try{if(grants[scope])save(scope,false);else{const answer=await prompt('permission',info.name,info.details,scope);if(answer==='always')save(scope,true);else if(answer==='once')temporary.current.add(scope)}}catch(e){setMessage(e.message)}},grants[scope])}</View>)}
+    <Text style={S.headingSmall}>AIR reasoning</Text><Text style={S.muted}>Fast commands work offline. For general questions, AIR first uses an installed local Qwen model. Optional hosted reasoning uses only your permitted VEYLQON model service and recent hosted conversation. Models may be inaccurate.</Text>
     <Text style={S.headingSmall}>Spoken language</Text><View style={S.row}>{Object.entries({en:'English / mixed',kn:'ಕನ್ನಡ',hi:'हिन्दी'}).map(([id,name])=><Pressable key={id} accessibilityRole="button" accessibilityState={{selected:language===id}} style={[S.button,language===id&&S.primary]} onPress={()=>{try{db.runSync('INSERT INTO speech_language(owner,value) VALUES(?,?) ON CONFLICT(owner) DO UPDATE SET value=excluded.value',key,id);setLanguage(id)}catch(e){setSetupStatus('Could not save language.')}}}><Text style={language===id?S.primaryText:S.text}>{name}</Text></Pressable>)}</View>
     <Text style={S.headingSmall}>AIR voice</Text>
     <Text style={S.muted}>AIR prefers an explicitly named male voice if installed. Android voices aren't always labelled by gender; select and preview an installed voice.</Text>

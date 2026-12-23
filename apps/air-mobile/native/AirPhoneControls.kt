@@ -23,8 +23,12 @@ import java.util.Locale
 internal object AirPhoneConsent{
     val scopes=listOf("alarm","launch","media","message")
     private const val PREFS="air-phone-controls-v1"
-    fun enabled(ctx:Context,scope:String)=scope in scopes&&ctx.getSharedPreferences(PREFS,Context.MODE_PRIVATE).getBoolean(scope,false)
-    fun save(ctx:Context,scope:String,value:Boolean):Boolean=scope in scopes&&ctx.getSharedPreferences(PREFS,Context.MODE_PRIVATE).edit().putBoolean(scope,value).commit()
+    fun enabled(ctx:Context,scope:String):Boolean {
+        val account=AirAccountGate.account();return account.isNotEmpty()&&scope in scopes&&ctx.getSharedPreferences(PREFS,Context.MODE_PRIVATE).getBoolean("$account:$scope",false)
+    }
+    fun save(ctx:Context,scope:String,value:Boolean):Boolean{
+        val account=AirAccountGate.account();return account.isNotEmpty()&&scope in scopes&&ctx.getSharedPreferences(PREFS,Context.MODE_PRIVATE).edit().putBoolean("$account:$scope",value).commit()
+    }
     fun unlocked(ctx:Context):Boolean {
         val lock=ctx.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager ?:return false
         val power=ctx.getSystemService(Context.POWER_SERVICE) as? PowerManager ?:return false
@@ -57,6 +61,7 @@ internal object AirPhoneControlEngine{
         return execute(ctx,command)
     }
     fun execute(ctx:Context,c:AirDeviceCommand):String{
+        if(AirAccountGate.account().isEmpty())return "Sign in to AIR first."
         if(c is AirDeviceCommand.Clarify)return c.message
         val name=scope(c)
         if(!AirPhoneConsent.enabled(ctx,name))return "Enable the $name permission in AIR first."
@@ -105,13 +110,14 @@ internal object AirPhoneControlEngine{
 class AirPhoneControlsModule(private val ctx:ReactApplicationContext):ReactContextBaseJavaModule(ctx){
     private val main=Handler(Looper.getMainLooper())
     private var contactPromise:Promise?=null
+    private var contactAccount=""
     private val requestContact=7361
     private val activityEvents=object:BaseActivityEventListener(){
         override fun onActivityResult(activity:Activity,requestCode:Int,resultCode:Int,data:Intent?){
             if(requestCode!=requestContact)return
             val reply=contactPromise?:return;contactPromise=null
             if(resultCode!=Activity.RESULT_OK||data?.data==null){reply.resolve(null);return}
-            if(!AirPhoneConsent.enabled(ctx,"message")){reply.reject("CONSENT","Message permission was revoked.");return}
+            if(!AirAccountGate.allows(contactAccount)||!AirPhoneConsent.enabled(ctx,"message")){reply.reject("CONSENT","Message permission was revoked.");return}
             try{
                 // Only query the selected phone record URI from the Contacts
                 // picker, never request or enumerate the contacts database.
@@ -148,7 +154,7 @@ class AirPhoneControlsModule(private val ctx:ReactApplicationContext):ReactConte
             val activity=visibleActivity()
             if(activity==null||!AirPhoneConsent.enabled(ctx,"message")){promise.reject("CONSENT","Open AIR and enable message drafts first.");return@post}
             if(contactPromise!=null){promise.reject("PICKER","A contact picker is already open.");return@post}
-            contactPromise=promise
+            contactPromise=promise;contactAccount=AirAccountGate.account()
             try {activity.startActivityForResult(Intent(Intent.ACTION_PICK,Phone.CONTENT_URI),requestContact)}
             catch(_:Exception){contactPromise=null;promise.reject("CONTACT","Android Contacts isn't available. Type the phone number instead.")}
         }
@@ -163,6 +169,7 @@ class AirPhoneControlsModule(private val ctx:ReactApplicationContext):ReactConte
         main.post{
             val activity=visibleActivity()
             if(activity==null){promise.reject("VISIBLE","Open AIR to execute this action.");return@post}
+            if(AirAccountGate.account().isEmpty()){promise.reject("SESSION","Sign in to AIR first.");return@post}
             if(!AirPhoneConsent.unlocked(ctx)){promise.reject("LOCKED","Unlock your phone first.");return@post}
             try{
                 val type=str(c,"type")

@@ -4,6 +4,7 @@ export function normalizeVoiceCommand(text){return stripAirWake(text).replace(/[
 export function localAirTime(text){
  const s=normalizeVoiceCommand(text).normalize('NFKC').toLowerCase().replace(/’/g,"'").replace(/\s+/g,' ');
  return [
+ /^(?:(?:please|kindly) )?(?:what time is it|what time is it now|what's the time|what is the time|tell me the time now|tell me the current time)(?: please)?$/iu,
  /^(?:(?:please|kindly|can you|could you) )?(?:tell me )?(?:what(?:'s| is) )?(?:(?:the )?time(?: is it| is right now| right now| now)?|(?:the |today'?s )?current(?: clock)? time(?: now)?|(?:the )?clock showing)(?: please)?$/iu,
  /^(?:(?:can|could|would) you )?tell me what (?:the )?time (?:it is|is it|is)(?: right now| now)?$/iu,
  /^(?:ಈಗ |ಈ ಕ್ಷಣದ |ಈ ಕ್ಷಣ |ಇವಾಗ )?(?:ಎಷ್ಟು ಗಂಟೆ(?: ಆಯ್ತು| ಆಗಿದೆ)?|ಸಮಯ ಎಷ್ಟು|ಟೈಮ್ ಎಷ್ಟು|ಸಮಯ ಹೇಳ[ುಿ]|ಗಂಟೆ ಎಷ್ಟು)(?: ಹೇಳ[ುಿ]| ದಯವಿಟ್ಟು)?$/u,

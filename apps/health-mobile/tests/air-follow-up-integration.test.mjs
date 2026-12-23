@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {createRequire} from 'node:module';
 import * as session from '../src/air-session-state.mjs';
+import * as contextMemory from '../src/air-context.mjs';
+import * as workoutIntents from '../src/health-air-activity.mjs';
 import * as language from '../src/air-language.mjs';
 import * as permissions from '../src/air-permissions.mjs';
 import * as lumenState from '../src/lumen-state.mjs';
@@ -48,11 +50,11 @@ function platform(){
 }
 function find(root,predicate){if(!root||typeof root!=='object')return null;if(Array.isArray(root)){for(const node of root){const hit=find(node,predicate);if(hit)return hit}return null}if(predicate(root))return root;return find(root.props?.children,predicate)}
 const theme={mineralPaint:x=>x,mineralObject:f=>f};
-function panelFixture({remembered=true,workout=true,allowFollowUp=true,initialTranscript=''}={}){
+function panelFixture({remembered=true,workout=true,otherActivity=false,modelCloud=false,model=async()=>null,host=async()=>{throw Error('not configured')},activeSport=null,allowFollowUp=true,initialTranscript=''}={}){
  const h=hooks(),time=timers(),rn=platform(),speeches=[],readiness=[],actions=[],AirMic=()=>null;
- const mods={react:h.react,'react-native':rn,'@expo/vector-icons':{Ionicons:'Icon'},'expo-sqlite':{openDatabaseSync:()=>({execSync(){},getFirstSync(sql){return sql.includes('FROM grants')?{settings:JSON.stringify({microphone:remembered,workout})}:null},runSync(){}})},
+ const mods={react:h.react,'expo/fetch':{fetch:async()=>{}},'./air-offline':{interpretAirOnDevice:model},'./air-stream.mjs':{streamAirAnswer:host},'./air-context.mjs':contextMemory,'./offline-coach-model.mjs':{safetyReply:()=>null},'react-native':rn,'@expo/vector-icons':{Ionicons:'Icon'},'expo-sqlite':{openDatabaseSync:()=>({execSync(){},getFirstSync(sql){return sql.includes('FROM grants')?{settings:JSON.stringify({microphone:remembered,workout,otherActivity,modelCloud})}:null},runSync(){}})},
  './theme.mjs':theme,'./air-language.mjs':language,'./air-permissions.mjs':permissions,'./air-session-state.mjs':session,'./lumen-state.mjs':lumenState,'./lumen':{default:'Lumen',__esModule:true},
- './air-core.mjs':{airIntent:x=>x==='record my run'?'health.run.start':null,airScopes:{'health.run.start':'health.recordWorkout'},invokeAir:async(id,params)=>{assert.ok(params.grants.has('health.recordWorkout'));actions.push(id);return 'Recording started.'}},
+ './health-air-activity.mjs':workoutIntents,'./air-core.mjs':{airIntent:x=>x==='record my run'?'health.run.start':null},'./health-air-control.mjs':{healthAirScopes:{'health.run.start':'health.recordWorkout','health.activity.start':'health.recordOtherActivity'},invokeHealthAir:async(id,params)=>{assert.ok(params.grants.has(id.startsWith('health.activity.')?'health.recordOtherActivity':'health.recordWorkout'));actions.push(id);return 'Recording started.'}},
  './air-model.mjs':{classifyAirIntent:()=>null,localAirConversation:()=>null,permitsAirModelAction:()=>false},
  './air-wake':{AirWakeSettings:'WakeSettings',setAirWakeSpeechLanguage:async()=>true},
  './owner-voice-settings':{default:'OwnerSettings',ownerVoicePolicy:async()=>({enabled:false}),setOwnerVoiceAccount:async()=>{},ownerVoiceModule:null,__esModule:true},
@@ -60,13 +62,13 @@ function panelFixture({remembered=true,workout=true,allowFollowUp=true,initialTr
  './air-voice':{AirMic,speakAir:(text)=>new Promise(resolve=>speeches.push({text,resolve})),stopAirSpeech(){},downloadOfflineSpeech(){},getAirVoices:async()=>[],warmAirVoice(){}}
  };
  const Panel=component('air-panel.js',mods,time).default;
- const r=h.render(Panel,{account:'u',origin:'https://test.local',activation:1,initialTranscript,allowFollowUp,onWakeReady:v=>readiness.push(v),stopWake:async()=>true,handlers:{},close(){}});
+ const r=h.render(Panel,{account:'u',origin:'https://test.local',token:'test-token',activation:1,initialTranscript,allowFollowUp,activeSport,onWakeReady:v=>readiness.push(v),stopWake:async()=>true,handlers:{},close(){}});
  return {r,time,rn,speeches,readiness,actions,mic:()=>find(r.tree,e=>e.type===AirMic)?.props,button:label=>find(r.tree,e=>e.type==='Pressable'&&!!find(e.props.children,child=>child.type==='Text'&&child.props.children.includes(label)))?.props,async transcript(text){this.mic().onListening(true);await r.flush();this.mic().onListening(false);this.mic().onTranscript(text,{uncertain:false});await r.flush()},async reply(){assert.ok(speeches.length);speeches.at(-1).resolve(true);await r.flush()}};
 }
 test('actual Health panel schedules a new mic only after each finished spoken reply; silence and sleep rearm wake',async()=>{
  const p=panelFixture();try{
   await p.r.flush();assert.equal(p.mic().autoToken,1);assert.equal(p.readiness.at(-1),false);assert.ok(p.mic().wakeGreeting);
-  await p.transcript('what time is it');assert.equal(p.mic().autoToken,1);assert.equal(p.mic().disabled,true);
+  await p.transcript('what time is it');assert.match(p.speeches.at(-1).text,/It’s/);assert.equal(p.mic().autoToken,1);assert.equal(p.mic().disabled,true);
   await p.reply();assert.equal(p.mic().autoToken,2);assert.equal(p.mic().autoListen,true);assert.equal(p.mic().wakeGreeting,null);assert.equal(p.readiness.at(-1),false);
   await p.transcript('what time is it');await p.reply();assert.equal(p.mic().autoToken,3);
   p.mic().onNoSpeech();await p.r.flush();assert.equal(p.mic().autoListen,false);assert.equal(p.readiness.at(-1),true);
@@ -127,7 +129,7 @@ test('owner voice capture returns only verified commands; mismatch never falls b
  const r=h.render(Mic,{autoListen:true,autoToken:1,hideTrigger:true,beforeListen:async()=>({offlineOnly:true,ownerAccount:'https://test.local|u'}),onTranscript:text=>transcripts.push(text),onCaptureFailure:()=>failures.push(true)});
  try{
   await r.flush();time.advance(25);await r.flush();assert.deepEqual(transcripts,[]);assert.equal(starts.length,0);assert.equal(failures.length,1);assert.ok(spoken.some(x=>x.includes('Voice mismatch')));
-  r.update({autoToken:2});await r.flush();time.advance(25);await r.flush();assert.deepEqual(transcripts,['what time is it']);assert.equal(starts.length,0);
+  r.update({autoToken:2});await r.flush();time.advance(25);await r.flush();assert.deepEqual(transcripts,[]);time.advance(350);await r.flush();assert.deepEqual(transcripts,['what time is it']);assert.equal(starts.length,0);
  }finally{r.close()}
 });
 
@@ -146,7 +148,7 @@ test('early Android no-match or busy does not end conversation: retries same aut
   listeners.get('error')({error:'no-speech'});state='inactive';listeners.get('end')();await r.flush();assert.equal(ready.at(-1),false);assert.deepEqual(idle,[]);
   time.advance(650);await r.flush();assert.equal(starts.length,3);listeners.get('start')();listeners.get('result')({isFinal:true,results:[{transcript:'what time is it',confidence:.99}]});state='inactive';listeners.get('end')();await r.flush();
   assert.deepEqual(transcripts,['what time is it']);assert.equal(gates,1);assert.equal(requests,0);assert.ok(starts.every(o=>o.requiresOnDeviceRecognition));assert.deepEqual(failures,[]);
-  r.update({autoToken:2,wakeGreeting:null});await r.flush();time.advance(25);await r.flush();assert.equal(starts.length,4);
+  r.update({autoToken:2,wakeGreeting:null});await r.flush();time.advance(25);await r.flush();time.advance(350);await r.flush();assert.equal(starts.length,4);
   listeners.get('error')({error:'language-not-supported'});state='inactive';listeners.get('end')();await r.flush();assert.match(failures.at(-1),/Speech language unavailable/);time.advance(15000);await r.flush();assert.equal(starts.length,4);
  }finally{r.close()}
 });
@@ -163,4 +165,73 @@ test('early failures retain the bounded idle window, and background cancels pend
   assert.equal(starts.length,1+session.AIR_RECOGNITION_RETRIES);time.advance(15000);await r.flush();assert.equal(idle.length,1);
   r.update({autoToken:2});await r.flush();time.advance(25);await r.flush();let before=starts.length;state='inactive';listeners.get('error')({error:'busy'});listeners.get('end')();await r.flush();rn.AppState.change('background');await r.flush();time.advance(20000);await r.flush();assert.equal(starts.length,before);assert.equal(idle.length,1);
  }finally{r.close()}
+});
+test('natural walking activity reaches actual Health panel and honors separate activity grant',async()=>{
+ const p=panelFixture({otherActivity:true});try{
+  await p.r.flush();await p.transcript('start walking activity');assert.deepEqual(p.actions,['health.activity.start']);
+  await p.reply();assert.equal(p.mic().autoToken,2);
+ }finally{p.r.close()}
+ const q=panelFixture({otherActivity:false});try{
+  await q.r.flush();await q.transcript('start walking activity');
+  assert.deepEqual(q.actions,[]);assert.ok(q.button('Allow and remember'));
+  q.button('Allow and remember').onPress();await q.r.flush();assert.deepEqual(q.actions,['health.activity.start']);
+ }finally{q.r.close()}
+});
+test('known ASR error record marun prompts exact run confirmation before action',async()=>{
+ const p=panelFixture();try{
+  await p.r.flush();await p.transcript('record marun');assert.equal(p.actions.length,0);assert.ok(p.button('Confirm'));
+  assert.match(p.speeches.at(-1).text,/Start recording your run/i);
+  p.button('Confirm').onPress();await p.r.flush();assert.deepEqual(p.actions,['health.run.start']);
+ }finally{p.r.close()}
+});
+test('ambiguous activity asks which sport and accepts walking as a follow-up',async()=>{
+ const p=panelFixture({otherActivity:true});try{
+  await p.r.flush();await p.transcript('start activity');assert.match(p.speeches.at(-1).text,/Which activity/i);assert.equal(p.actions.length,0);
+  await p.reply();await p.transcript('walking');assert.deepEqual(p.actions,['health.activity.start']);
+ }finally{p.r.close()}
+});
+test('repeated misunderstood requests stop after two distinct replies, no endless audio loop',async()=>{
+ const p=panelFixture();try{
+  await p.r.flush();await p.transcript('record a zamble');const first=p.speeches.at(-1).text;await p.reply();
+  await p.transcript('record a zamble');assert.notEqual(p.speeches.at(-1).text,first);
+  await p.reply();assert.equal(p.mic().autoListen,false);assert.equal(p.actions.length,0);
+ }finally{p.r.close()}
+});
+test('AIR echo is not spoken back: silent retry once, then sleep',async()=>{
+ const p=panelFixture();try{
+  await p.r.flush();await p.transcript('record a zamble');const echo=p.speeches.at(-1).text;await p.reply();
+  const speeches=p.speeches.length;await p.transcript(echo);assert.equal(p.speeches.length,speeches);assert.equal(p.mic().autoListen,true);
+  await p.transcript(echo);assert.equal(p.speeches.length,speeches);assert.equal(p.mic().autoListen,false);assert.equal(p.actions.length,0);
+ }finally{p.r.close()}
+});
+test('Health panel actually asks installed local model for contextual follow-ups, never calls hosted model without consent',async()=>{
+ const calls=[];const p=panelFixture({model:async(q,opts)=>{calls.push({q,history:opts.history});return {action:'answer',language:'en',reply:calls.length===1?'An easy run is conversational pace.':'Keep the follow-up run easy too.'}},host:async()=>assert.fail('unconsented hosted inference')});
+ try{
+  await p.r.flush();await p.transcript('how do I pace a relaxed workout?');assert.match(p.speeches.at(-1).text,/conversational pace/);await p.reply();
+  await p.transcript('what about the next one?');assert.match(p.speeches.at(-1).text,/follow-up run/);await p.reply();
+  assert.equal(calls.length,2);assert.deepEqual(calls[1].history,[{request:'how do I pace a relaxed workout',reply:'An easy run is conversational pace.'}]);
+  assert.equal(p.actions.length,0);
+  p.mic().onNoSpeech();await p.r.flush();p.r.update({activation:2});await p.r.flush();
+  await p.transcript('a new question');assert.deepEqual(calls.at(-1).history,[]);
+ }finally{p.r.close()}
+});
+test('local command succeeds without loading any model',async()=>{
+ const p=panelFixture({model:async()=>assert.fail('fast path consulted model'),host:async()=>assert.fail('fast path consulted hosted model')});
+ try{await p.r.flush();await p.transcript('record my run');assert.deepEqual(p.actions,['health.run.start'])}finally{p.r.close()}
+});
+test('local model cannot execute an unsupported action or override current request',async()=>{
+ const p=panelFixture({model:async()=>({action:'health.run.start',language:'en'})});
+ try{await p.r.flush();await p.transcript('how do I stretch');assert.deepEqual(p.actions,[]);assert.match(p.speeches.at(-1).text,/language model/)}finally{p.r.close()}
+});
+test('hosted model receives only previous hosted turns, with separate permission; streamed sentences not repeated',async()=>{
+ const sent=[];const p=panelFixture({modelCloud:true,host:async opts=>{
+  sent.push(opts.history);opts.onDelta('Easy, sir.','Easy, sir.');opts.onSentence('Easy, sir.','en');return {reply:'Easy, sir.',language:'en'};
+ }});
+ try{
+  await p.r.flush();await p.transcript('what is easy pacing?');assert.match(p.speeches.at(-1).text,/Let me think/);await p.reply();
+  assert.equal(p.speeches.at(-1).text,'Easy, sir.');await p.reply();assert.equal(p.mic().autoToken,2);
+  await p.transcript('what about again?');await p.reply();await p.reply();
+  assert.deepEqual(sent[0],[]);assert.deepEqual(sent[1],[{request:'what is easy pacing',reply:'Easy, sir.'}]);
+  assert.equal(p.speeches.filter(s=>s.text==='Easy, sir.').length,2);
+ }finally{p.r.close()}
 });

@@ -21,6 +21,18 @@ import com.veylqon.ownervoice.OwnerVoiceSession
 import com.veylqon.ownervoice.OwnerVoiceResult
 import java.util.concurrent.atomic.AtomicBoolean
 
+// A volatile local lease is installed only after VEYLQON login/restore.
+// No token is passed to the microphone service, and a guest cannot arm it.
+internal object AirAccountGate {
+    @Volatile private var key=""
+    @Volatile private var deadline=0L
+    fun validKey(value:String)=Regex("https://[a-zA-Z0-9.-]+(?::[0-9]+)?[|][A-Za-z0-9_-]{1,160}").matches(value)&&!value.endsWith("|local-device")
+    @Synchronized fun account():String=key.takeIf{it.isNotEmpty()&&SystemClock.elapsedRealtime()<deadline}?:""
+    fun allows(value:String)=value.isNotEmpty()&&value==account()
+    @Synchronized fun set(value:String,remaining:Long){
+        key=value;deadline=if(value.isEmpty())0L else SystemClock.elapsedRealtime()+remaining
+    }
+}
 // The preference is account-and-origin scoped. Session state and handoff
 // nonces are volatile: no microphone restart at boot or from background.
 private object WakeSession {
@@ -78,7 +90,7 @@ private object WakeSession {
         putBoolean("batteryExempt",Build.VERSION.SDK_INT<23||(ctx.getSystemService(Context.POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(ctx.packageName))
         putDouble("lastWakeMs",if(account==key)lastWake.toDouble() else 0.0)
     }
-    fun validAccount(key:String)=key.length in 1..512 && key.contains("|")
+    fun validAccount(key:String)=AirAccountGate.allows(key)
     fun validMode(mode:String)=mode=="off"||mode=="in_app"||mode=="background"
     fun preference(ctx:Context,key:String):String {
         if(!validAccount(key))return "off"
@@ -115,12 +127,27 @@ private object WakeSession {
         return result
     }
     @Synchronized fun matches(epoch:Long,key:String,expected:String):Boolean =
-        generation==epoch&&account==key&&mode==expected
+        generation==epoch&&account==key&&mode==expected&&AirAccountGate.allows(key)
 }
 
 class AirWakeModule(private val ctx:ReactApplicationContext):ReactContextBaseJavaModule(ctx),LifecycleEventListener {
     private val replyVoice=AirWakeLocalVoice(ctx)
     private val ui=Handler(Looper.getMainLooper())
+    private var expiryTask:Runnable?=null
+    @ReactMethod fun setAuthenticatedAccount(account:String,expiresAt:Double,promise:Promise){ui.post{
+        val remaining=expiresAt.toLong()-System.currentTimeMillis()
+        if(account.isNotEmpty()&&(!AirAccountGate.validKey(account)||!expiresAt.isFinite()||remaining<=0||remaining>7L*86400000L+60000L)){
+            promise.reject("SESSION","Sign in again to enable AIR.");return@post
+        }
+        expiryTask?.let{ui.removeCallbacks(it)};expiryTask=null
+        replyVoice.cancel();stopService()
+        AirAccountGate.set(account,remaining)
+        if(account.isNotEmpty()){
+            val task=Runnable{AirAccountGate.set("",0);replyVoice.cancel();stopService()}
+            expiryTask=task;ui.postDelayed(task,remaining)
+        }
+        promise.resolve(true)
+    }}
     @ReactMethod fun setRecognitionPolicy(account:String,online:Boolean,bare:Boolean,voice:String,promise:Promise){
         if(!WakeSession.visible||ctx.currentActivity==null){promise.reject("VISIBLE","Open AIR to change speech settings");return}
         val saved=WakeSession.savePolicy(ctx,account,online,bare,voice)
@@ -152,7 +179,7 @@ class AirWakeModule(private val ctx:ReactApplicationContext):ReactContextBaseJav
         promise.resolve(WakeSession.visible&&service!=null&&WakeSession.account==account&&service.manualTurn())
     }}
     @ReactMethod fun openHealthReview(review:String,promise:Promise){ui.post{
-        if(!WakeSession.visible||ctx.currentActivity==null||(ctx.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager).isKeyguardLocked||review !in setOf("","run.start","run.pause","run.resume","run.finish")){promise.reject("ACTION","Open AIR to review this Health request");return@post}
+        if(AirAccountGate.account().isEmpty()||!WakeSession.visible||ctx.currentActivity==null||(ctx.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager).isKeyguardLocked||review !in setOf("","run.start","run.pause","run.resume","run.finish")){promise.reject("ACTION","Open AIR to review this Health request");return@post}
         val url=if(review.isEmpty())"novahealth://air" else "novahealth://air?review=$review"
         try{ctx.currentActivity!!.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)).setPackage("com.novax.health"));promise.resolve(true)}
         catch(_:Exception){promise.reject("HEALTH","Install or update VEYLQON Health first")}
@@ -164,7 +191,7 @@ class AirWakeModule(private val ctx:ReactApplicationContext):ReactContextBaseJav
     @ReactMethod fun status(promise:Promise) { promise.resolve(WakeSession.mode) }
     @ReactMethod fun preference(account:String,promise:Promise) { promise.resolve(WakeSession.preference(ctx,account)) }
     @ReactMethod fun consumeHandoff(account:String,nonce:String,promise:Promise) {
-        val value=WakeSession.consume(ctx,account,nonce)
+        val value=if(AirAccountGate.allows(account))WakeSession.consume(ctx,account,nonce) else null
         if(value!=null)ui.post{WakeSession.service?.handoffConsumed(nonce)}
         promise.resolve(value)
     }
@@ -239,6 +266,7 @@ class AirWakeModule(private val ctx:ReactApplicationContext):ReactContextBaseJav
         }
     }
     @ReactMethod fun start(account:String,mode:String,promise:Promise) {
+        if(!AirAccountGate.allows(account)){promise.reject("SESSION","Sign in to AIR first");return}
         if(mode!="in_app"&&mode!="background"){promise.reject("MODE","Invalid wake mode");return}
         if(!WakeSession.visible||ctx.currentActivity==null){promise.reject("VISIBLE","Open AIR to enable AIR wake");return}
         if(!microphoneGranted()){promise.reject("MIC","Allow microphone first");return}
@@ -266,7 +294,7 @@ class AirWakeModule(private val ctx:ReactApplicationContext):ReactContextBaseJav
     override fun onHostResume(){WakeSession.visible=true;Handler(Looper.getMainLooper()).post{WakeSession.service?.visibilityChanged()}}
     override fun onHostPause(){replyVoice.cancel();WakeSession.visible=false;if(WakeSession.mode=="in_app")stopService() else Handler(Looper.getMainLooper()).post{WakeSession.service?.visibilityChanged()}}
     override fun onHostDestroy(){WakeSession.visible=false;if(WakeSession.mode!="background")stopService() else Handler(Looper.getMainLooper()).post{WakeSession.service?.visibilityChanged()}}
-    override fun invalidate(){replyVoice.destroy();stopService();ctx.removeLifecycleEventListener(this);WakeSession.emitter=null;super.invalidate()}
+    override fun invalidate(){expiryTask?.let{ui.removeCallbacks(it)};AirAccountGate.set("",0);replyVoice.destroy();stopService();ctx.removeLifecycleEventListener(this);WakeSession.emitter=null;super.invalidate()}
 }
 class AirWakePackage:ReactPackage{
     override fun createNativeModules(context:ReactApplicationContext):List<NativeModule> = listOf(AirWakeModule(context))

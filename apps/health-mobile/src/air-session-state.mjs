@@ -45,3 +45,15 @@ export function airSleepCommand(value){
     || /^(?:ಏರ್[ ,]+)?(?:ಮಲಗು|ನಿದ್ರೆ ಮಾಡು|ಕೇಳುವುದನ್ನು ನಿಲ್ಲಿಸು|ಸಾಕು)(?:[ ,]+ಏರ್)?$/u.test(phrase)
     || /^(?:एयर[ ,]+)?(?:सो जाओ|अब सो जाओ|सुनना बंद करो|बातचीत बंद करो|बस इतना)(?:[ ,]+एयर)?$/u.test(phrase);
 }
+
+// Speech engines may pick up AIR's own just-spoken reply. Only suppress an
+// exact normalized echo or a substantial contained phrase, not a short user
+// confirmation or unrelated command. The caller limits silent retries.
+export function airReplyEcho(transcript,reply){
+ const clean=s=>String(s||'').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}\s]/gu,' ').replace(/\s+/g,' ').trim();
+ const a=clean(transcript),b=clean(reply);
+ if(!a||!b)return false;
+ const count=a.split(' ').length;
+ if(count<2)return false;
+ return a===b||count>=4&&!/^(?:please )?(?:start|record|track|pause|resume|finish|stop|open|show|tell|confirm|cancel|begin|end|continue)\b/u.test(a)&&(' '+b+' ').includes(' '+a+' ');
+}

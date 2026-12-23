@@ -70,8 +70,7 @@ an action. Never speak an unverified device-action success.
 API: authenticated, verified account, same rate limits as existing AIR routes,
 `POST /api/ai/air-answer-stream`, request JSON
 `{"provider":"veylqon","consent":true,"language":"auto","text":"Why is the sky blue?"}`.
-Language can be en/kn/hi/auto. Only send the current question, never raw speech,
-screen content, account data or conversation history. Response is
+Language can be en/kn/hi/auto. By default only the current question is sent. In 1.33.3, explicit contextual-model consent permits up to three completed hosted model turns in `history` with `historyConsent:true`. A Health client sets `scope:health`. Do not automatically send raw audio, screen content, account records, local-model turns or executed commands. Response is
 `application/x-ndjson`: one start event (language); one or more delta events
 (text); then done, or a generic error frame. Unknown event shapes, oversize
 responses and interrupted streams fail closed. A missing service returns 503
@@ -167,3 +166,33 @@ if the result beats the baseline on quality and latency; retain the previous mod
 for rollback. Never redirect arbitrary prompt-selected model names. No foundation
 model was trained or deployed by this patch. The free command model works
 independently, with no new paid service.
+
+
+## Android 1.33.3: contextual model conversations (main release candidate)
+
+- Health first uses the fast command parser, then an installed Qwen Lite
+  (491 MB) or Standard (1.12 GB) model for unanswered questions. It sends a
+  brief acknowledgement before slow on-device inference. Models are optional
+  and checked for available RAM, SHA-256 integrity and active app state.
+- Recent local model question/answer pairs are held only in RAM and cleared
+  when the voice session ends, the screen closes or the account changes.
+  Text-only model output cannot execute actions. Structured model proposals
+  need a permitted current request and explicit confirmation.
+- Health can optionally enable **Hosted VEYLQON reasoning** from AIR
+  Permissions. Standalone AIR has **Allow cloud model text** and a separate
+  conversation-context switch. Only completed hosted model turns are included
+  in the short history; local-model conversation, inbox drafts, and device
+  actions are not included automatically.
+- A hosted model is not bundled or deployed by this patch. Use the existing
+  authenticated gateway setup above on your own suitable always-on host, not
+  a free Pages or Worker runtime. In production set the same three
+  `VEYLQON_AIR_*` values in the **veylqon-api** Worker, not beta, only
+  after the gateway actually works. Keep the raw Ollama port private.
+  Deploy the updated main Worker with the existing production workflow before
+  using the new contextual endpoint. Model weights and API keys never belong
+  in the Android APK or repository. No Gemini fallback is enabled.
+- The Qwen model is a small open-weight language model, not a human brain.
+  Actual answer quality, accented speech, latency and memory usage must be
+  measured on the phone/model host before a public release. The local pack
+  and hosted service are alternative execution paths, not a newly trained
+  proprietary foundation model.

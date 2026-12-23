@@ -65,3 +65,34 @@ permissions, airplane mode, app interruption and recording recovery. A green
 bundle/native compile is not proof of actual phone microphone performance.
 
 A command turn retains a single bounded 15-second listening window. Transient early no-match, speech timeout, busy and audio-capture results retry locally rather than immediately minimizing AIR. Fatal speech/language/permission errors remain visible for setup; AIR never silently enables online speech.
+
+### 1.33.3 natural workout requests
+Health AIR recognizes bounded everyday commands for the existing GPS Run, Walk,
+Cycle and Hike activities: "start walking activity", "could you record my
+walk?", "record my bike ride", "pause my activity", and others. A missing
+activity prompts for the sport; a known recognition error such as "record
+marun" is corrected to "record my run" and asks for confirmation. Walking,
+cycling and hiking use a new explicit account-scoped permission; the old run
+permission does not automatically grant it. No existing draft can be overwritten
+or switched to a different sport, and finishing always opens the review screen.
+
+AIR uses a short speaker-to-microphone settle period, filters likely echoes of its
+own recent speech, and avoids repeating an identical fallback indefinitely. After
+two unrecognized voice requests it gives a different concise message and returns
+to wake-only listening. Genuine successful answers maintain the existing
+follow-up window. The device's actual microphone, language model, and GPS
+permissions still matter; this is not a general free-form speech model.
+
+### Contextual Health reasoning
+After the quick local command/clock/greeting path, AIR tries the optionally
+installed Qwen Lite or Standard model, with short in-memory context from its
+own completed local model answers. It acknowledges while loading/answering.
+If no local reply is available and the separate Hosted VEYLQON reasoning
+permission has been granted, the app can stream a reply from the configured
+VEYLQON model service; only recent completed hosted model turns are included.
+Local model turns are not transmitted to the hosted model. Audio, private
+records and GPS data are not automatically attached. The assistant's generic
+text output cannot execute actions. The guarded command and explicit
+confirmation routes remain responsible for those actions. Context clears when
+the session ends; no model-generated medical assessment or invented data.
+Actual model latency/accuracy requires testing on the installed phone or host.

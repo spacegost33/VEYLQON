@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import {airPermissionKey,airPermissionRecord,updateAirPermission} from '../src/air-permissions.mjs';
 import {invokeAir} from '../src/air-core.mjs';
 test('AIR grants are purpose limited, opt in, and default denied',()=>{
-  assert.deepEqual(airPermissionRecord({workout:'true',cloud:1,unknown:true}),{microphone:false,networkSpeech:false,workout:false,cloud:false});
-  assert.deepEqual(updateAirPermission({},'workout',true),{microphone:false,networkSpeech:false,workout:true,cloud:false});
+  assert.deepEqual(airPermissionRecord({workout:'true',cloud:1,unknown:true}),{microphone:false,networkSpeech:false,workout:false,otherActivity:false,cloud:false,modelCloud:false});
+  assert.deepEqual(updateAirPermission({},'workout',true),{microphone:false,networkSpeech:false,workout:true,otherActivity:false,cloud:false,modelCloud:false});
   assert.throws(()=>updateAirPermission({},'location',true));
 });
 test('AIR permissions are isolated across accounts and beta/production origins',()=>{
