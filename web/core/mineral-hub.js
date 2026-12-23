@@ -1,6 +1,7 @@
 import {el,box,row,card,btn,h2,muted,page,empty} from './ui.js';
 import {appServices} from './ecosystem-model.js';
-import {verifiedCatalog,androidButton} from './app-downloads.js';
+import {marketplaceCatalog,watchMarketplaceCatalog,androidButton} from './app-downloads.js';
+import {marketplaceListings,activeMarketplaceDevelopment,deferredMarketplaceProducts} from './marketplace.js';
 import {openAir} from './air.js';
 import {openAirDayPlan} from './air-day-plan.js';
 import {notificationControls} from './notifications.js';
@@ -10,11 +11,11 @@ export const hubNavigation=[
  ['▦','Services','home','services'],['◉','AIR','air','hub'],['◎','Profile','account','hub']
 ];
 const categories={
- health:'Health & fitness',learn:'Education',finance:'Finance',pay:'Finance',
+ life:'Productivity',health:'Health & fitness',learn:'Education',finance:'Finance',pay:'Finance',
  cloud:'Productivity',connect:'Communication',meet:'Communication',
  store:'Shopping',developer:'Productivity',ai:'Productivity'
 };
-const icons={health:'♥',learn:'▤',finance:'▥',pay:'↔',cloud:'☁',connect:'☏',meet:'◫',store:'▣',developer:'‹›',ai:'✧'};
+const icons={life:'▤',health:'♥',learn:'▤',finance:'▥',pay:'↔',cloud:'☁',connect:'☏',meet:'◫',store:'▣',developer:'‹›',ai:'✧'};
 export const catalogApps=appServices.map(([id,name,description])=>({id,name,description,category:categories[id],symbol:icons[id]}));
 export const catalogCategories=['All','Health & fitness','Education','Finance','Productivity','Communication','Shopping','My shortcuts'];
 export function hubSection(pid,sid){
@@ -22,11 +23,14 @@ export function hubSection(pid,sid){
  if(pid==='catalog'||pid==='home'&&sid==='services'||pid==='money'||catalogApps.some(x=>x.id===pid))return 'Services';
  if(pid==='air')return 'AIR';if(pid==='account')return 'Profile';return 'Life OS';
 }
-export function filterCatalog(query='',category='All',pinned){
+function listedApps(state,active){
+ return marketplaceListings(state,active).map(a=>({...a,category:categories[a.id],symbol:icons[a.id]}));
+}
+export function filterCatalog(query='',category='All',pinned,state=marketplaceCatalog(),active=activeMarketplaceDevelopment){
  const q=query.trim().toLowerCase();
- const ids=new Set(Array.isArray(pinned)?pinned:catalogApps.map(a=>a.id));
+ const apps=listedApps(state,active),ids=new Set(Array.isArray(pinned)?pinned:apps.map(a=>a.id));
  if(ids.has('money')){ids.add('finance');ids.add('pay');}if(ids.has('connect'))ids.add('meet');
- return catalogApps.filter(a=>(category==='All'||category==='My shortcuts'&&ids.has(a.id)||a.category===category)&&(!q||[a.name,a.description,a.category].some(s=>s.toLowerCase().includes(q))));
+ return apps.filter(a=>(category==='All'||category==='My shortcuts'&&ids.has(a.id)||a.category===category)&&(!q||[a.name,a.description,a.category].some(s=>s.toLowerCase().includes(q))));
 }
 export function mineralNav(c,active){
  return el('nav',{class:'mineral-nav','aria-label':'Main navigation'},...hubNavigation.map(([icon,name,pid,sid])=>el('button',{
@@ -35,43 +39,47 @@ export function mineralNav(c,active){
 }
 function icon(a,large=false){return el('span',{class:'mineral-app-icon'+(large?' large':'')+(['health','ai'].includes(a.id)?' brand-app-icon':''),'aria-hidden':'true'},el('img',{src:a.id==='health'?'/assets/products/health-app.png':a.id==='ai'?'/assets/products/air-app.png':'/assets/products/'+a.id+'.svg',alt:''}));}
 function releaseLabel(state,id){
- if(!state)return 'Checking Android availability';
- const r=state.releases[id];
- return r?(state.stale?'Last verified Android · ':'Android · ')+r.version:state.checkedAt&&!state.stale?'Android coming soon':'Android availability unverified';
+ const r=deferredMarketplaceProducts.includes(id)?null:state.releases[id];
+ return r?(state.stale?'Last known release · ':'Android · ')+r.version:activeMarketplaceDevelopment.includes(id)?'Coming soon':'Not listed in the marketplace';
 }
 function appTile(c,a,state,featured=false){
  return el('article',{class:'mineral-app-card'+(featured?' featured':'')},
  icon(a,featured),el('div',{class:'mineral-app-copy'},el('small',{class:'mineral-category'},featured?'FEATURED · '+a.category:a.category),h2(a.name),el('p',{},a.description),el('small',{class:'mineral-release'},releaseLabel(state,a.id))),
- btn('View app',()=>c.go('catalog',a.id),featured?'primary':'small'));
+ a.availability==='released'?btn('View app',()=>c.go('catalog',a.id),featured?'primary':'small'):el('span',{class:'badge'},'Coming soon'));
 }
 export function serviceCatalog(c){
- let selected='All',state=null;const query=el('input',{type:'search',placeholder:'Search apps, services and categories','aria-label':'Search services'});
+ let selected='All',state=marketplaceCatalog();const query=el('input',{type:'search',placeholder:'Search apps, services and categories','aria-label':'Search services'});
  const filters=el('div',{class:'mineral-filters','aria-label':'Service categories'}),stage=el('div',{class:'mineral-catalog-results','aria-live':'polite'});
  const status=el('small',{class:'mineral-catalog-status',role:'status'},'Checking published Android releases…');
  function paint(){
-  filters.replaceChildren(...catalogCategories.map(name=>el('button',{type:'button',class:'mineral-filter'+(selected===name?' active':''),'aria-pressed':String(selected===name),onClick:()=>{selected=name;paint();filters.querySelector('[aria-pressed="true"]')?.focus();}},name)));
-  const apps=filterCatalog(query.value,selected,c.user.homeServices);
+  const availableCategories=new Set(listedApps(state,activeMarketplaceDevelopment).map(a=>a.category));
+  const names=catalogCategories.filter(name=>name==='All'||name==='My shortcuts'||availableCategories.has(name));
+  if(!names.includes(selected))selected='All';
+  filters.replaceChildren(...names.map(name=>el('button',{type:'button',class:'mineral-filter'+(selected===name?' active':''),'aria-pressed':String(selected===name),onClick:()=>{selected=name;paint();filters.querySelector('[aria-pressed="true"]')?.focus();}},name)));
+  const apps=filterCatalog(query.value,selected,c.user.homeServices,state);
   const featured=selected==='All'&&!query.value.trim()?apps.find(a=>a.id==='health'):null;
   const list=featured?apps.filter(a=>a!==featured):apps;
   stage.replaceChildren(...(featured?[appTile(c,featured,state,true)]:[]),el('div',{class:'mineral-catalog-heading'},h2(selected==='All'?'Explore all apps':selected),muted(apps.length+' services')),list.length?el('div',{class:'mineral-catalog-grid'},...list.map(a=>appTile(c,a,state))):empty('No other services match your search.'));
  }
- query.addEventListener('input',paint);paint();
- verifiedCatalog().then(s=>{state=s;status.textContent=s.checkedAt?(s.stale?'Showing last verified releases; live availability could not be checked.':'Published app releases verified.'):'Android availability could not be verified. Web workspaces remain accessible.';paint();});
+ query.addEventListener('input',paint);
+ const stop=watchMarketplaceCatalog(s=>{state=s;status.textContent=s.stale?'Showing last known published apps; live catalog unavailable.':'Published app releases verified.';paint();});
+ c.cleanup?.(stop);
  return el('section',{class:'mineral-market'},el('div',{class:'mineral-page-heading'},el('div',{class:'eyebrow'},'YOUR DIGITAL ECOSYSTEM'),el('h1',{},'Services'),el('p',{},'Discover purpose-built apps. One VEYLQON identity, every service connected.')),
  el('div',{class:'mineral-catalog-search'},query),filters,status,stage);
 }
 export function catalogDetail(c,id){
- const a=catalogApps.find(a=>a.id===id);
+ const a=id==='life'?{id,name:'Life OS',description:'Your day, in sync',category:categories.life,symbol:icons.life}:catalogApps.find(a=>a.id===id);
  if(!a)return page('Service not found','Choose an app from the catalog.',btn('Browse services',()=>c.go('home','services'),'primary'));
  const release=box(muted('Checking Android availability…'));const note=el('p',{},'');
- verifiedCatalog().then(state=>{
-  const r=state.releases[id];release.replaceChildren(muted(releaseLabel(state,id)),r?el('a',{class:'btn primary apk-download',href:r.url},'Download Android APK · '+r.version):el('button',{class:'btn',type:'button',disabled:true},state.checkedAt&&!state.stale?'Android coming soon':'Android availability unverified'));
-  note.textContent=r?(state.stale?'Link from the last successful published-release verification. ':'Published release. ')+(r.url.includes('/VEYLQON-')?'Branded VEYLQON Android APK.':'Legacy release filename; the new branded APK will appear when published.'):'No verified published Android release is available to link here. The web workspace remains available.';
+ const stop=watchMarketplaceCatalog(state=>{
+  const r=deferredMarketplaceProducts.includes(id)?null:state.releases[id];release.replaceChildren(muted(releaseLabel(state,id)),...(r?[el('a',{class:'btn primary apk-download',href:r.url},'Download Android APK · '+r.version)]:[]));
+  note.textContent=r?(state.stale?'Last known published release. ':'Published release. ')+(r.url.includes('/VEYLQON-')?'Branded VEYLQON Android APK.':'Legacy release filename; the new branded APK will appear when published.'):'No published Android release is listed here. Existing web workspace data remains available.';
  });
+ c.cleanup?.(stop);
  const detail=c.overview?.services?.[id];
  return el('section',{class:'mineral-market'},btn('← All services',()=>c.go('home','services'),'small'),
- el('article',{class:'mineral-detail-hero'},icon(a,true),el('div',{class:'mineral-app-copy'},el('div',{class:'eyebrow'},a.category),el('h1',{},a.name),muted('Published by VEYLQON'),el('p',{},a.description),row(btn('Open web workspace',()=>c.go(id),'primary'),id==='health'?btn('Open GPS recorder',()=>c.go('health','gps')):null),release)),
- el('div',{class:'mineral-detail-grid'},card(h2('About this app'),el('p',{},a.description+'. Use your existing VEYLQON account.'),muted(id==='health'?'The web workspace includes GPS activity recording. For screen-off tracking, use the Android app.':id==='ai'?'The web workspace includes Life OS drafts; global AIR remains a separate assistant.':'The web workspace is an overview of your saved data. Specialized actions belong to the standalone app.')),card(h2('Platforms & availability'),muted('Web workspace · Android release when published · iOS planned'),note),card(h2('Your account'),muted(detail?.connected?'Connected to your account':detail?.hasData?'Saved account data exists; mobile connection is not established.':'No confirmed mobile connection.'),btn('View account workspace',()=>c.go(id)))));
+ el('article',{class:'mineral-detail-hero'},icon(a,true),el('div',{class:'mineral-app-copy'},el('div',{class:'eyebrow'},a.category),el('h1',{},id==='store'?'VEYLQON Shop':a.name),muted('VEYLQON service'),el('p',{},a.description),row(btn('Open web workspace',()=>c.go(id),'primary'),id==='health'?btn('Open GPS recorder',()=>c.go('health','gps')):null),release)),
+ el('div',{class:'mineral-detail-grid'},card(h2('About this app'),el('p',{},a.description+'. Use your existing VEYLQON account.'),muted(id==='health'?'The web workspace includes GPS activity recording. For screen-off tracking, use the Android app.':id==='ai'?'The web workspace includes Life OS drafts; global AIR remains a separate assistant.':'The web workspace is an overview of your saved data. Specialized actions belong to the standalone app.')),card(h2('Platforms & availability'),muted('Web workspace · Android APK when listed'),note),card(h2('Your account'),muted(detail?.connected?'Connected to your account':detail?.hasData?'Saved account data exists; mobile connection is not established.':'No confirmed mobile connection.'),btn('View account workspace',()=>c.go(id)))));
 }
 export function airLanding(c){
  return page('AIR','Your global VEYLQON assistant and health coach.',
