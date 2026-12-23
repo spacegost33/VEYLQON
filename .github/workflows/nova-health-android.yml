@@ -59,11 +59,17 @@ jobs:
       - name: Run mobile tests
         run: npm test
 
+      - name: Set up Python 3.12 for AIR wake
+        if: inputs.air_wake
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
       - name: Prepare pinned AIR wake model and runtime
         if: inputs.air_wake
         run: |
-          python3 -m venv "${RUNNER_TEMP}/air-wake-venv"
-          "${RUNNER_TEMP}/air-wake-venv/bin/pip" install --disable-pip-version-check sentencepiece==0.2.0
+          python -m venv "${RUNNER_TEMP}/air-wake-venv"
+          "${RUNNER_TEMP}/air-wake-venv/bin/pip" install --disable-pip-version-check --only-binary=:all: sentencepiece==0.2.0
           "${RUNNER_TEMP}/air-wake-venv/bin/python" scripts/prepare-air-wake.py
 
       - name: Generate native Android project
