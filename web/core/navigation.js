@@ -10,8 +10,8 @@ import { agendaFor } from './life-planning-model.js';
 import { recordEditor } from './records.js';
 export const services=appServices;
 export const lifeTools=[['tasks','Tasks','☷'],['calendar','Chronos','▦'],['habits','Habits','↻'],['goals','Goals','◎'],['planner','Planner','▧'],['journal','Journal','✎'],['reminders','Reminders','♧'],['analytics','Analytics','▥'],['achievements','Achievements','☆']];
-const colors={life:'#ef4444',learn:'#f97316',finance:'#06b6d4',health:'#22c55e',cloud:'#3b82f6',connect:'#6366f1',meet:'#8b5cf6',store:'#facc15',developer:'#ec4899',pay:'#14b8a6',money:'#14b8a6',ai:'#d946ef',account:'#a78bfa',admin:'#94a3b8'};
-export function appIcon(id){return el('span',{class:'product-icon',style:{backgroundColor:(colors[id]||'#8b5cf6')+'18',borderColor:(colors[id]||'#8b5cf6')+'44'}},el('img',{src:'/assets/products/'+id+'.svg',alt:'',width:28,height:28}));}
+const colors={life:'#ef4444',learn:'#f97316',finance:'#06b6d4',health:'#22c55e',cloud:'#3b82f6',connect:'#6366f1',meet:'#8b5cf6',store:'#facc15',developer:'#ec4899',pay:'#14b8a6',money:'#14b8a6',ai:'#527765',account:'#a78bfa',admin:'#94a3b8'};
+export function appIcon(id){return el('span',{class:'product-icon',style:{backgroundColor:(colors[id]||'#8b5cf6')+'18',borderColor:(colors[id]||'#8b5cf6')+'44'}},el('img',{src:id==='ai'?'/assets/products/air-app.png':'/assets/products/'+id+'.svg',alt:'',width:28,height:28}));}
 export function tile(label,action,{id,desc,symbol='◇',icon=null}={}){return el('button',{class:'service-tile',type:'button',onClick:action},id?appIcon(id):el('span',{class:'tool-icon','aria-hidden':'true'},icon?el('img',{src:icon,alt:'',width:26,height:26}):symbol),el('span',{class:'tile-label'},label),desc?el('small',{},desc):null);}
 export const tileGrid=(...items)=>el('div',{class:'service-grid'},...items);
 export function sectionTiles(p,c){return tileGrid(...p.sections.filter(([id])=>(['learn','finance','pay'].includes(p.id)||id!==p.sections[0][0])&&!p.hiddenSections?.includes(id)).map(([id,label])=>tile(label,()=>c.go(p.id,id),{symbol:'◇',icon:featureIcon(p.id,id)})));}

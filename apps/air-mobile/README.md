@@ -60,3 +60,15 @@ execute actions. The history is held in memory, not persisted, and clears on
 sign-out, sleep, backgrounding or disabling the permission. The hosted model
 must be configured and the main API deployed; without it AIR still handles
 supported local commands, but cannot generate arbitrary reasoning answers.
+
+### Marketplace updates
+AIR checks the public VEYLQON release catalog on launch and periodically while
+in the foreground, including while signed out. It shows only a strictly newer,
+verified, branded public AIR APK, never private OwnerTest files. An update
+opens the download in the browser and requires Android's normal confirmation;
+no silent install or extra installer permission. Keep package ID and existing
+signing key unchanged so a signed update can preserve local app data.
+Publish regular signed APKs with tags `air-android-v1.33.3` and
+`health-android-v1.33.3` and exact branded asset names. The registry updates
+the website and compatible installed apps automatically. Earlier standalone AIR
+versions missing this feature require one manual website update.

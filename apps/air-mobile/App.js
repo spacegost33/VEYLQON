@@ -10,6 +10,7 @@ import {rememberAirAnswer} from '../health-mobile/src/air-context.mjs';
 import {parsePhoneCommand,phoneCommandPreview,executePhoneCommand} from './src/phone-controls.mjs';
 import {airSignIn,airDisconnect,airRestoreSession,airSendVerification,airVerifyCode,origin} from './src/api';
 import {activeAccount,validSession} from './src/auth-session.mjs';
+import {useAirUpdate} from './src/use-air-update';
 import {createVeylqonMessenger,isVeylqonMessageIntent,parseVeylqonMessage} from './src/veylqon-message.mjs';
 import Silk from './src/Silk';
 import OwnerVoiceSettings,{setOwnerVoiceAccount,ownerVoiceModule} from '../health-mobile/src/owner-voice-settings';
@@ -25,6 +26,14 @@ const LOGIN='veylqon-air-login-v1';
 const scopes=[['alarm','Alarms and timers','Create alarms and timers on your phone.'],['launch','Open named apps','Open explicitly requested supported apps.'],['media','Music controls','Play, pause or skip media.'],['message','Message drafts','Review exact recipient and text; AIR only opens a composer. You send it.']];
 const styles=StyleSheet.create({root:{flex:1,backgroundColor:'#202922'},body:{padding:18,gap:14},title:{color:'#eef1e8',fontSize:24,fontWeight:'700'},muted:{color:'#c2cfc0',fontSize:13,lineHeight:19},text:{color:'#e6ece2',fontSize:16,lineHeight:22},panel:{backgroundColor:'#303b33',padding:15,borderRadius:22,gap:10,borderColor:'#617565',borderWidth:1},button:{borderRadius:14,padding:13,minHeight:44,justifyContent:'center',backgroundColor:'#526a58'},buttonLabel:{color:'#fff',fontSize:15,fontWeight:'700',textAlign:'center'},row:{flexDirection:'row',gap:12,alignItems:'center',justifyContent:'space-between'},input:{minHeight:44,backgroundColor:'#263129',padding:12,borderRadius:14,borderWidth:1,borderColor:'#718477',color:'#fff',fontSize:16},warning:{color:'#f5d9b5',fontSize:14,lineHeight:20}});
 const Button=({label,onPress,disabled=false})=><Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={[styles.button,disabled&&{opacity:.55}]}><Text style={styles.buttonLabel}>{label}</Text></Pressable>;
+function UpdateNotice({release,fail,disabled=false}){
+ if(!release.update)return null;
+ return <View style={styles.panel}>
+  <Text style={styles.text}>AIR update available · {release.update.version}</Text>
+  <Text style={styles.muted}>Installed {release.installed} · {(release.update.size/1048576).toFixed(1)} MB. Install the signed public APK over your existing app; do not uninstall it.</Text>
+  <Button label="Download AIR update" disabled={disabled} onPress={()=>Linking.openURL(release.update.url).catch(fail)}/>
+ </View>;
+}
 const ask=(title,text)=>new Promise(resolve=>Alert.alert(title,text,[{text:'Cancel',style:'cancel',onPress:()=>resolve(false)},{text:'Continue',onPress:()=>resolve(true)}],{cancelable:true,onDismiss:()=>resolve(false)}));
 const confirmInboxMessage=draft=>new Promise(resolve=>Alert.alert('Send VEYLQON message?',
  'To: '+draft.recipient.name+' (@'+draft.recipient.username+')\n\nMessage:\n'+draft.body+'\n\nThis sends one direct message through the VEYLQON Health inbox.',
@@ -33,6 +42,7 @@ const loadSecure=async(key,fallback)=>{try{const raw=await SecureStore.getItemAs
 const saveSecure=(key,value)=>SecureStore.setItemAsync(key,JSON.stringify(value));
 
 function AIR(){
+ const release=useAirUpdate();
  const [diag,setDiag]=useState({}),[prefs,setPrefs]=useState({}),[mode,setMode]=useState('off'),[settings,setSettings]=useState(false);
  const [local,setLocal]=useState(defaultLocal),[login,setLogin]=useState(null),[loaded,setLoaded]=useState(false),[error,setError]=useState('');
  const account=loaded?activeAccount(origin,login):'', ownerAccount=account;
@@ -343,6 +353,7 @@ function AIR(){
  if(!loaded||!account)return <SafeAreaView style={styles.root}>
   <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.body,{flexGrow:1,justifyContent:'center'}]}>
    <View style={{alignItems:'center',gap:8}}><Silk phase="rest"/><Text style={styles.title}>VEYLQON AIR</Text><Text style={[styles.muted,{textAlign:'center'}]}>Your personal AI assistant. One VEYLQON account.</Text></View>
+   <UpdateNotice release={release} fail={fail} disabled={authBusy}/>
    <View style={styles.panel}>
    {!loaded?<Text style={styles.text}>Checking your account…</Text>:login?.token&&login.user?.emailRequired&&!login.user?.emailVerified?<><Text style={styles.title}>Verify your email</Text><Text style={styles.muted}>Check {login.user.email} for your verification code. AIR stays off until verification is complete.</Text><Button label="Send verification code" disabled={authBusy} onPress={()=>verifyEmail(true)}/><TextInput style={styles.input} placeholder="6-digit code" placeholderTextColor="#9cab9e" keyboardType="number-pad" maxLength={6} value={code} onChangeText={setCode}/><Button label="Verify and continue" disabled={authBusy||!/^\d{6}$/.test(code)} onPress={()=>verifyEmail(false)}/><Button label="Use another account" disabled={authBusy} onPress={signOut}/></>:<>
     <Text style={styles.title}>Sign in</Text><Text style={styles.muted}>Sign in to your existing VEYLQON account to enable AIR. No microphone or floating assistant is active while signed out.</Text>
@@ -367,6 +378,7 @@ function AIR(){
    <Button label="Permissions and settings" onPress={()=>{bridge?.sleepConversation(account).catch(()=>{});setSettings(true)}}/>
    {mode!=='off'&&diag.phase!=='wake'&&<Button label="Go to sleep" onPress={()=>{modelHistory.current=[];abort.current?.abort();bridge?.stopReply().catch(()=>{});bridge?.sleepConversation(account).catch(()=>{})}}/>}
   </View>
+  <UpdateNotice release={release} fail={fail} disabled={busy||speaking}/>
   <View style={styles.panel}><Text style={styles.text}>Hello, sir. How can I help?</Text><Text style={styles.muted}>Say “Hey AIR”, “Hi AIR”, “Hello AIR” “Wake up AIR” or “AIR wake up” after enabling voice. Wait for Silk to open and acknowledge. After a response, ask again without the wake word. Say “Go to sleep” or stop speaking to return to wake-only listening. Sessions are limited to 6 questions or 90 seconds.</Text></View>
   {!!heard&&<View style={styles.panel}><Text style={styles.muted}>Your latest command</Text><Text style={styles.text}>{heard}</Text></View>}
   {!!answer&&<View style={styles.panel}><Text style={styles.muted}>AIR · {speaking?'Speaking':'Response'}</Text><Text style={styles.text}>{answer}</Text></View>}
@@ -382,6 +394,7 @@ function AIR(){
  <Modal visible={settings} animationType="slide" onRequestClose={closeSettings}>
   <SafeAreaView style={styles.root}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
     <View style={styles.row}><Text style={styles.title}>AIR settings</Text><Button label="Done" onPress={closeSettings}/></View>
+    <View style={styles.panel}><Text style={styles.text}>App updates</Text><Text style={styles.muted}>Installed version {release.installed} · {release.status==='checking'?'Checking for updates…':release.status==='offline'?'Release service unavailable':release.update?'Update available':'Up to date'}</Text><Button label="Check for updates" disabled={release.status==='checking'} onPress={()=>release.refresh(true)}/><UpdateNotice release={release} fail={fail} disabled={busy||speaking}/></View>
     <View style={styles.panel}>
       <Text style={styles.text}>Wake and floating assistant</Text><Text style={styles.muted}>Voice is off by default. Background wake requires a visible microphone notification. AIR never restarts a new microphone service from the background or at reboot.</Text>
       {[['off','Off'],['in_app','Inside AIR only'],['background','Background wake']].map(([k,l])=><Button key={k} label={(mode===k?'✓ ':'')+l} disabled={busy} onPress={()=>wakeMode(k)}/>)}

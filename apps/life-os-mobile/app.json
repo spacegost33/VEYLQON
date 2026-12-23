@@ -1,15 +1,15 @@
 {
   "expo": {
-    "name": "VEYLQON",
+    "name": "VEYLQON Life OS",
     "slug": "nova-x-life-os",
-    "version": "0.1.4",
+    "version": "1.33.3",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "scheme": "novax",
     "android": {
       "package": "com.novax.lifeos",
-      "versionCode": 5,
+      "versionCode": 6,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive.png",
         "backgroundColor": "#20242E"

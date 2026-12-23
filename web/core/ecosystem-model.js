@@ -2,6 +2,7 @@
 // existing records and API implementations remain available for beta migration.
 export const appServices = [
  ['health','VEYLQON Health','Activities, fitness and training progress'],
+ ['ai','VEYLQON AIR','Your standalone voice assistant and conversational AI'],
  ['learn','VEYLQON Learn','Courses, study and focus progress'],
  ['finance','VEYLQON Finance','Personal finance overview'],
  ['pay','VEYLQON Pay','Recorded payments and invoices'],
@@ -9,8 +10,7 @@ export const appServices = [
  ['connect','VEYLQON Connect','Communication activity'],
  ['meet','VEYLQON Meet','Meeting history'],
  ['store','VEYLQON Store','Orders and seller progress'],
- ['developer','VEYLQON Developer','Project and testing progress'],
- ['ai','VEYLQON AIR','Your voice assistant and saved conversations']
+ ['developer','VEYLQON Developer','Project and testing progress']
 ];
 const ids = new Set(appServices.map(([id])=>id));
 export function serviceForRecord(kind='') {

@@ -9,7 +9,7 @@ const req=createRequire(import.meta.url),babel=req('@babel/core');
 const origin='https://veylqon.example';
 const session=(verified=true)=>({origin,token:'A'.repeat(43),expires:new Date(Date.now()+60000).toISOString(),user:{id:'owner-1',email:'owner@example.test',emailRequired:true,emailVerified:verified}});
 
-function fixture({cached=null,restored=cached,signInResult=session(),rejectLogin=false,cloud=false,cloudContext=false,host=async()=>{throw Error('not configured')}}={}){
+function fixture({cached=null,restored=cached,signInResult=session(),rejectLogin=false,cloud=false,cloudContext=false,releaseUpdate=null,host=async()=>{throw Error('not configured')}}={}){
  let cursor=0,dirty=true,effects=[],tree;const slots=[],events=[],saved=new Map();
  if(cached){saved.set('veylqon-air-login-v1',JSON.stringify(cached));saved.set(model.preferenceStorageKey(origin,cached.user.id),JSON.stringify({cloud,cloudContext}))}
  const react={
@@ -22,13 +22,13 @@ function fixture({cached=null,restored=cached,signInResult=session(),rejectLogin
  const bridge={setAuthenticatedAccount:async(key,expiry)=>{events.push(['auth',key]);if(key)assert.ok(expiry>Date.now());return true},diagnostics:async()=>({mode:'background',phase:'off',ownerTest:false,microphone:true,notifications:true}),preference:async()=> 'background',status:async()=> 'off',start:async(key)=>{events.push(['start',key]);return true},speakReply:async(_account,text)=>{events.push(['speak',text]);return true},stopReply:async()=>true,sleepConversation:async()=>true};
  const rn={AppState:{currentState:'active',addEventListener:()=>({remove(){}})},NativeModules:{AirWake:bridge},NativeEventEmitter:class{addListener(){return {remove(){}}}},Linking:{getInitialURL:async()=>null,addEventListener:()=>({remove(){}})},StyleSheet:{create:x=>x},Platform:{Version:33}};
  for(const tag of ['View','Text','Pressable','TextInput','ScrollView','Modal','Switch'])rn[tag]=tag;
- const modules={react,'react-native':rn,'react-native-safe-area-context':{SafeAreaProvider:'Provider',SafeAreaView:'Safe'},'expo-secure-store':{getItemAsync:async k=>saved.get(k),setItemAsync:async(k,v)=>saved.set(k,v),deleteItemAsync:async k=>saved.delete(k)},'expo/fetch':{fetch:async()=>{}},'../health-mobile/src/air-language.mjs':{airLanguages:{en:'en-IN'},detectAirLanguage:()=> 'en',localAirTime:()=>false},'../health-mobile/src/air-conversation.mjs':{localAirConversation:()=>null},'../health-mobile/src/air-stream.mjs':{streamAirAnswer:host},'../health-mobile/src/air-context.mjs':contextMemory,'./src/phone-controls.mjs':{parsePhoneCommand:()=>null},'./src/api':{origin,airSignIn:async()=>{if(rejectLogin)throw Error('Invalid login');return signInResult},airRestoreSession:async value=>value?restored:null,airDisconnect:async()=>true,airSendVerification:async()=>true,airVerifyCode:async()=>true},'./src/veylqon-message.mjs':{createVeylqonMessenger:()=>({}),isVeylqonMessageIntent:()=>false},'./src/Silk':{default:'Silk',__esModule:true},'../health-mobile/src/owner-voice-settings':{default:'Owner',__esModule:true,setOwnerVoiceAccount:async()=>{}},'./src/standalone-model.mjs':model,'./src/auth-session.mjs':auth};
+ const modules={react,'./src/use-air-update':{useAirUpdate:()=>({installed:'1.33.3',update:releaseUpdate,status:'ready',refresh:()=>{}})},'react-native':rn,'react-native-safe-area-context':{SafeAreaProvider:'Provider',SafeAreaView:'Safe'},'expo-secure-store':{getItemAsync:async k=>saved.get(k),setItemAsync:async(k,v)=>saved.set(k,v),deleteItemAsync:async k=>saved.delete(k)},'expo/fetch':{fetch:async()=>{}},'../health-mobile/src/air-language.mjs':{airLanguages:{en:'en-IN'},detectAirLanguage:()=> 'en',localAirTime:()=>false},'../health-mobile/src/air-conversation.mjs':{localAirConversation:()=>null},'../health-mobile/src/air-stream.mjs':{streamAirAnswer:host},'../health-mobile/src/air-context.mjs':contextMemory,'./src/phone-controls.mjs':{parsePhoneCommand:()=>null},'./src/api':{origin,airSignIn:async()=>{if(rejectLogin)throw Error('Invalid login');return signInResult},airRestoreSession:async value=>value?restored:null,airDisconnect:async()=>true,airSendVerification:async()=>true,airVerifyCode:async()=>true},'./src/veylqon-message.mjs':{createVeylqonMessenger:()=>({}),isVeylqonMessageIntent:()=>false},'./src/Silk':{default:'Silk',__esModule:true},'../health-mobile/src/owner-voice-settings':{default:'Owner',__esModule:true,setOwnerVoiceAccount:async()=>{}},'./src/standalone-model.mjs':model,'./src/auth-session.mjs':auth};
  const raw=fs.readFileSync(new URL('../App.js',import.meta.url),'utf8').replace('function AIR(){','export function AIR(){');
  const compiled=babel.transformSync(raw,{babelrc:false,configFile:false,plugins:[req.resolve('@babel/plugin-transform-react-jsx'),req.resolve('@babel/plugin-transform-modules-commonjs')]}).code,mod={exports:{}};
  new Function('require','module','exports','setTimeout','clearTimeout','setInterval','clearInterval',compiled)(name=>{if(!(name in modules))throw Error('Unexpected module '+name);return modules[name]},mod,mod.exports,()=>1,()=>{},()=>2,()=>{});
  function all(root,pred){if(!root||typeof root!=='object')return [];if(Array.isArray(root))return root.flatMap(x=>all(x,pred));return [...(pred(root)?[root]:[]),...all(root.props?.children,pred)]}
  async function flush(){for(let i=0;i<100;i++){await Promise.resolve();if(!dirty)continue;dirty=false;cursor=0;effects=[];tree=mod.exports.AIR();for(const effect of effects)effect()}}
- return {events,saved,flush,inputs:()=>all(tree,e=>e.type==='TextInput'),btn:label=>all(tree,e=>e.props?.label===label)[0]?.props,close:()=>slots.forEach(s=>s?.cleanup?.())};
+ return {events,saved,flush,inputs:()=>all(tree,e=>e.type==='TextInput'),btn:label=>all(tree,e=>e.props?.label===label)[0]?.props,notice:()=>all(tree,e=>typeof e.type==='function'&&e.type.name==='UpdateNotice').map(e=>e.props.release.update),close:()=>slots.forEach(s=>s?.cleanup?.())};
 }
 test('actual AIR UI starts signed out, authenticates before arming, and sign-out revokes native lease',async()=>{
  const f=fixture();try{
@@ -76,4 +76,13 @@ test('standalone typed follow-ups include only previously hosted turns if contex
    assert.equal(f.events.filter(e=>e[0]==='speak'&&e[1]==='Here is the answer.').length,2);
   }finally{f.close()}
  }
+});
+test('update notice is reachable both before and after login without microphone permissions',async()=>{
+ const update={version:'1.33.4',url:'https://github.com/spacegost33/VEYLQON/releases/download/air-android-v1.33.4/VEYLQON-AIR-1.33.4.apk',size:22000000};
+ const f=fixture({releaseUpdate:update});
+ try{
+  await f.flush();assert.deepEqual(f.notice(),[update]);assert.ok(f.btn('Sign in to AIR'));assert.ok(!f.events.some(e=>e[0]==='start'));
+  const [u,p]=f.inputs();u.props.onChangeText('owner');p.props.onChangeText('pass');await f.flush();await f.btn('Sign in to AIR').onPress();await f.flush();
+  assert.ok(f.notice().includes(update));assert.ok(f.btn('Check for updates'));
+ }finally{f.close()}
 });
