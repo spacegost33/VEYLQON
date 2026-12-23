@@ -89,7 +89,7 @@ internal class AirWakeOverlay(private val context:Context,private val onTap:()->
             val mascot=ImageView(context).apply{scaleType=ImageView.ScaleType.FIT_CENTER;importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_YES;contentDescription="AIR floating companion, tap to speak";setImageBitmap(bitmaps?.getOrNull(0))}
             if(bitmaps?.getOrNull(0)!=null)row.addView(mascot,LinearLayout.LayoutParams(dp(76),dp(76)))
             row.addView(text)
-            val off=TextView(context).apply{text="×";setTextColor(Color.rgb(231,239,240));textSize=24f;gravity=Gravity.CENTER;minWidth=dp(44);minHeight=dp(44);contentDescription="Turn off AIR wake";isClickable=true;background=chip(Color.rgb(25,43,45));setOnClickListener{onOff()}}
+            val off=TextView(context).apply{this.text="×";setTextColor(Color.rgb(231,239,240));textSize=24f;gravity=Gravity.CENTER;minWidth=dp(44);minHeight=dp(44);contentDescription="Turn off AIR wake";isClickable=true;background=chip(Color.rgb(25,43,45));setOnClickListener{onOff()}}
             row.addView(off)
             val params=WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT,WindowManager.LayoutParams.WRAP_CONTENT,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,PixelFormat.TRANSLUCENT)
             params.gravity=Gravity.TOP or Gravity.START
