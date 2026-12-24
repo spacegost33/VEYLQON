@@ -11,6 +11,9 @@
 !apps/health-mobile/
 !apps/health-mobile/src/
 !apps/health-mobile/src/**
+!apps/air-mobile/
+!apps/air-mobile/src/
+!apps/air-mobile/src/agent-tools.mjs
 **/.env*
 **/node_modules
 **/*.pem

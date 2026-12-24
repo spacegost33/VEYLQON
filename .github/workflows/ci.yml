@@ -67,5 +67,7 @@ jobs:
         run: |
           docker compose up --build --wait --wait-timeout 160
           curl -fsS http://127.0.0.1:3300/ready
+      - if: failure()
+        run: docker compose logs --no-color
       - if: always()
         run: docker compose down
