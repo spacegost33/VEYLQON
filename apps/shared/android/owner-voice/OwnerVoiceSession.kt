@@ -60,7 +60,7 @@ internal class OwnerVoiceSession(
     /** Each prompt callback must synchronously await explicit owner recording confirmation.
      * No TTS or wake listener may be active during capture; callback should return false if canceled.
      */
-    fun enroll(credential: OwnerEnrollmentCredential, prompt: (Int) -> Boolean): OwnerVoiceResult {
+    fun enroll(credential: OwnerEnrollmentCredential, guided: Boolean = false, prompt: (Int) -> Boolean): OwnerVoiceResult {
         val config = models ?: return OwnerVoiceResult.Unavailable
         if (!busy.compareAndSet(false,true)) return OwnerVoiceResult.Unavailable
         val epoch = generation.lease()
@@ -87,6 +87,22 @@ internal class OwnerVoiceSession(
                 val template = OwnerVoiceCore.template(vectors,config.enrollmentConsistency)
                     ?: return OwnerVoiceResult.VoiceMismatch
                 try {
+                    // The optional guided flow checks an independent conversational
+                    // sample before committing and asks for explicit final confirmation.
+                    if(guided){
+                        if(cancelled() || !prompt(4) || cancelled()) return OwnerVoiceResult.Cancelled
+                        val testBuffer=capture.capture(::cancelled) ?: return invalid(cancelled())
+                        try {
+                            if(!OwnerVoiceCore.quality(testBuffer))return OwnerVoiceResult.InsufficientAudio
+                            val testPcm=FloatArray(testBuffer.size){testBuffer[it]/32768f}
+                            try {
+                                val embedding=engine.embedding(testPcm) ?: return OwnerVoiceResult.InsufficientAudio
+                                val score=try{OwnerVoiceCore.score(template,embedding)}finally{embedding.fill(0f)}
+                                if(score==null||score<config.matchThreshold)return OwnerVoiceResult.VoiceMismatch
+                            }finally{testPcm.fill(0f)}
+                        }finally{testBuffer.fill(0)}
+                        if(cancelled() || !prompt(5) || cancelled())return OwnerVoiceResult.Cancelled
+                    }
                     synchronized(commitLock) {
                         if (cancelled()) return OwnerVoiceResult.Cancelled
                         store.save(config.id,template)

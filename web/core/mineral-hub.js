@@ -37,7 +37,7 @@ export function mineralNav(c,active){
  type:'button',class:name===active?'active':'', 'aria-current':name===active?'page':undefined,onClick:()=>c.go(pid,sid)
  },el('span',{'aria-hidden':'true'},icon),el('span',{},name))));
 }
-function icon(a,large=false){return el('span',{class:'mineral-app-icon'+(large?' large':'')+(['health','ai'].includes(a.id)?' brand-app-icon':''),'aria-hidden':'true'},el('img',{src:a.id==='health'?'/assets/products/health-app.png':a.id==='ai'?'/assets/products/air-app.png':'/assets/products/'+a.id+'.svg',alt:''}));}
+function icon(a,large=false){return el('span',{class:'mineral-app-icon'+(large?' large':'')+(['health','life','learn','store','ai'].includes(a.id)?' brand-app-icon':''),'aria-hidden':'true'},el('img',{src:a.id==='ai'?'/assets/products/air-app.png':['health','life','learn','store'].includes(a.id)?'/assets/products/'+a.id+'-app.png':'/assets/products/'+a.id+'.svg',alt:''}));}
 function releaseLabel(state,id){
  const r=deferredMarketplaceProducts.includes(id)?null:state.releases[id];
  return r?(state.stale?'Last known release · ':'Android · ')+r.version:activeMarketplaceDevelopment.includes(id)?'Coming soon':'Not listed in the marketplace';

@@ -4,8 +4,8 @@ const branded={life:'VEYLQON-Life-OS',health:'VEYLQON-Health',learn:'VEYLQON-Lea
 const repoPrefixes=['https://github.com/spacegost33/VEYLQON/releases/download/','https://github.com/spacegost33/nova-x-ecosystem/releases/download/'];
 function releaseUrl(id,version,url){
  if(!Object.hasOwn(names,id)||!/^\d+\.\d+\.\d+$/.test(version||'')||typeof url!=='string')return false;
- const tags=id==='life'?['life-os']:id==='ai'?['ai','air']:[id];
- return repoPrefixes.some(prefix=>url.slice(0,prefix.length).toLowerCase()===prefix.toLowerCase()&&tags.some(tag=>[names[id],branded[id]].some(name=>url.slice(prefix.length)===tag+'-android-v'+version+'/'+name+'-'+version+'.apk')));
+ const tags=id==='life'?['life-os']:id==='ai'?['ai','air']:id==='store'?['store','shop']:[id];
+ return repoPrefixes.some(prefix=>url.slice(0,prefix.length).toLowerCase()===prefix.toLowerCase()&&tags.some(tag=>[names[id],branded[id],...(id==='store'?['VEYLQON-Shop']:[])].some(name=>url.slice(prefix.length)===tag+'-android-v'+version+'/'+name+'-'+version+'.apk')));
 }
 
 // Bootstrap only releases already published publicly and checked against the

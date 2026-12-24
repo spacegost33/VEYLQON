@@ -12,4 +12,4 @@ for (const suffix of ['PROXY_SECRET','PAGES_ORIGIN','API_ORIGIN','API_ENABLED','
   delete process.env['NOVA_'+suffix];
 }
 
-for(const key of ['VEYLQON_AIR_MODEL_ORIGIN','VEYLQON_AIR_API_KEY','VEYLQON_AIR_MODEL'])delete process.env[key];
+for(const key of ['VEYLQON_AIR_MODEL_ORIGIN','VEYLQON_AIR_API_KEY','VEYLQON_AIR_MODEL','VEYLQON_AIR_AGENT_MODEL','VEYLQON_AIR_EXECUTION_ENABLED'])delete process.env[key];

@@ -22,7 +22,7 @@ test('catalog search, categories and shortcuts only show listed releases or expl
  assert.deepEqual(filterCatalog('fitness').map(x=>x.id),['health']);
  assert.deepEqual(filterCatalog('','Finance').map(x=>x.id),[]);
  assert.deepEqual(filterCatalog('','My shortcuts',['money','connect']).map(x=>x.id),[]);
- assert.deepEqual(filterCatalog('','All',[]).map(x=>x.id),['life','health','ai']);
+ assert.deepEqual(filterCatalog('','All',[]).map(x=>x.id),['life','health','ai','learn','store']);
  assert.equal(filterCatalog('','My shortcuts',[]).length,0);
  const state={releases:{life:{version:'1.33.3'},health:{version:'1.33.3'},ai:{version:'1.33.3'}}};
  const apps=filterCatalog('','All',[],state,['learn','store','ai']);

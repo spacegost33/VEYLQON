@@ -179,7 +179,7 @@ class AirWakeModule(private val ctx:ReactApplicationContext):ReactContextBaseJav
         promise.resolve(WakeSession.visible&&service!=null&&WakeSession.account==account&&service.manualTurn())
     }}
     @ReactMethod fun openHealthReview(review:String,promise:Promise){ui.post{
-        if(AirAccountGate.account().isEmpty()||!WakeSession.visible||ctx.currentActivity==null||(ctx.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager).isKeyguardLocked||review !in setOf("","run.start","run.pause","run.resume","run.finish")){promise.reject("ACTION","Open AIR to review this Health request");return@post}
+        if(AirAccountGate.account().isEmpty()||!WakeSession.visible||ctx.currentActivity==null||(ctx.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager).isKeyguardLocked||review !in setOf("","run.start","run.pause","run.resume","run.finish","walk.start","walk.pause","walk.resume","walk.finish","cycle.start","cycle.pause","cycle.resume","cycle.finish","hike.start","hike.pause","hike.resume","hike.finish")){promise.reject("ACTION","Open AIR to review this Health request");return@post}
         val url=if(review.isEmpty())"novahealth://air" else "novahealth://air?review=$review"
         try{ctx.currentActivity!!.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)).setPackage("com.novax.health"));promise.resolve(true)}
         catch(_:Exception){promise.reject("HEALTH","Install or update VEYLQON Health first")}
@@ -544,6 +544,7 @@ class AirWakeService:Service(){
     fun completeVoiceTurn(keepListening:Boolean):Boolean{
         if(!valid()||WakeSession.phase!="suspended")return false
         if(keepListening&&WakeSession.visible&&conversation.canListen(SystemClock.elapsedRealtime())){
+            conversation.recordTurn(SystemClock.elapsedRealtime())
             followupAfterReply()
         }else resumeAfterCommand(300L)
         return true
@@ -737,7 +738,7 @@ class AirWakeService:Service(){
         if(!valid()||!hearingAllowed()||WakeSession.phase!="command"||!conversation.active(SystemClock.elapsedRealtime())){resumeAfterCommand(300L);return}
         // A newly enabled owner requirement must not accept an old platform ASR result.
         if(ownerRequired()&&!verifiedOwner){ownerRejection("Voice not verified. No command executed.",locale);return}
-        conversation.recordTurn()
+        conversation.recordTurn(SystemClock.elapsedRealtime())
         if(AirConversationWindow.isSleepCommand(text)){
             conversation.close()
             setStatus("reply","AIR · Going to sleep")

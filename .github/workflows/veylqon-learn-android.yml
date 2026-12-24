@@ -1,0 +1,94 @@
+name: VEYLQON Learn Android APK
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: apps/learn-mobile
+    env:
+      EXPO_PUBLIC_API_ORIGIN: ${{ vars.VEYLQON_API_ORIGIN || 'https://veylqon-api.spacegostchess7.workers.dev' }}
+      APK_NAME: VEYLQON-Learn-1.33.4.apk
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: apps/learn-mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Require dedicated Learn signing credentials and expected certificate
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.VEYLQON_LEARN_ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.VEYLQON_LEARN_ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.VEYLQON_LEARN_ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.VEYLQON_LEARN_ANDROID_KEY_PASSWORD }}
+          EXPECTED_SIGNER: ${{ vars.VEYLQON_LEARN_SIGNER_SHA256 }}
+        run: |
+          python3 - <<'PY'
+          import os,re
+          for key in ['ANDROID_KEYSTORE_BASE64','ANDROID_KEYSTORE_PASSWORD','ANDROID_KEY_ALIAS','ANDROID_KEY_PASSWORD']:
+              if not os.getenv(key): raise SystemExit('Configure dedicated Learn signing credentials before building.')
+          signer=os.getenv('EXPECTED_SIGNER','').replace(':','').lower()
+          if not re.fullmatch(r'[0-9a-f]{64}',signer):
+              raise SystemExit('Set VEYLQON_LEARN_SIGNER_SHA256 to dedicated Learn signing certificate SHA-256.')
+          PY
+      - name: Configure Android SDK
+        run: |
+          echo "ANDROID_HOME=$ANDROID_SDK_ROOT" >> "$GITHUB_ENV"
+          SDKMANAGER="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+      - run: npm ci
+      - run: npm test
+      - name: Generate Android project
+        run: npx expo prebuild --platform android --clean --no-install
+      - name: Configure dedicated Learn signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.VEYLQON_LEARN_ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.VEYLQON_LEARN_ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.VEYLQON_LEARN_ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.VEYLQON_LEARN_ANDROID_KEY_PASSWORD }}
+        run: python3 ../../scripts/configure-learn-signing.py
+      - name: Assemble signed Learn APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew :app:assembleRelease --no-daemon
+      - name: Verify exact package, version and configured signer
+        env:
+          EXPECTED_SIGNER: ${{ vars.VEYLQON_LEARN_SIGNER_SHA256 }}
+        run: |
+          apk=android/app/build/outputs/apk/release/app-release.apk
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          "$tools/apksigner" verify --print-certs "$apk" > "$RUNNER_TEMP/learn-signature.txt"
+          python3 - <<'PY'
+          import os,re,pathlib
+          text=pathlib.Path(os.environ['RUNNER_TEMP'],'learn-signature.txt').read_text()
+          got=re.findall(r'Signer #\d+ certificate SHA-256 digest:\s*([0-9a-fA-F]{64})',text)
+          want=os.environ['EXPECTED_SIGNER'].replace(':','').lower()
+          if len(got)!=1 or got[0].lower()!=want:
+              raise SystemExit('Learn signer mismatch. Refusing to upload an incorrectly signed artifact.')
+          PY
+          "$tools/aapt" dump badging "$apk" | grep -F "package: name='com.veylqon.learn' versionCode='13304' versionName='1.33.4'"
+          if "$tools/aapt" dump permissions "$apk" | grep -E "android.permission.(RECORD_AUDIO|CAMERA|ACCESS_FINE_LOCATION|ACCESS_COARSE_LOCATION|READ_CONTACTS|REQUEST_INSTALL_PACKAGES|SYSTEM_ALERT_WINDOW|READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE|READ_MEDIA_IMAGES|READ_MEDIA_VIDEO|READ_MEDIA_AUDIO|VIBRATE)"; then
+            echo "Unexpected sensitive permission"
+            exit 1
+          fi
+          cp "$apk" "$APK_NAME"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: veylqon-learn-production-signed-apk
+          path: apps/learn-mobile/${{ env.APK_NAME }}
+          if-no-files-found: error
+          retention-days: 14

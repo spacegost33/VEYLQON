@@ -8,7 +8,7 @@ import {mailReady,validMailbox} from '../server/core/gmail.js';
 import {isIP} from 'node:net';
 import {withDatabase,limiter} from './db.mjs';
 
-const version='1.33.0';
+const version='1.33.4';
 const baseHeaders={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff',
   'Referrer-Policy':'strict-origin-when-cross-origin','X-Frame-Options':'DENY',
   'Strict-Transport-Security':'max-age=31536000','Content-Security-Policy':"default-src 'none'; frame-ancestors 'none'"};

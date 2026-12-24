@@ -9,12 +9,12 @@ export function releaseRegistry(items){
  for(const item of items){
   if(item.draft||item.prerelease)continue;
   const m=/^([a-z-]+)-android-v(\d+\.\d+\.\d+)$/.exec(item.tag_name||'');if(!m)continue;
-  const id=m[1]==='life-os'?'life':m[1]==='air'?'ai':m[1],version=m[2];
+  const id=m[1]==='life-os'?'life':m[1]==='air'?'ai':m[1]==='shop'?'store':m[1],version=m[2];
   if(!Object.hasOwn(names,id)||version.split('.').some(n=>!Number.isSafeInteger(Number(n))))continue;
   const legacyName=names[id]+'-'+version+'.apk',newName=branded[id]+'-'+version+'.apk';
-  const old=safeAsset(item,legacyName),modern=safeAsset(item,newName),match=old||modern;
+  const old=safeAsset(item,legacyName),modern=(id==='store'&&safeAsset(item,'VEYLQON-Shop-'+version+'.apk'))||safeAsset(item,newName),match=old||modern;
   if(!match)continue;
-  if(!releases[id]||compareVersions(version,releases[id].version)>0){
+  if(!releases[id]||compareVersions(version,releases[id].version)>0||(id==='store'&&version===releases[id].version&&modern?.name.startsWith('VEYLQON-Shop-')&&!releases[id].brandedUrl?.includes('/VEYLQON-Shop-'))){
    // Old clients accept only the historic path/name. When the legacy alias exists,
    // preserve that URL (GitHub redirects it after rename); modern clients prefer
    // the independently validated new branded asset if published.

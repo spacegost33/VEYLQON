@@ -8,9 +8,10 @@ test('released bootstrap covers exactly the three publicly published signed v1.3
  const s=marketplaceCatalog();
  assert.equal(s.stale,true);
  assert.equal(s.checkedAt,null);
- assert.deepEqual(activeMarketplaceDevelopment,[]);
- assert.deepEqual(marketplaceListings(s).map(a=>a.id),['life','health','ai']);
+ assert.deepEqual(activeMarketplaceDevelopment,['learn','store']);
+ assert.deepEqual(marketplaceListings(s).map(a=>a.id),['life','health','ai','learn','store']);
  for(const id of ['life','health','ai'])assert.deepEqual(s.releases[id],release(id));
+ for(const id of ['learn','store'])assert.equal(marketplaceListings(s).find(a=>a.id===id).availability,'development');
 });
 test('network failure preserves published downloads, verified release auto-lists future apps, fresh removal hides them',async()=>{
  const originalFetch=globalThis.fetch,originalNow=Date.now;
@@ -23,19 +24,22 @@ test('network failure preserves published downloads, verified release auto-lists
  try{
   unsubscribe=watchMarketplaceCatalog(s=>observed.push(s));
   await refreshReleases();
-  assert.deepEqual(marketplaceListings(observed.at(-1)).map(a=>a.id),['life','health','ai']);
+  assert.deepEqual(marketplaceListings(observed.at(-1)).map(a=>a.id),['life','health','ai','learn','store']);
   response={checkedAt:'2026-12-23T15:46:00Z',stale:true,releases:{health:release('health','1.22.0')}};
   now+=300001;await refreshReleases();
   assert.equal(marketplaceCatalog().releases.health.version,'1.33.3');
   response={checkedAt:'2026-12-23T15:46:00Z',stale:false,releases:{life:release('life'),health:release('health'),ai:release('ai'),learn:release('learn'),store:{version:'1.33.3',url:'https://untrusted.example/VEYLQON-Shop.apk'}}};
   now+=300001;await refreshReleases();
-  assert.deepEqual(marketplaceListings(observed.at(-1)).map(a=>a.id),['life','health','ai','learn']);
+  assert.deepEqual(marketplaceListings(observed.at(-1)).map(a=>a.id),['life','health','ai','learn','store']);
   assert.equal(marketplaceCatalog().stale,false);
+  assert.equal(marketplaceListings(marketplaceCatalog()).find(a=>a.id==='learn').availability,'released');
+  assert.equal(marketplaceListings(marketplaceCatalog()).find(a=>a.id==='store').availability,'development');
   unsubscribe();
   const count=observed.length;
   response={checkedAt:'2026-12-24T00:00:00Z',stale:false,releases:{life:release('life'),health:release('health'),ai:release('ai')}};
   now+=300001;await refreshReleases();
-  assert.deepEqual(marketplaceListings(marketplaceCatalog()).map(a=>a.id),['life','health','ai']);
+  assert.deepEqual(marketplaceListings(marketplaceCatalog()).map(a=>a.id),['life','health','ai','learn','store']);
   assert.equal(observed.length,count);
+  assert.equal(marketplaceListings(marketplaceCatalog()).find(a=>a.id==='learn').availability,'development');
  }finally{unsubscribe?.();Date.now=originalNow;globalThis.fetch=originalFetch;}
 });

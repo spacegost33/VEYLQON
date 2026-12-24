@@ -2,18 +2,18 @@
   "expo": {
     "name": "VEYLQON Health",
     "slug": "nova-health",
-    "version": "1.33.3",
+    "version": "1.33.4",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "scheme": "novahealth",
     "android": {
       "package": "com.novax.health",
-      "versionCode": 47,
+      "versionCode": 48,
       "allowBackup": false,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive.png",
-        "backgroundColor": "#20242E"
+        "backgroundColor": "#142E2B"
       },
       "permissions": [
         "android.permission.ACTIVITY_RECOGNITION",

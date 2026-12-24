@@ -23,8 +23,9 @@ const resultCopy={
     cancelled:'Cancelled.',not_enrolled:'Enroll your voice first.'
 };
 /** Shared settings view, account bound. Parent has already set the native account. */
-export default function OwnerVoiceSettings({account,stopWake,resumeWake,disabled=false,mandatory=false,colors:{text='#eef1e8',muted='#c2cfc0',button='#526a58'}={}}){
+export default function OwnerVoiceSettings({account,stopWake,resumeWake,disabled=false,mandatory=false,guided=false,speakPrompt,colors:{text='#eef1e8',muted='#c2cfc0',button='#526a58'}={}}){
     const [status,setStatus]=useState(null),[step,setStep]=useState(0),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
+    const guidedQuestions=['What do you enjoy doing in your free time?','What would you like to get done today?','Tell me about something you learned recently.','Tell me what you are looking forward to tomorrow.'];
     const alive=useRef(true),operation=useRef(false),latest=useRef(account);
     latest.current=account;
     const refresh=async()=>{if(!account||!bridge)return;try{const v=await ownerVoicePolicy(account);if(alive.current&&latest.current===account)setStatus(v)}catch(e){if(alive.current)setMessage(e.message)}};
@@ -32,7 +33,17 @@ export default function OwnerVoiceSettings({account,stopWake,resumeWake,disabled
         alive.current=true;setStatus(null);setStep(0);setBusy(false);setMessage('');
         if(!bridge||!account)return()=>{alive.current=false};
         refresh();
-        const sub=new NativeEventEmitter(bridge).addListener('OwnerVoiceEnrollmentStep',e=>{if(alive.current&&e.account===latest.current){setStep(e.step);setMessage('Read the sample sentence aloud after pressing Record.');}});
+        const sub=new NativeEventEmitter(bridge).addListener('OwnerVoiceEnrollmentStep',e=>{if(alive.current&&e.account===latest.current){setStep(e.step);
+          if(!guided){setMessage('Read the sample sentence aloud after pressing Record.');return}
+          if(e.step===5){setMessage('Your independent voice sample matched. Review and confirm your profile.');return}
+          (async()=>{try{
+            setMessage('AIR is asking a question…');
+            await speakPrompt?.(guidedQuestions[e.step-1]);
+            if(!alive.current||latest.current!==e.account||!operation.current)return;
+            setMessage('Listening. Answer naturally for a few seconds.');
+            if(!await bridge.recordEnrollmentStep(e.account,e.step))setMessage('Your voice learning session ended. Start again.');
+          }catch(error){setMessage(error.message||'Voice prompt could not start.');bridge.cancelCapture(e.account).catch(()=>{})}})();
+        }});
         const app=AppState.addEventListener('change',state=>{if(state==='active')refresh()});
         return()=>{alive.current=false;sub.remove();app.remove();if(operation.current){bridge.cancelCapture(account).catch(()=>{});operation.current=false;}};
     },[account]);
@@ -61,11 +72,11 @@ export default function OwnerVoiceSettings({account,stopWake,resumeWake,disabled
        {!status?.available?<><Text style={{color:muted}}>This standard release does not include the experimental model configuration. A separately labeled owner-test build is required.</Text>{status?.enabled&&Btn('Turn off owner voice requirement',()=>work(async()=>{if(!await consent('Turn off owner voice?','Other voices may be able to use granted commands. Confirm this change.'))return {status:'cancelled'};return bridge.setEnabled(account,false)}),busy)}</>:<>
         <Text style={{color:muted}}>Models: {status.packReady?'Verified pack installed':'Import the pinned local owner-model ZIP first.'} · Profile: {status.status==='enrolled'?'enrolled':status.status==='enrollment_invalid'?'invalid':'not enrolled'}</Text>
         {Btn('Import local owner model ZIP',()=>work(async()=>{if(!await consent('Import local models','Select the exact pinned owner-model ZIP you prepared from the public model sources. The app checks every file hash. Models stay on this device; no voice data is uploaded.'))return {status:'cancelled'};return bridge.selectModelPack(account)}),busy)}
-        {Btn(status.status==='enrolled'?'Replace voice template':'Set up my voice',()=>work(async()=>{if(!await consent('Owner voice enrollment','Record three explicit example phrases. AIR saves only an encrypted numerical template on this device. No recordings are saved or shared. Android will ask you to confirm your device credentials. Offer consent only if this is your voice and device.'))return {status:'cancelled'};return bridge.enroll(account)}),busy||!status.packReady)}
+        {Btn(status.status==='enrolled'?'Replace voice template':guided?'Learn my voice':'Set up my voice',()=>work(async()=>{if(!await consent('Owner voice enrollment',(guided?'Answer three ordinary questions and one independent voice test. AIR learns during this explicitly approved session, then asks before saving your profile. ':'Record three explicit example phrases. ')+'AIR saves only an encrypted numerical template on this device. No recordings are saved or shared. Android will ask you to confirm your device credentials. Offer consent only if this is your voice and device.'))return {status:'cancelled'};return guided?bridge.enrollConversation(account):bridge.enroll(account)}),busy||!status.packReady)}
         {step>0&&<View style={{gap:8,padding:10}}>
-          <Text style={{color:text,fontWeight:'700'}}>Voice sample {step} of 3</Text>
-          <Text style={{color:text}}>{samples[step-1]||'Speak naturally for at least three seconds.'}</Text>
-          {Btn('Record this sample',async()=>{try{if(await bridge.recordEnrollmentStep(account,step)){setStep(0);setMessage('Listening / checking your sample…')}}catch(e){setMessage(e.message)}},false)}
+          <Text style={{color:text,fontWeight:'700'}}>{guided?(step===5?'Voice test passed':step===4?'Independent voice test':'Speak naturally · '+step+' of 3'):'Voice sample '+step+' of 3'}</Text>
+          <Text style={{color:text}}>{guided?(step===5?'Save this local encrypted profile?':guidedQuestions[step-1]):samples[step-1]||'Speak naturally for at least three seconds.'}</Text>
+          {(!guided||step===5)&&Btn(guided?'Confirm and save profile':'Record this sample',async()=>{try{if(await bridge.recordEnrollmentStep(account,step)){setStep(0);setMessage('Listening / checking your sample…')}}catch(e){setMessage(e.message)}},false)}
         </View>}
         {busy&&Btn('Cancel owner voice setup',()=>bridge.cancelCapture(account).catch(()=>{}),false)}
         {(!mandatory||!status.enabled)&&Btn(status.enabled?'Turn off owner voice requirement':'Require my voice for every spoken command',()=>work(async()=>{

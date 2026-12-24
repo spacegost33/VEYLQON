@@ -4,7 +4,7 @@
 // with a release always wins over Coming soon. Removing a listing never removes
 // account data, routes, records or mobile services.
 import {appServices} from './ecosystem-model.js';
-export const activeMarketplaceDevelopment=Object.freeze([]);
+export const activeMarketplaceDevelopment=Object.freeze(['learn','store']);
 // Deferred by product decision. Remove an ID from this list only when it is
 // explicitly reintroduced into the roadmap, even if old APK tags still exist.
 export const deferredMarketplaceProducts=Object.freeze(['finance','pay','cloud','developer']);

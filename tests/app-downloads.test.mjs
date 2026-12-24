@@ -15,3 +15,9 @@ test('repository rename and new AIR brand preserve strict release verification a
  const bad=release('air','VEYLQON-AIR','9.0.0');bad.assets[0].browser_download_url='https://github.com/other/VEYLQON/releases/download/air-android-v9.0.0/VEYLQON-AIR-9.0.0.apk';
  assert.deepEqual(releaseRegistry([bad]),{});
 });
+
+test('Shop tag and new brand preserve stable store ID and old aliases',()=>{
+ const shop=release('shop','VEYLQON-Shop','1.33.4'),old=release('store','VEYLQON-Store','1.33.4');
+ const r=releaseRegistry([old,shop]);assert.equal(r.store.version,'1.33.4');assert.match(r.store.brandedUrl,/shop-android-v1.33.4\/VEYLQON-Shop/);
+ const invalid=release('shop','VEYLQON-Shop','1.33.5',{draft:true});assert.deepEqual(releaseRegistry([invalid]),{});
+});

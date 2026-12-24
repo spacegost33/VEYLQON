@@ -5,10 +5,10 @@ import {appServices} from '../web/core/ecosystem-model.js';
 import {catalogApps} from '../web/core/mineral-hub.js';
 import {releaseRegistry} from '../server/core/app-releases.js';
 const read=path=>readFile(new URL('../'+path,import.meta.url),'utf8');
-test('three Android products align user-visible version and retain update-compatible package IDs',async()=>{
- for(const [app,pkg,code] of [['life-os-mobile','com.novax.lifeos',6],['health-mobile','com.novax.health',47],['air-mobile','com.veylqon.air',13303]]){
+test('Android products retain update-compatible package IDs and independent release versions',async()=>{
+ for(const [app,pkg,code,version] of [['life-os-mobile','com.novax.lifeos',7,'1.33.4'],['health-mobile','com.novax.health',48,'1.33.4'],['air-mobile','com.veylqon.air',13304,'1.33.4']]){
   const c=JSON.parse(await read('apps/'+app+'/app.json')).expo;
-  assert.equal(c.version,'1.33.3');assert.equal(c.android.package,pkg);assert.equal(c.android.versionCode,code);
+  assert.equal(c.version,version);assert.equal(c.android.package,pkg);assert.equal(c.android.versionCode,code);
  }
  assert.equal(appServices[1][0],'ai');
  assert.equal(catalogApps[1].name,'VEYLQON AIR');
@@ -28,5 +28,5 @@ test('Life OS workflow must use separate original signing credentials and finger
  assert.match(workflow,/secrets\.VEYLQON_LIFE_ANDROID_KEYSTORE_BASE64/);
  assert.doesNotMatch(workflow,/secrets\.ANDROID_KEYSTORE_BASE64/);
  assert.match(workflow,/Life OS signer mismatch/);
- assert.match(workflow,/VEYLQON-Life-OS-1\.33\.3\.apk/);
+ assert.match(workflow,/VEYLQON-Life-OS-1\.33\.4\.apk/);
 });

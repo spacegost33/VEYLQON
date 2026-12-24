@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
+import {sellerTable,sellerIndexes} from '../products/store/sellers.js';
 export async function openDb() {
     let query, close, dialect, transaction;
     if (process.env.DATABASE_URL) {
@@ -53,7 +54,7 @@ export async function openDb() {
     await query('CREATE INDEX IF NOT EXISTS nx2_folders_owner ON nx2_folders(owner,parent)');
     // Additive migration; preserve original identities, records and sessions.
     const additions={username:'TEXT',phone:'TEXT',dob:'TEXT',gender:'TEXT',timezone:"TEXT DEFAULT 'UTC'",address:'TEXT',occupation:'TEXT',country:'TEXT',state:'TEXT',city:'TEXT',language:'TEXT',visibility:"TEXT DEFAULT 'Private'",email_verified:'INTEGER DEFAULT 0',email_required:'INTEGER DEFAULT 0',username_changed:'TEXT',home_services:'TEXT',avatar:'TEXT'};
-    for(const [table,cols] of [['nx2_users',additions],['nx2_sessions',{device:'TEXT',public_id:'TEXT'}],['nx2_files',{folder:"TEXT DEFAULT ''",starred:'INTEGER DEFAULT 0',archived:'INTEGER DEFAULT 0',updated:'TEXT'}],['nx2_folders',{starred:'INTEGER DEFAULT 0',updated:'TEXT'}],['nx2_messages',{reply_to:'TEXT',edited:'TEXT',removed:'INTEGER NOT NULL DEFAULT 0',client_id:'TEXT'}],['nx2_groups',{kind:"TEXT NOT NULL DEFAULT 'Community'"}],['nx2_rooms',{mode:"TEXT NOT NULL DEFAULT 'Video'",scheduled_at:'TEXT',agenda:"TEXT NOT NULL DEFAULT ''",accepted_at:'TEXT',closed_at:'TEXT',host_joined:'TEXT',guest_joined:'TEXT'}],['nx2_listings',{category:"TEXT NOT NULL DEFAULT 'Other'",stock:'INTEGER',updated:'TEXT'}]]){
+    for(const [table,cols] of [['nx2_users',additions],['nx2_sessions',{device:'TEXT',public_id:'TEXT'}],['nx2_files',{folder:"TEXT DEFAULT ''",starred:'INTEGER DEFAULT 0',archived:'INTEGER DEFAULT 0',updated:'TEXT'}],['nx2_folders',{starred:'INTEGER DEFAULT 0',updated:'TEXT'}],['nx2_messages',{reply_to:'TEXT',edited:'TEXT',removed:'INTEGER NOT NULL DEFAULT 0',client_id:'TEXT'}],['nx2_groups',{kind:"TEXT NOT NULL DEFAULT 'Community'"}],['nx2_rooms',{mode:"TEXT NOT NULL DEFAULT 'Video'",scheduled_at:'TEXT',agenda:"TEXT NOT NULL DEFAULT ''",accepted_at:'TEXT',closed_at:'TEXT',host_joined:'TEXT',guest_joined:'TEXT'}],['nx2_listings',{category:"TEXT NOT NULL DEFAULT 'Other'",stock:'INTEGER',updated:'TEXT',fulfillment:"TEXT NOT NULL DEFAULT 'legacy'"}]]){
       const known=dialect==='sqlite'?(await query('PRAGMA table_info('+table+')')).rows.map(x=>x.name):[];
       for(const [name,type] of Object.entries(cols)){
         if(dialect==='postgres')await query('ALTER TABLE '+table+' ADD COLUMN IF NOT EXISTS '+name+' '+type);
@@ -62,6 +63,8 @@ export async function openDb() {
     }
     await query("UPDATE nx2_rooms SET status='Closed',closed_at=? WHERE status='Open' AND accepted_at IS NULL",[new Date().toISOString()]);
     await query("DELETE FROM nx2_signals WHERE room IN (SELECT id FROM nx2_rooms WHERE status='Closed' OR status='Declined')");
+    await query(sellerTable);
+    for (const sql of sellerIndexes) await query(sql);
     await query('CREATE TABLE IF NOT EXISTS nx2_store_reviews(listing TEXT NOT NULL REFERENCES nx2_listings(id) ON DELETE CASCADE,buyer TEXT NOT NULL REFERENCES nx2_users(id) ON DELETE CASCADE,rating INTEGER NOT NULL,body TEXT NOT NULL,updated TEXT NOT NULL,PRIMARY KEY(listing,buyer))');
     await query('CREATE TABLE IF NOT EXISTS nx2_file_access(owner TEXT NOT NULL REFERENCES nx2_users(id) ON DELETE CASCADE,file_id TEXT NOT NULL REFERENCES nx2_files(id) ON DELETE CASCADE,accessed TEXT NOT NULL,PRIMARY KEY(owner,file_id))');
     await query('CREATE UNIQUE INDEX IF NOT EXISTS nx2_message_client ON nx2_messages(sender,client_id)');

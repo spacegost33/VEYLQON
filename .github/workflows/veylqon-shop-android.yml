@@ -1,0 +1,120 @@
+name: VEYLQON Shop Android APK
+on:
+  workflow_dispatch:
+    inputs:
+      build_mode:
+        description: 'Preview is test-only. Production requires the dedicated permanent Shop signer.'
+        required: true
+        default: preview
+        type: choice
+        options:
+          - preview
+          - production
+permissions:
+  contents: read
+jobs:
+  android:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: apps/shop-mobile
+    env:
+      EXPO_PUBLIC_API_ORIGIN: ${{ vars.VEYLQON_API_ORIGIN || 'https://veylqon-api.spacegostchess7.workers.dev' }}
+      EXPO_NO_TELEMETRY: 1
+      BUILD_MODE: ${{ inputs.build_mode }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: apps/shop-mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Configure Android SDK
+        run: |
+          echo "ANDROID_HOME=$ANDROID_SDK_ROOT" >> "$GITHUB_ENV"
+          SDKMANAGER="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+      - run: npm ci
+      - run: npm test
+      - name: Select isolated preview identity
+        if: inputs.build_mode == 'preview'
+        run: |
+          node - <<'JS'
+          const fs = require('node:fs');
+          const p = 'app.json', config = JSON.parse(fs.readFileSync(p));
+          config.expo.name='VEYLQON Shop Preview';
+          config.expo.android.package='com.veylqon.shop.preview';
+          config.expo.scheme='veylqonshoppreview';
+          fs.writeFileSync(p,JSON.stringify(config,null,2));
+          JS
+      - name: Generate Android project
+        run: npx expo prebuild --platform android --clean --no-install
+      - name: Require dedicated permanent Shop production signer
+        if: inputs.build_mode == 'production'
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.VEYLQON_SHOP_ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.VEYLQON_SHOP_ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.VEYLQON_SHOP_ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.VEYLQON_SHOP_ANDROID_KEY_PASSWORD }}
+          EXPECTED_SIGNER: ${{ vars.VEYLQON_SHOP_SIGNER_SHA256 }}
+        run: |
+          python3 - <<'PY'
+          import os,re
+          if not re.fullmatch(r'[0-9a-fA-F]{64}',os.environ['EXPECTED_SIGNER'].replace(':','')):
+              raise SystemExit('Set VEYLQON_SHOP_SIGNER_SHA256 to the permanent Shop certificate SHA-256.')
+          PY
+          python3 scripts/configure-signing.py
+      - name: Assemble standalone APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew :app:assembleRelease --no-daemon
+      - name: Verify package, version, signature and permission policy
+        env:
+          EXPECTED_SIGNER: ${{ vars.VEYLQON_SHOP_SIGNER_SHA256 }}
+        run: |
+          apk=android/app/build/outputs/apk/release/app-release.apk
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          "$tools/apksigner" verify --print-certs "$apk" > "$RUNNER_TEMP/shop-signature.txt"
+          "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/shop-badging.txt"
+          "$tools/aapt" dump permissions "$apk" > "$RUNNER_TEMP/shop-permissions.txt"
+          python3 - <<'PY'
+          import os,re,pathlib
+          root=pathlib.Path(os.environ['RUNNER_TEMP'])
+          mode=os.environ['BUILD_MODE']
+          package='com.veylqon.shop' if mode=='production' else 'com.veylqon.shop.preview'
+          badging=(root/'shop-badging.txt').read_text()
+          if f"package: name='{package}' versionCode='13304' versionName='1.33.4'" not in badging:
+              raise SystemExit('Shop package or version mismatch')
+          blocked=['ACCESS_BACKGROUND_LOCATION','ACCESS_FINE_LOCATION','ACCESS_COARSE_LOCATION','READ_CONTACTS','RECORD_AUDIO','CAMERA','SEND_SMS','SYSTEM_ALERT_WINDOW','REQUEST_INSTALL_PACKAGES','READ_EXTERNAL_STORAGE','WRITE_EXTERNAL_STORAGE']
+          permissions=(root/'shop-permissions.txt').read_text()
+          if any(f"android.permission.{p}'" in permissions for p in blocked):
+              raise SystemExit('Unexpected sensitive permission in Shop APK')
+          if mode=='production':
+              got=re.findall(r'Signer #\d+ certificate SHA-256 digest:\s*([0-9a-fA-F]{64})',(root/'shop-signature.txt').read_text())
+              want=os.environ['EXPECTED_SIGNER'].replace(':','').lower()
+              if len(got)!=1 or got[0].lower()!=want:
+                  raise SystemExit('Shop signer mismatch. Stop before uploading.')
+          PY
+          if [ "$BUILD_MODE" = production ]; then
+            cp "$apk" VEYLQON-Shop-1.33.4.apk
+            echo "SHOP_APK=VEYLQON-Shop-1.33.4.apk" >> "$GITHUB_ENV"
+          else
+            cp "$apk" VEYLQON-Shop-1.33.4-preview.apk
+            echo "SHOP_APK=VEYLQON-Shop-1.33.4-preview.apk" >> "$GITHUB_ENV"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: veylqon-shop-${{ inputs.build_mode }}-apk
+          path: apps/shop-mobile/${{ env.SHOP_APK }}
+          if-no-files-found: error
+          retention-days: 14

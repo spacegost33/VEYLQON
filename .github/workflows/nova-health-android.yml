@@ -23,7 +23,7 @@ jobs:
     env:
       AIR_WAKE_ENABLED: ${{ inputs.air_wake && '1' || '0' }}
       AIR_OWNER_EXPERIMENTAL: ${{ inputs.air_owner_experimental && '1' || '0' }}
-      APK_NAME: ${{ inputs.air_owner_experimental && 'VEYLQON-Health-1.33.3-OwnerTest.apk' || 'VEYLQON-Health-1.33.3.apk' }}
+      APK_NAME: ${{ inputs.air_owner_experimental && 'VEYLQON-Health-1.33.4-OwnerTest.apk' || 'VEYLQON-Health-1.33.4.apk' }}
 
     defaults:
       run:
@@ -109,6 +109,7 @@ jobs:
         run: |
           apk=android/app/build/outputs/apk/release/app-release.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$apk"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" | grep -F "package: name='com.novax.health' versionCode='48' versionName='1.33.4'"
           cp "$apk" "$APK_NAME"
 
       - name: Enforce 80 MB limit and check native runtime

@@ -1,5 +1,5 @@
-// Stable Life OS web: product operations live in separate apps, while their
-// existing records and API implementations remain available for beta migration.
+// Stable Life OS web: active Shop and Learn also have dedicated web workspaces.
+// Other specialized product operations remain in their separate apps.
 export const appServices = [
  ['health','VEYLQON Health','Activities, fitness and training progress'],
  ['ai','VEYLQON AIR','Your standalone voice assistant and conversational AI'],
@@ -9,7 +9,7 @@ export const appServices = [
  ['cloud','VEYLQON Cloud','Personal storage overview'],
  ['connect','VEYLQON Connect','Communication activity'],
  ['meet','VEYLQON Meet','Meeting history'],
- ['store','VEYLQON Store','Orders and seller progress'],
+ ['store','VEYLQON Shop','Dropshipping and local retailer marketplace'],
  ['developer','VEYLQON Developer','Project and testing progress']
 ];
 const ids = new Set(appServices.map(([id])=>id));
@@ -20,11 +20,13 @@ export function serviceForRecord(kind='') {
 export function webRoute(pid,sid){
  if(pid==='life'&&sid==='focus')return ['learn','hub'];
  if(pid==='health'&&sid==='gps')return [pid,sid];
+ if(pid==='learn'||pid==='store')return [pid,sid||'hub'];
  if(ids.has(pid))return [pid,'hub'];
  if(pid==='money')return ['finance','hub'];
  return [pid,sid];
 }
 export function webProduct(p,renderSummary){
+ if(p.id==='learn'||p.id==='store')return p;
  if(p.id==='health')return {...p,hiddenSections:[],sections:[['hub','Progress overview',c=>renderSummary(c,p.id)],...p.sections.filter(([id])=>id==='gps')]};
  if(ids.has(p.id))return {...p,hiddenSections:[],sections:[['hub','Progress overview',c=>renderSummary(c,p.id)]]};
  if(p.id==='life')return {...p,sections:p.sections.filter(([id])=>id!=='focus')};

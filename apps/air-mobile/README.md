@@ -10,16 +10,16 @@ Local wake model and nine approved Silk images are reused; the native Android se
 2. Say Hey AIR / Hello AIR / Hi AIR / Wake up AIR / AIR wake up and wait for the acknowledgment before speaking a short command. Same-breath wake plus command is not guaranteed. Optional “AIR” and “wake up” are off by default because they can false-trigger. Re-enable explicitly if you previously allowed bare “wake up”. All matches only wake listening, including early short matches of longer phrases. Silence returns to wake state; stop via notification or settings. Enhanced sensitivity is experimental and off by default; enable only if the standard detector misses short phrases. It can increase false wakes and never verifies who is speaking. Android force-stop/task removal, OEM battery restrictions, lock screen, competing microphone or missing recognition pack can stop/limit behavior.
 3. Offline Android recognition requires available installed offline language model. If not, install device speech data or explicitly opt into the Android speech provider fallback (it may send audio to its provider). Typed commands remain available. Android supplies installed offline TTS; AIR prefers a named male voice if available and lets user preview/select a voice. Male gender and exact naturalness cannot be guaranteed by Android voice metadata. Greetings and clock answers are local. Voice pronounces VEYLQON as Vayl-kon.
 4. Open Instagram/Spotify, set an explicit alarm/timer or control media only after granting that scope. Scrolling other apps is not available: this release contains no Accessibility Service. Message scope only opens a composer after explicit recipient/text review; user sends it personally. No unrestricted app access, screen reading, direct message sends or model-driven actions.
-5. Optionally enable the Health connection. Run requests open a fixed review URI in the separate Health app; its existing account, permissions and confirmation remain necessary. Health lifecycle signal uses signature-protected permission, parking standalone wake while Health is visible; reopening AIR clears stale park if Health crashes. Do not keep the previous Health global background wake APK enabled; update Health to the foreground-only AIR release first.
+5. Optionally enable the Health connection. Run, walk, cycle and hike requests open a fixed review URI in the separate Health app; its existing account, permissions and confirmation remain necessary. Health lifecycle signal uses signature-protected permission, parking standalone wake while Health is visible; reopening AIR clears stale park if Health crashes. Do not keep the previous Health global background wake APK enabled; update Health to the foreground-only AIR release first.
 6. Optional connected model answers require separately signing into the VEYLQON account and granting text-only consent. The app sends only the current unhandled question to the first-party streaming endpoint. Backend must be configured; no trained model or hosting is claimed by the app. Revocable permissions are independent; clearing latest command doesn't revoke wake. No conversation history persisted in app. Native transcript handoff is volatile, one-time account-scoped UUID; no raw transcript in notification/URL. The signed APK, Kotlin compilation and actual wake, latency, device support and third-party app behavior require the workflow/device tests.
 
 ### Hands-free follow-up window
 After an explicit wake, AIR acknowledges locally, then opens one short speech
 recognition turn. Once the spoken reply finishes, AIR listens again (no wake
 phrase needed). Say “go to sleep”, “stop listening”, or remain silent to return
-to wake-only detection. A session ends after 6 commands, 90 seconds total, a
+to wake-only detection. A session continues while you ask follow-up questions. The 90-second safety window is renewed by accepted speech and foreground reply completion; a
 15-second recognition idle/recognition deadline, app exit from foreground,
-permission revocation, lost overlay, lock screen, or Health microphone takeover.
+permission revocation, lost overlay, lock screen, or Health microphone takeover re-arms or stops listening.
 A foreground reply must finish (or be stopped); speech recognition never runs
 concurrently with AIR speech. A background turn may continue only in an unlocked
 interactive screen with the opted-in visible overlay; unsupported queries use
@@ -72,3 +72,13 @@ Publish regular signed APKs with tags `air-android-v1.33.3` and
 `health-android-v1.33.3` and exact branded asset names. The registry updates
 the website and compatible installed apps automatically. Earlier standalone AIR
 versions missing this feature require one manual website update.
+
+## 1.33.4 standalone Agent candidate
+
+See [AIR Agent architecture, permissions, model host and rollout checks](../../docs/VEYLQON-AIR-AGENT.md).
+The signed candidate build uses versionCode 13304 and
+`VEYLQON-AIR-1.33.4.apk`. Existing published 1.33.3 APKs stay unchanged until
+the operator verifies the candidate and explicitly creates the new release.
+
+### 1.33.4 AIR experience
+The optional three-step setup, dashboard, Session, Tools and grouped Settings use the same account-scoped grants and approved Silk assets. No permission is granted by simply opening AIR. The OwnerTest guided voice flow requires Android credentials, explicit consent, three ordinary answers and an independent fourth match sample; a final Save confirmation precedes storing the encrypted template. Its model pack remains private research-only. No raw enrollment audio is retained or uploaded. An unmatched voice cannot change the template. Normal public AIR does not claim owner authentication.

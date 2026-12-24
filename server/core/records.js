@@ -15,6 +15,7 @@ import finance from '../products/finance/schema.js';
 import health from '../products/health/schema.js';
 import {effectiveHealthPrivacy} from '../products/health/privacy.js';
 import store from '../products/store/schema.js';
+import {findVisibleListing} from '../products/store/sellers.js';
 import dev from '../products/developer/schema.js';
 import pay from '../products/pay/schema.js';
 import account from '../products/account/schema.js';
@@ -101,7 +102,7 @@ async function checked(db, owner, kind, input, id) {
         assert(data.destination && data.destination !== data.account, 'Transfer requires a different destination account');
     if (['nf.transactions','nf.recurring'].includes(kind) && data.type !== 'Transfer')
         data.destination = '';
-    if(kind==='ns.cart'||kind==='ns.wishlist'){const listing=(await db.query('SELECT id,owner,active FROM nx2_listings WHERE id=?',[data.listing])).rows[0];assert(listing&&(listing.active===1||listing.owner===owner),'Listing unavailable',404);if(kind==='ns.cart')assert(listing.owner!==owner,'Cannot add your own listing');const existing=(await db.query('SELECT id,data FROM nx2_records WHERE owner=? AND kind=? AND deleted=0',[owner,kind])).rows;assert(!existing.some(row=>row.id!==id&&JSON.parse(row.data).listing===data.listing),'Already saved',409);}
+    if(kind==='ns.cart'||kind==='ns.wishlist'){const listing=await findVisibleListing(db,data.listing,owner);assert(listing&&listing.market_visible===1,'Listing unavailable',404);if(kind==='ns.cart')assert(listing.owner!==owner,'Cannot add your own listing');const existing=(await db.query('SELECT id,data FROM nx2_records WHERE owner=? AND kind=? AND deleted=0',[owner,kind])).rows;assert(!existing.some(row=>row.id!==id&&JSON.parse(row.data).listing===data.listing),'Already saved',409);}
     if(kind==='nl.lessonnotes'){const row=(await db.query('SELECT data FROM nx2_records WHERE id=? AND owner=? AND kind=? AND deleted=0',[data.course,owner,'nl.courses'])).rows[0];assert(row&&courseLessons(JSON.parse(row.data)).some(l=>l.key===data.lesson),'Lesson not found');}
     if (kind === 'nl.courses') { try {normalizeCourse(data);}catch(e){assert(false,e.message);} assert(data.completed <= data.total, 'Completed lessons exceed total'); }
     if (['nl.questions','nl.roadmaps'].includes(kind)){try{if(kind==='nl.questions')normalizeQuestion(data);else normalizeRoadmap(data);}catch(e){assert(false,e.message);}}
@@ -223,8 +224,49 @@ async function patchPayment(db,owner,id,b){return db.transaction(async tx=>{
 });}
 async function questCheckin(db,owner,b){return db.transaction(async tx=>{await financeLock(tx,owner);const q=(await financeRows(tx,owner,'nh.quests')).find(x=>x.id===b.id);assert(q,'Quest not found',404);const zone=(await tx.query('SELECT timezone FROM nx2_users WHERE id=?',[owner])).rows[0]?.timezone||'UTC';const day=wallTime(new Date(),zone).slice(0,10);assert(b.date===day,'Refresh for current account date');assert(typeof b.recovered==='boolean','Confirm recovery status');const logs=await financeRows(tx,owner,'nh.questlogs');const v=questSummary(q,logs,day,await financeRows(tx,owner,'nh.activities'),await financeRows(tx,owner,'nh.workouts'));if(v.log)return v.log;assert(!v.rest,'Quest is inactive or a recovery day');assert(v.actual>=v.target,'Complete the recorded activity before check-in');return createRecord(tx,owner,'nh.questlogs',{title:q.title,quest:q.id,date:day,target:v.target,actual:v.actual,recovered:b.recovered});});}
 async function scheduleTraining(db,owner,b){assert(Array.isArray(b.rows)&&b.rows.length>0&&b.rows.length<=7,'Schedule one to seven sessions');return db.transaction(async tx=>{await financeLock(tx,owner);const keys=new Set((await financeRows(tx,owner,'nh.training')).map(trainingKey));let added=0,skipped=0;for(const row of b.rows){const data=await checked(tx,owner,'nh.training',{...row,done:false},'');assert(data.minutes>0&&data.minutes<=180,'Training duration must be 1–180 minutes');const key=trainingKey(data);if(keys.has(key)){skipped++;continue;}await createRecord(tx,owner,'nh.training',data);keys.add(key);added++;}return {added,skipped};});}
+// Learn mobile has a least-data endpoint: no Finance, Health, journal, or unrelated
+// Life OS records cross the network. Existing generic web APIs remain unchanged.
+async function learnSnapshot(db,owner){
+    const records=(await db.query("SELECT * FROM nx2_records WHERE owner=? AND kind LIKE 'nl.%' AND deleted=0 ORDER BY updated DESC LIMIT 5000",[owner])).rows.map(parseRow).filter(r=>Object.hasOwn(learn,r.kind));
+    const wanted=new Set(records.filter(r=>r.kind==='nl.assignments'&&r.task).map(r=>r.task));
+    // Only linked task ID + status are exposed. No task titles or task body.
+    const linkedTasks=wanted.size?(await db.query("SELECT id,data FROM nx2_records WHERE owner=? AND kind='lo.tasks' AND deleted=0",[owner])).rows.filter(t=>wanted.has(t.id)).map(t=>({id:t.id,status:JSON.parse(t.data).status||'Planned'})):[];
+    return {records,schemas:learn,linkedTasks};
+}
+async function saveLearnPractice(db,owner,b){
+    assert(typeof b.sessionId==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(b.sessionId),'Invalid practice session ID');
+    const hash=digest('veylqon-learn-practice-v1:'+owner+':'+b.sessionId.toLowerCase()).slice(0,32),id=[hash.slice(0,8),hash.slice(8,12),hash.slice(12,16),hash.slice(16,20),hash.slice(20)].join('-');
+    return db.transaction(async tx=>{
+        await financeLock(tx,owner);
+        const existing=(await tx.query('SELECT * FROM nx2_records WHERE id=? AND owner=? AND kind=?',[id,owner,'nl.results'])).rows[0];
+        if(existing){assert(!existing.deleted,'This practice result was moved to trash',409);return parseRow(existing);}
+        const data=await checked(tx,owner,'nl.results',b.data,id),stamp=now();
+        const count=await tx.query('SELECT COUNT(*) AS n FROM nx2_records WHERE owner=?',[owner]);
+        assert(Number(count.rows[0].n)<5000,'Record quota reached',409);
+        await tx.query('INSERT INTO nx2_records(id,owner,kind,data,created,updated,revision,deleted) VALUES(?,?,?,?,?,?,0,0)',[id,owner,'nl.results',JSON.stringify(data),stamp,stamp]);
+        return {id,kind:'nl.results',...data,created:stamp,updated:stamp,revision:0,deleted:false};
+    });
+}
 export async function recordsRoutes(ctx) {
     const { db, user, path, method, body, send } = ctx;
+    if(path==='/api/learn/records'&&method==='GET')return send(await learnSnapshot(db,user.id));
+    if(path==='/api/learn/records'&&method==='POST'){
+        const b=await body();assert(typeof b.kind==='string'&&Object.hasOwn(learn,b.kind)&&b.kind!=='nl.results','Unknown Learn collection',404);
+        return send(await createRecord(db,user.id,b.kind,b.data),201);
+    }
+    if(path==='/api/learn/practice-session'&&method==='POST')return send(await saveLearnPractice(db,user.id,await body()));
+    const learnMatch=path.match(/^\/api\/learn\/records\/([a-f0-9-]+)$/);
+    if(learnMatch&&method==='PATCH'){
+        const row=(await db.query('SELECT * FROM nx2_records WHERE id=? AND owner=?',[learnMatch[1],user.id])).rows[0];
+        assert(row&&Object.hasOwn(learn,row.kind)&&!row.deleted,'Learn record not found',404);
+        const b=await body();assert(b.revision===row.revision,'Record changed on another device. Refresh.',409);
+        if(row.kind==='nl.results')assert(!b.data&&b.deleted===true,'Practice results are read-only',403);
+        const old=JSON.parse(row.data),data=b.data?await checked(db,user.id,row.kind,b.data,row.id):old;
+        // Linked Life OS task stays authoritative. The web assignment UI manages both.
+        if(row.kind==='nl.assignments'&&old.task){assert(data.task===old.task&&data.done===old.done,'Manage linked task completion in Life OS or on web',409);}
+        const deleted=b.deleted===true?1:0,result=await db.query('UPDATE nx2_records SET data=?,updated=?,revision=revision+1,deleted=? WHERE id=? AND owner=? AND revision=?',[JSON.stringify(data),now(),deleted,row.id,user.id,row.revision]);
+        assert(result.count===1,'Record changed on another device. Refresh.',409);return send({ok:true});
+    }
     if(path==='/api/finance/planning'&&method==='POST')return send(await financePlanAction(db,user.id,await body()));
     if(path==='/api/finance/import'&&method==='POST')return send(await importFinance(db,user.id,(await body()).rows));
     if(path==='/api/finance/post-recurring'&&method==='POST')return send(await postRecurring(db,user.id,await body()));
