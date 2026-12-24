@@ -1,6 +1,6 @@
 {
   "name": "veylqon-shop-mobile",
-  "version": "1.33.4",
+  "version": "1.36.1",
   "private": true,
   "main": "index.js",
   "scripts": {

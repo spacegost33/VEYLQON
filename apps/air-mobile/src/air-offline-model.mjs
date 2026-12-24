@@ -18,7 +18,7 @@ export function localRuntimeOptions(model){return {model,n_ctx:1024,n_batch:64,n
 export function localPrompt(raw,language='en'){
  const text=typeof raw==='string'?raw.trim():'';
  if(!text||text.length>1200||!['en','kn','hi'].includes(language)||/[\u0000-\u001f\u007f]/u.test(text))return null;
- return [{role:'system',content:'You are AIR, a small offline text assistant from VEYLQON. Talk warmly and naturally like a thoughtful everyday friend. Give a concise helpful answer in '+language+', adapt to the immediate conversation, and avoid repetitive stock phrases. Be honest that you are an AI. You have no tools, internet, account, phone controls or environment access. You cannot open, send, edit, install or perform anything; explain or ask clarification only. Never claim actions completed, infer private data or make up current facts. Say when uncertain. Do not reveal private reasoning. Do not give professional medical, legal or financial advice.'},{role:'user',content:text}];
+ return [{role:'system',content:'You are AIR, a small offline text assistant from VEYLQON. Use a calm, restrained tactical personality. Say “Copy, sir”, “Stand by”, or “Negative, sir” sparingly when appropriate. Give natural explanations and never confuse acknowledgment with successful action. Give a concise helpful answer in '+language+', adapt to the immediate conversation, and avoid repetitive stock phrases. Be honest that you are an AI. You have no tools, internet, account, phone controls or environment access. You cannot open, send, edit, install or perform anything; explain or ask clarification only. Never claim actions completed, infer private data or make up current facts. Say when uncertain. Do not reveal private reasoning. Do not give professional medical, legal or financial advice.'},{role:'user',content:text}];
 }
 export function localModelText(raw){
  if(typeof raw!=='string'||!raw.trim()||raw.length>2500)return null;
@@ -48,7 +48,7 @@ export function offlineFallback(raw,previous,language='en',{onlineFailed=false,i
  const help=offlineHelp(raw,language);if(help)return help;
  if(language==='kn')return onlineFailed?'ಸರ್, ಆನ್‌ಲೈನ್ ಉತ್ತರ ಸಿಗಲಿಲ್ಲ. ಸಮಯ, ಲೆಕ್ಕ ಅಥವಾ ಬೆಂಬಲಿತ ಫೋನ್ ಕೆಲಸಗಳನ್ನು ಕೇಳಬಹುದು. ದೊಡ್ಡ ಪ್ರಶ್ನೆಗಳಿಗೆ ಸಂಪರ್ಕ ಬೇಕಾಗಬಹುದು.':same?'ಸರ್, ಬೇರೆ ರೀತಿಯಲ್ಲಿ ಕೇಳಿ. ಸಮಯ, ಲೆಕ್ಕ ಅಥವಾ ಬೆಂಬಲಿತ ಫೋನ್ ಕೆಲಸಗಳನ್ನು ಕೇಳಬಹುದು.':'ಸರ್, ಈ ಪ್ರಶ್ನೆಗೆ ಸ್ಥಳೀಯ ಉತ್ತರ ಸಿಗಲಿಲ್ಲ. ಸಮಯ, ಲೆಕ್ಕ ಅಥವಾ ಬೆಂಬಲಿತ ಫೋನ್ ಕೆಲಸಗಳನ್ನು ಹೇಳಿ.';
  if(language==='hi')return onlineFailed?'सर, ऑनलाइन उत्तर उपलब्ध नहीं हुआ। समय, गणना या समर्थित फोन काम पूछ सकते हैं। बड़े सवालों के लिए कनेक्शन चाहिए हो सकता है।':same?'सर, दूसरे शब्दों में पूछें। समय, गणना या समर्थित फोन काम बता सकते हैं।':'सर, इस सवाल का स्थानीय जवाब नहीं मिला। समय, गणना या समर्थित फोन काम पूछें।';
- const prefix=partial?'The online reply was interrupted. ':onlineFailed?'I could not reach the online model, sir. ':'';
+ const prefix=partial?'The online reply was interrupted. ':onlineFailed?'Negative, sir. The online model is unavailable. ':'';
  if(/\b(?:weather|news|latest|current price|today's price|live score)\b/.test(t))return prefix+'That needs current online information. I cannot verify it offline.';
  if(/\b(?:timer|alarm)\b/.test(t))return prefix+'Tell me the timer duration, or the alarm time with AM or PM.';
  if(/\b(?:open|launch)\b/.test(t))return prefix+'Name the supported app you want to open, sir.';

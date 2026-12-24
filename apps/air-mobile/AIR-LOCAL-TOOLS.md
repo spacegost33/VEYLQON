@@ -43,3 +43,20 @@ Physical microphone performance, phone UI transitions, and device status values
 must be tested on a signed Android build and real handset. The source tests
 exercise parsing, scope checks, exact consent, API bounds and source validation;
 they are not physical device tests.
+
+### Additional original tools in 1.35.2
+
+- Media volume percentage requests require the separate Media volume scope.
+  AIR reads back the actual discrete stream level. May round to the nearest
+  supported level; it does not change alarms, ringtone, notification or DND.
+- Phone status includes free/total available RAM and internal storage (GiB).
+- “Open website example.com” and “find a place on Maps” are explicit Android
+  handoffs, not browser automation or location access by AIR.
+- Private named notes and daily briefing operate locally under your active
+  account; note writes and deletes require a visible confirmation. Notes are
+  not copied into model history. Don't save passwords or tokens.
+- An installed optional on-device model can propose a limited workflow on
+  request, including when hosted model access is unavailable. It sees only
+  the current goal; all output is schema-validated, then requires exact
+  user review and enabled scopes before execution. This does not guarantee
+  a small model knows how to plan correctly.

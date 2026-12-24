@@ -93,7 +93,7 @@ jobs:
           mode=os.environ['BUILD_MODE']
           package='com.veylqon.shop' if mode=='production' else 'com.veylqon.shop.preview'
           badging=(root/'shop-badging.txt').read_text()
-          if f"package: name='{package}' versionCode='13304' versionName='1.33.4'" not in badging:
+          if f"package: name='{package}' versionCode='13307' versionName='1.36.1'" not in badging:
               raise SystemExit('Shop package or version mismatch')
           blocked=['ACCESS_BACKGROUND_LOCATION','ACCESS_FINE_LOCATION','ACCESS_COARSE_LOCATION','READ_CONTACTS','RECORD_AUDIO','CAMERA','SEND_SMS','SYSTEM_ALERT_WINDOW','REQUEST_INSTALL_PACKAGES','READ_EXTERNAL_STORAGE','WRITE_EXTERNAL_STORAGE']
           permissions=(root/'shop-permissions.txt').read_text()
@@ -106,11 +106,11 @@ jobs:
                   raise SystemExit('Shop signer mismatch. Stop before uploading.')
           PY
           if [ "$BUILD_MODE" = production ]; then
-            cp "$apk" VEYLQON-Shop-1.33.4.apk
-            echo "SHOP_APK=VEYLQON-Shop-1.33.4.apk" >> "$GITHUB_ENV"
+            cp "$apk" VEYLQON-Shop-1.36.1.apk
+            echo "SHOP_APK=VEYLQON-Shop-1.36.1.apk" >> "$GITHUB_ENV"
           else
-            cp "$apk" VEYLQON-Shop-1.33.4-preview.apk
-            echo "SHOP_APK=VEYLQON-Shop-1.33.4-preview.apk" >> "$GITHUB_ENV"
+            cp "$apk" VEYLQON-Shop-1.36.1-preview.apk
+            echo "SHOP_APK=VEYLQON-Shop-1.36.1-preview.apk" >> "$GITHUB_ENV"
           fi
       - uses: actions/upload-artifact@v4
         with:

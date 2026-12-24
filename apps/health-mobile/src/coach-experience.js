@@ -1,13 +1,9 @@
 import {brandImage} from './mineral-brand';
 import {mineralPaint,mineralObject,mineralTheme} from './theme.mjs';
-import {AirMic,airVoiceSupported,speakAir,stopAirSpeech} from './air-voice';
 import React,{useState,useEffect,useRef} from 'react';
 import {View,Text,TextInput,Image,ImageBackground,ScrollView,Pressable,KeyboardAvoidingView,Alert,ActivityIndicator,Switch,Modal,NativeModules,PermissionsAndroid,Platform} from 'react-native';
 import {Ionicons} from '@expo/vector-icons';
-import * as Crypto from 'expo-crypto';
 import {request,origin} from './api';
-import {ownerVoicePolicy} from './owner-voice-settings';
-import {wakeAccountKey} from './air-wake-model.mjs';
 import {Counter,chromeCard,notifyChromeScroll} from './chrome';
 import {Bubble,LiquidProgress} from './motion';
 import {read,remember,forget} from './local';
@@ -22,7 +18,7 @@ const Icon=({name,size=23,color=cyan()})=><Ionicons {...{name,size,color}}/>;
 function IconButton({name,label,onPress,disabled}){return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} disabled={disabled} style={({pressed})=>({padding:7,opacity:disabled?.4:pressed?.55:1})}><Icon name={name}/></Pressable>}
 function Button({title,go,secondary=false,icon,disabled=false}){return <Bubble accessibilityRole="button" onPress={go} disabled={disabled} style={{...row,justifyContent:'center',minHeight:44,padding:10,borderRadius:21,borderWidth:1,borderColor:secondary?cyan():mineralPaint("#D5FF8A","border"),backgroundColor:secondary?mineralPaint("#092024","background"):lime(),shadowColor:secondary?cyan():lime(),elevation:disabled?0:5,opacity:disabled?.45:1}}>{icon&&<Icon name={icon} size={19} color={secondary?cyan():mineralPaint("#000",'ink')}/>}<T color={secondary?white():mineralPaint("#000",'ink')} bold size={14} style={{flexShrink:1,textAlign:'center'}}>{title}</T></Bubble>}
 function Card({children,style}){return <View style={[card(),style]}>{children}</View>}
-function Orbit({large=false}){const size=large?98:50;return <View accessible={false} style={{width:size,height:size,alignItems:'center',justifyContent:'center'}}><Image source={require('../assets/air-mineral-orb.png')} resizeMode="contain" style={{width:size,height:size}}/></View>}
+function Orbit({large=false}){const size=large?98:50;return <View accessible={false} style={{width:size,height:size,alignItems:'center',justifyContent:'center'}}><Image source={require('../../air-mobile/assets/icon.png')} resizeMode="contain" style={{width:size,height:size}}/></View>}
 
 function ChromeArc(){return <View pointerEvents="none" style={{position:'absolute',bottom:-77,left:-25,right:-20,height:115,borderTopWidth:2,borderColor:cyan(),borderRadius:150,backgroundColor:mineralPaint("#052025","background"),shadowColor:cyan(),elevation:2}}/>}
 function Line({title,sub,icon,go,right,disabled}){return <Bubble accessibilityRole="button" onPress={go} disabled={disabled} style={[card(),row,{paddingVertical:10,opacity:disabled?.5:1}]}>{icon&&<Icon name={icon} size={20}/>}<View style={{flex:1,minWidth:0}}><T bold>{title}</T>{sub&&<M>{sub}</M>}</View>{right||<Icon name="chevron-forward" size={18} color={muted()}/>}</Bubble>}
@@ -43,11 +39,11 @@ function Hero({plan,onPress}){const p=mineralTheme();return <Pressable onPress={
 function timeLabel(s){return new Date(s).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}
 const pretty=d=>validDate(d)?new Date(d+'T12:00:00Z').toLocaleDateString(undefined,{month:'short',day:'numeric',timeZone:'UTC'}):'';
 const initialForm=(p,today)=>({goal:p?.goal||'10K',experience:p?.experience||'Intermediate',weekdays:p?.weekdays||(p?[0,1,2,4,5,3].slice(0,p.days):[0,2,4,5]),minutes:String(p?.minutes||35),targetKm:String(p?.target_km||300),targetDate:p?.targetDate&&p.targetDate>=addDays(today,6)?p.targetDate:addDays(today,55),lowRecovery:!!p?.low_recovery,basePlanId:p?.id??null});
-const titles={dashboard:'AI Coach',plan:'Training Plan',builder:'Build training plan',archive:'Training Plan History',chat:'Coach Chat',history:'Chat History',archived:'Past plan details'};
+const titles={dashboard:'Training Coach',plan:'Training Plan',builder:'Build training plan',archive:'Training Plan History',chat:'Coach Chat',history:'Chat History',archived:'Past plan details'};
 function scheduleEventTime(start,minutes){const m=/^([01]\d|2[0-3]):([0-5]\d)$/.exec(start);if(!m)throw Error('Use HH:MM in 24-hour time');const end=Number(m[1])*60+Number(m[2])+minutes;if(end>=1440)throw Error('Choose an earlier start time');return String(Math.floor(end/60)).padStart(2,'0')+':'+String(end%60).padStart(2,'0')}
-export default function CoachExperience({initial='Coach',registerBack,exit,token,user,activities,today,onRecord,nav}){
+export default function CoachExperience({initial='Coach',registerBack,exit,token,user,activities,today,onRecord,nav,openAIR}){
  const owner=user.id,api=(path,method='GET',data)=>request('/api/health/coach/'+path,token,method,data);
- const [trail,Trail]=useState(initial==='PlanBuilder'?['dashboard','builder']:initial==='AirCoach'?['dashboard','chat']:['dashboard']),page=trail.at(-1);
+ const [trail,Trail]=useState(initial==='PlanBuilder'?['dashboard','builder']:['dashboard']),page=trail.at(-1);
  const [plan,Plan]=useState(()=>read(owner,'coach-plan',null)),[archives,Archives]=useState(()=>read(owner,'coach-archives',[])),[threads,Threads]=useState(()=>read(owner,'coach-threads',[])),[loaded,Loaded]=useState(false),[error,ErrorText]=useState(''),[busy,Busy]=useState(false),[providers,Providers]=useState([]),[provider,Provider]=useState(''),[shareTraining,ShareTraining]=useState(false);
  const [form,Form]=useState(()=>initialForm(plan,today)),[preview,Preview]=useState(null),[week,Week]=useState(()=>weekOf(plan,today)),[archived,Archived]=useState(null),[selected,Selected]=useState(null),[clock,Clock]=useState('06:30'),[reminder,Reminder]=useState('15');
  const [thread,Thread]=useState(null),[items,Items]=useState([]),[query,Query]=useState(''),[draft,Draft]=useState(''),[rename,Rename]=useState(null),[dismissed,Dismissed]=useState(false),[pendingId,PendingId]=useState(null),[retryDraft,RetryDraft]=useState(null),[chatLoading,ChatLoading]=useState(false);
@@ -58,14 +54,13 @@ export default function CoachExperience({initial='Coach',registerBack,exit,token
  const go=p=>{ErrorText('');Trail(old=>old.at(-1)===p?old:[...old,p])};
  const back=()=>{if(rename){Rename(null);return true}if(selected){Selected(null);return true}if(trail.length>1){Trail(t=>t.slice(0,-1));ErrorText('');return true}return false};
  useEffect(()=>registerBack?.(back),[trail,selected,rename,registerBack]);
- useEffect(()=>{scroll.current?.scrollTo({y:0,animated:false});if(page!=='chat')VoiceListening(false);return()=>stopAirSpeech();},[page]);
+ useEffect(()=>{scroll.current?.scrollTo({y:0,animated:false});},[page]);
  const run=async action=>{if(lock.current)return;lock.current=true;Busy(true);ErrorText('');try{return await action()}catch(e){if(mounted.current)ErrorText(e.message||'Request failed')}finally{lock.current=false;if(mounted.current)Busy(false)}};
  async function refreshPlan(){const seq=++planSeq.current;const r=await api('plan');if(mounted.current&&seq===planSeq.current){Plan(r.plan);cache('coach-plan',r.plan);Week(weekOf(r.plan,today));Loaded(true)}return r.plan}
  async function refreshArchives(){const r=await api('history');if(mounted.current){Archives(r.items);cache('coach-archives',r.items)}}
  async function refreshThreads(){const r=await api('conversations');if(mounted.current){Threads(old=>{for(const x of old)if(!r.items.some(t=>t.id===x.id))forget(owner,'coach-thread:'+x.id);return r.items});cache('coach-threads',r.items)}}
- async function refreshProviders(){const r=await request('/api/ai/providers',token);if(mounted.current){const available=r.filter(x=>x.available&&x.id==='veylqon'&&x.chatAvailable);Providers(available);Provider(old=>available.some(p=>p.id===old)?old:available[0]?.id||'')}}
- useEffect(()=>{refreshPlan().then(p=>{if(mounted.current&&initial==='PlanBuilder')Form(initialForm(p,today))}).catch(e=>mounted.current&&ErrorText('Offline · '+e.message));refreshProviders().catch(()=>{});refreshThreads().catch(()=>{});},[token]);
- useEffect(()=>{if(page==='archive')refreshArchives().catch(e=>mounted.current&&ErrorText(e.message));if(page==='history')refreshThreads().catch(e=>mounted.current&&ErrorText(e.message));if(page==='chat')refreshProviders().catch(()=>{});},[page]);
+ useEffect(()=>{refreshPlan().then(p=>{if(mounted.current&&initial==='PlanBuilder')Form(initialForm(p,today))}).catch(e=>mounted.current&&ErrorText('Offline · '+e.message));},[token]);
+ useEffect(()=>{if(page==='archive')refreshArchives().catch(e=>mounted.current&&ErrorText(e.message));if(page==='history')refreshThreads().catch(e=>mounted.current&&ErrorText(e.message));},[page]);
  const updateThread=(t,turns)=>{if(!mounted.current||activeThread.current!==t.id)return;Thread(t);Items(turns);cache('coach-thread:'+t.id,{thread:t,items:turns.slice(-30)});Threads(old=>{const next=[t,...old.filter(v=>v.id!==t.id)].slice(0,100);cache('coach-threads',next);return next})};
  async function openThread(t){
   if(lock.current)return;
@@ -74,30 +69,6 @@ export default function CoachExperience({initial='Coach',registerBack,exit,token
   try{const r=await api('conversations/'+t.id);if(mounted.current&&seq===chatSeq.current)updateThread(r.thread,r.items)}
   catch(e){if(seq===chatSeq.current&&mounted.current){if(e.status===404){forget(owner,'coach-thread:'+t.id);Items([]);activeThread.current=null;Thread(null);refreshThreads().catch(()=>{})}ErrorText(e.message)}}
   finally{if(seq===chatSeq.current&&mounted.current)ChatLoading(false)}
- }
- function newChat(){if(lock.current)return;++chatSeq.current;activeThread.current=null;Thread(null);Items([]);Draft('');RetryDraft(null);ChatLoading(false);go('chat')}
- function openChat(){if(!activeThread.current&&threads.length)openThread(threads[0]);else go('chat')}
- function confirmSend(question,id,existingProvider){
-  const q=question.trim();
-  if(!q||lock.current||chatLoading)return;
-  const p=existingProvider&&providers.some(x=>x.id===existingProvider)?existingProvider:provider;
-  if(!p){ErrorText('The VEYLQON AIR model is not connected. Use Offline Coach or refresh after configuration.');return}
-  const cid=thread?.id||(id&&retryDraft?.id===id?retryDraft.threadId:null)||Crypto.randomUUID(),qid=id||Crypto.randomUUID();
-  Alert.alert('Send to '+p+'?','Your question and recent messages in this conversation will be sent to this AI provider.'+(shareTraining?' Your active plan and recent activity totals will also be shared.':' Your training records will not be shared.'),[{text:'Cancel',style:'cancel'},{text:'Send',onPress:()=>run(async()=>{
-   // Preserve retry id even if network times out before the thread is created.
-   RetryDraft({id:qid,question:q,provider:p,threadId:cid});activeThread.current=cid;PendingId(qid);
-   try{
-   if(!thread){const r=await api('conversations','POST',{id:cid});if(mounted.current){Thread(r.thread);cache('coach-thread:'+cid,{thread:r.thread,items:[]})}}
-   if(!mounted.current)return;
-   Draft('');
-   Items(old=>old.some(x=>x.id===qid)?old.map(x=>x.id===qid?{...x,status:'pending'}:x):[...old,{id:qid,question:q,created:new Date().toISOString(),provider:p,status:'pending'}]);
-   const r=await api('conversations/'+cid+'/turns','POST',{id:qid,question:q,provider:p,consent:true,shareTraining});updateThread(r.thread,r.items);if(mounted.current){RetryDraft(null);if(readReplies&&activeThread.current===cid)speakAir(r.items.find(x=>x.id===qid)?.reply);}}
-   catch(e){
-    try{const r=await api('conversations/'+cid);updateThread(r.thread,r.items);if(r.items.some(x=>x.id===qid&&x.status==='complete')){RetryDraft(null);return}}
-    catch{}
-    if(mounted.current)Items(old=>old.map(x=>x.id===qid&&x.status==='pending'?{...x,status:'failed'}:x));throw e;
-   }finally{if(mounted.current)PendingId(null)}
-  })}]);
  }
  function editPlan(p=plan,proposal=null){Form({...initialForm(p,today),...(proposal?{minutes:String(proposal.minutes),lowRecovery:true}:{} )});Preview(null);go('builder')}
  function doPreview(){
@@ -129,38 +100,33 @@ export default function CoachExperience({initial='Coach',registerBack,exit,token
  function threadMenu(t){Alert.alert(t.title,'Manage conversation',[{text:'Cancel',style:'cancel'},{text:'Rename',onPress:()=>Rename({id:t.id,title:t.title})},{text:'Delete',style:'destructive',onPress:()=>deleteThread(t)}])}
  const renderedPlan=page==='archived'?archived?.plan:plan;
  const current=page==='archived'?0:week;
- const header=<View style={{...row,paddingHorizontal:12,paddingTop:5,paddingBottom:8,borderBottomWidth:1,borderColor:mineralPaint("#163439","border"),backgroundColor:base()}}><IconButton name="chevron-back" label="Back" onPress={()=>{if(!back())exit()}}/><Image source={brandImage()} style={{width:36,height:36}} resizeMode="contain"/><View style={{flex:1}}><T bold size={17}>VEYLQON <T color={cyan()} bold size={17}>Health</T></T></View>{page==='chat'?<><IconButton name="time-outline" label="Conversation history" onPress={()=>go('history')} disabled={busy}/><IconButton name="add" label="New conversation" onPress={newChat} disabled={busy}/></>:<IconButton name="refresh-outline" label="Refresh" disabled={busy} onPress={()=>run(async()=>{await refreshPlan();if(page==='history')await refreshThreads();if(page==='archive')await refreshArchives()})}/>}</View>;
+ const header=<View style={{...row,paddingHorizontal:12,paddingTop:5,paddingBottom:8,borderBottomWidth:1,borderColor:mineralPaint("#163439","border"),backgroundColor:base()}}><IconButton name="chevron-back" label="Back" onPress={()=>{if(!back())exit()}}/><Image source={brandImage()} style={{width:36,height:36}} resizeMode="contain"/><View style={{flex:1}}><T bold size={17}>VEYLQON <T color={cyan()} bold size={17}>Health</T></T></View>{page==='chat'?<><IconButton name="time-outline" label="Conversation history" onPress={()=>go('history')} disabled={busy}/><IconButton name="add" label="Open AIR" onPress={openAIR} disabled={busy}/></>:<IconButton name="refresh-outline" label="Refresh" disabled={busy} onPress={()=>run(async()=>{await refreshPlan();if(page==='history')await refreshThreads();if(page==='archive')await refreshArchives()})}/>}</View>;
  const errorBlock=error?<Card style={{borderColor:mineralPaint("#A46445","border")}}><T color={mineralPaint("#FFBE9C","color")} size={13}>{error}</T></Card>:null;
  return <KeyboardAvoidingView style={{flex:1,backgroundColor:base()}} behavior={Platform.OS==='ios'?'padding':undefined}>{header}
  {page==='chat'?<>
- <View style={{padding:12,gap:7}}><H>{titles.chat}</H><M>{thread?.title||'New conversation'}</M>{errorBlock}<Line title="Switch to Offline Coach" icon="cloud-offline-outline" go={()=>nav('OfflineCoach')}/>
- {providers.length>0?<View style={row}><M>Provider</M><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:6}}>{providers.map(p=><Choice key={p.id} name={p.id} selected={provider===p.id} go={()=>Provider(p.id)}/>)}</ScrollView></View>:<Line icon="cloud-offline-outline" title="AI provider unavailable" sub="Refresh after configuring your server." go={()=>run(refreshProviders)}/>}
- <View style={{...row,justifyContent:'space-between'}}><M>Share training summary with AI</M><Switch value={shareTraining} onValueChange={ShareTraining} trackColor={{true:mineralPaint("#66AA00","color")}}/></View></View>
+ <View style={{padding:12,gap:7}}><H>Archived conversation</H><M>{thread?.title||'Saved conversation'} · Read-only history</M>{errorBlock}<Button title="Continue in central AIR" go={openAIR}/></View>
  <ScrollView ref={chatScroll} style={{flex:1}} contentContainerStyle={{padding:12,gap:14,flexGrow:1}} keyboardShouldPersistTaps="handled" onContentSizeChange={()=>chatScroll.current?.scrollToEnd({animated:false})} onScroll={()=>notifyChromeScroll()} scrollEventThrottle={100}>
  {chatLoading&&<ActivityIndicator color={cyan()}/>}
- {!items.length&&!chatLoading&&<View style={{alignItems:'center',paddingVertical:25,gap:12}}><Orbit large/><H>Your training companion</H><M>Ask about pacing, recovery or your training plan.</M>{['How can I pace my next run?','How should I recover after a long run?','Review my training schedule'].map(q=><Button key={q} secondary title={q} go={()=>Draft(q)}/>)}</View>}
+ {!items.length&&!chatLoading&&<M>No saved messages.</M>}
  {items.map(x=><View key={x.id} style={{gap:10}}>
  <View style={{...card(),alignSelf:'flex-end',maxWidth:'88%',backgroundColor:mineralTheme().selected,borderColor:mineralPaint("#2A8692","border"),borderBottomRightRadius:5}}><T>{x.question}</T><T size={11} color={muted()} style={{textAlign:'right'}}>{new Date(x.created).toLocaleDateString()} · {timeLabel(x.created)}</T></View>
- {x.reply?<View style={{...row,alignItems:'flex-start'}}><View style={{borderWidth:1,borderColor:cyan(),borderRadius:18,padding:6,backgroundColor:mineralPaint("#06363D","background")}}><Icon name="sparkles-outline" size={20}/></View><View style={{...card(),flex:1,borderTopLeftRadius:5}}><T>{x.reply}</T><M>{x.provider} · {timeLabel(x.updated)}</M>{airVoiceSupported&&<Button secondary title="Hear reply" disabled={voiceListening} icon="volume-medium-outline" go={()=>speakAir(x.reply)}/>}</View></View>:x.id===pendingId?<View style={row}><ActivityIndicator color={cyan()}/><M>Coach is responding…</M></View>:<Button secondary title="Retry reply" disabled={busy||chatLoading} icon="refresh" go={()=>confirmSend(x.question,x.id,x.provider)}/>}
+ {x.reply?<View style={{...row,alignItems:'flex-start'}}><View style={{borderWidth:1,borderColor:cyan(),borderRadius:18,padding:6,backgroundColor:mineralPaint("#06363D","background")}}><Icon name="sparkles-outline" size={20}/></View><View style={{...card(),flex:1,borderTopLeftRadius:5}}><T>{x.reply}</T><M>{x.provider} · {timeLabel(x.updated)}</M></View></View>:<M>No saved reply.</M>}
  </View>)}
  {proposal&&<Card><View style={row}><Icon name="leaf-outline" color={lime()}/><H>Recovery adjustment</H></View><M>Optional local preview. Plan stays unchanged until you confirm.</M><T bold>{plan.minutes} min → up to {proposal.minutes} min/session</T><Button title="Preview change" disabled={!loaded} go={()=>editPlan(plan,proposal)}/><Button secondary title="Keep plan" go={()=>Dismissed(true)}/></Card>}
  </ScrollView>
- {retryDraft&&!items.some(x=>x.id===retryDraft.id)&&<View style={{paddingHorizontal:12}}><Button secondary title="Retry unsent question" disabled={busy} go={()=>confirmSend(retryDraft.question,retryDraft.id,retryDraft.provider)}/></View>}
- {airVoiceSupported&&<View style={{paddingHorizontal:12,gap:6}}><View style={row}><M>AIR · Read new replies aloud</M><Switch accessibilityLabel="Read AIR coach replies aloud" value={readReplies} onValueChange={on=>{ReadReplies(on);if(!on)stopAirSpeech();}}/></View><View style={{...row,flexWrap:'wrap'}}>{Object.entries({en:'English / mixed',kn:'ಕನ್ನಡ',hi:'हिन्दी'}).map(([k,label])=><Choice key={k} name={label} selected={voiceLanguage===k} go={()=>{if(!voiceListening)VoiceLanguage(k);}}/>)}</View><AirMic language={voiceLanguage} beforeListen={async()=>{const key=wakeAccountKey(origin,owner),profile=await ownerVoicePolicy(key);return {offlineOnly:true,...(profile.enabled?{ownerAccount:key}:{})}}} label="Ask AIR by voice" disabled={busy||chatLoading} onListening={VoiceListening} onTranscript={q=>Draft(q.slice(0,4000))}/><M>Review the transcript before sending. Voice uses your enrolled owner filter when required; otherwise Android’s installed offline speech model. If unavailable, type or manage AIR permissions.</M></View>}
- <View style={{...row,margin:10,padding:4,borderRadius:22,borderColor:cyan(),borderWidth:1,backgroundColor:mineralPaint("#0B2429","background")}}><TextInput style={{flex:1,color:white(),padding:9,maxHeight:110}} placeholder="Ask VEYLQON Coach…" placeholderTextColor={muted()} multiline maxLength={4000} value={draft} onChangeText={Draft}/><IconButton name="send" label="Send question" disabled={busy||chatLoading||voiceListening||!draft.trim()||!provider} onPress={()=>confirmSend(draft)}/></View>
  </>:<ScrollView ref={scroll} style={{flex:1}} contentContainerStyle={{padding:12,gap:11,paddingBottom:20}} keyboardShouldPersistTaps="handled" onScroll={()=>notifyChromeScroll()} scrollEventThrottle={100}>
  {page!=='dashboard'&&<H>{titles[page]}</H>}{errorBlock}
  {page==='dashboard'&&<>
- <View style={{overflow:'hidden',gap:11,padding:7,paddingBottom:17}}><ChromeArc/><View style={row}><Orbit/><H>AI Coach</H></View><H>Good {new Date().getHours()<12?'morning':new Date().getHours()<17?'afternoon':'evening'}, {String(user.name||'Athlete').split(' ')[0]}</H></View>
+ <View style={{overflow:'hidden',gap:11,padding:7,paddingBottom:17}}><ChromeArc/><View style={row}><Orbit/><H>Training Coach</H></View><H>Good {new Date().getHours()<12?'morning':new Date().getHours()<17?'afternoon':'evening'}, {String(user.name||'Athlete').split(' ')[0]}</H></View>
  {plan?<><Line title={plan.goal+' Training'} icon="fitness-outline" sub={plan.startDate?'Week '+(currentWeek+1)+' of '+plan.weeks:'Saved weekly plan'} go={()=>{Week(currentWeek);go('plan')}}/><Card><View style={{...row,justifyContent:'space-between'}}><M>Training progress</M><Counter value={progress.percent+'%'} style={{color:lime(),fontWeight:'900',fontSize:19}}/></View><LiquidProgress value={progress.done} target={progress.total||1}/><M>{progress.done} / {progress.total} planned training days with matching saved workouts</M></Card></>:<Card><H>{loaded?'Your next milestone':'Loading saved plan…'}</H><M>{loaded?'Build a training plan around your schedule.':'Plan unavailable until the server responds.'}</M><Button title="Build training plan" disabled={!loaded} go={()=>editPlan(null)}/></Card>}
  <Card><View style={row}><Icon name="calendar-outline"/><View style={{flex:1}}><M>Today's session</M><T bold size={19}>{todaySession?todaySession.title:'No scheduled session'}</T>{todaySession?.minutes>0&&<M>{todaySession.minutes} min · {todaySession.sport||'Training'}</M>}</View></View>{todaySession?.minutes>0&&<><Button title="Start workout" icon="play" go={()=>onRecord(todaySession.sport||'Run')}/><Button secondary title="Schedule reminder" icon="alarm-outline" go={()=>openSession(todaySession)}/></>}</Card>
  <View style={row}><Card style={{flex:1}}><M>This week</M><Counter value={weekKm.toFixed(1)+' km'} style={{color:lime(),fontSize:23,fontWeight:'900'}}/></Card><Card style={{flex:1}}><M>Training days</M><View style={row}><Counter value={String(progress.weekDone)} style={{color:white(),fontSize:21,fontWeight:'900'}}/><T bold size={21}>/ {progress.weekTotal}</T></View></Card></View>
  <Line title="View plan" icon="calendar-outline" disabled={!plan} go={()=>{Week(currentWeek);go('plan')}}/>
  <Line title="Build / Replace plan" icon="swap-horizontal-outline" disabled={!loaded} go={()=>editPlan()}/>
  <Line title="Past plans" icon="time-outline" go={()=>go('archive')}/>
- <Line title="Chat with coach" icon="chatbubbles-outline" go={openChat}/>
+ <Line title="Talk to central AIR" icon="chatbubbles-outline" go={openAIR}/>
  <Line title="Chat history" icon="file-tray-full-outline" go={()=>go('history')}/>
- <Line title="Offline AI & model packs" sub="Download a model · chat locally without an API" icon="hardware-chip-outline" go={()=>nav('OfflineCoach')}/>
+ <Line title="Manage AIR models" sub="Open the standalone assistant" icon="hardware-chip-outline" go={openAIR}/>
  <Line title="Training calendar" icon="calendar" go={()=>nav('Calendar')}/>
  </>}
  {(page==='plan'||page==='archived')&&renderedPlan&&<>
@@ -188,7 +154,7 @@ export default function CoachExperience({initial='Coach',registerBack,exit,token
  <H>Past plans</H>{archives.length?archives.map(x=><Line key={x.id} title={x.plan.goal} sub={'Replaced '+new Date(x.archived).toLocaleDateString()+' · '+x.plan.days+' training days/week'} icon="calendar-outline" go={()=>{Archived(x);go('archived')}}/>):<M>No archived plans yet.</M>}
  </>}
  {page==='history'&&<>
- <Button title="New conversation" icon="add" disabled={busy} go={newChat}/>
+ <Button title="Open central AIR" icon="add" disabled={busy} go={openAIR}/>
  <TextInput style={field()} placeholder="Search conversations" placeholderTextColor={muted()} value={query} onChangeText={Query}/>
  {['Today','Previous'].map(group=>{const list=threads.filter(t=>t.title.toLowerCase().includes(query.trim().toLowerCase())&&((new Date(t.updated).toLocaleDateString()===new Date().toLocaleDateString())===(group==='Today')));return list.length?<View key={group} style={{gap:8}}><H>{group}</H>{list.map(t=><Card key={t.id} style={{...row,padding:7}}><Pressable style={{...row,flex:1,paddingVertical:9}} disabled={busy} onPress={()=>openThread(t)}><Icon name="chatbubble-outline"/><View style={{flex:1}}><T bold>{t.title}</T><M>{new Date(t.updated).toLocaleDateString()} · {timeLabel(t.updated)}</M></View></Pressable><IconButton name="ellipsis-vertical" label={'Manage '+t.title} onPress={()=>threadMenu(t)} disabled={busy}/></Card>)}</View>:null})}
  {!threads.filter(t=>t.title.toLowerCase().includes(query.toLowerCase())).length&&<M>{threads.length?'No matching conversations.':'No saved conversations yet.'}</M>}

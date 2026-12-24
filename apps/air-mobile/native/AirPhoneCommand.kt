@@ -11,6 +11,10 @@ internal sealed class AirDeviceCommand {
     data class Media(val action:String):AirDeviceCommand()
     data class WebSearch(val query:String,val browser:String):AirDeviceCommand()
     data class MusicSearch(val query:String,val player:String):AirDeviceCommand()
+    data class Volume(val percent:Int):AirDeviceCommand()
+    data class Website(val url:String):AirDeviceCommand()
+    data class MapSearch(val query:String):AirDeviceCommand()
+    data class Status(val kind:String):AirDeviceCommand()
     data class Clarify(val scope:String,val message:String):AirDeviceCommand()
 }
 internal object AirPhoneGrammar {
@@ -34,8 +38,8 @@ internal object AirPhoneGrammar {
         "battery saver settings" to ""
     )
     val displayNames=mapOf("spotify" to "Spotify","instagram" to "Instagram","youtube" to "YouTube","youtube music" to "YouTube Music","whatsapp" to "WhatsApp","chrome" to "Chrome","veylqon health" to "VEYLQON Health","veylqon life os" to "VEYLQON Life OS","veylqon learn" to "VEYLQON Learn","veylqon shop" to "VEYLQON Shop","clock" to "Clock","settings" to "Settings","wifi settings" to "Wi-Fi settings","bluetooth settings" to "Bluetooth settings","display settings" to "Display settings","sound settings" to "Sound settings","battery saver settings" to "Battery saver settings")
-    private val aliases=mapOf("health" to "veylqon health","veylqon" to "veylqon health","life os" to "veylqon life os","learn" to "veylqon learn","shop" to "veylqon shop","you tube" to "youtube","you tube music" to "youtube music","google chrome" to "chrome","android settings" to "settings","wi-fi settings" to "wifi settings","wi fi settings" to "wifi settings","battery settings" to "battery saver settings")
-    private val nums=mapOf("zero" to 0,"one" to 1,"two" to 2,"three" to 3,"four" to 4,"five" to 5,"six" to 6,"seven" to 7,"eight" to 8,"nine" to 9,"ten" to 10,"eleven" to 11,"twelve" to 12,"thirteen" to 13,"fourteen" to 14,"fifteen" to 15,"sixteen" to 16,"seventeen" to 17,"eighteen" to 18,"nineteen" to 19,"twenty" to 20,"thirty" to 30,"forty" to 40,"fifty" to 50,"sixty" to 60,"ninety" to 90)
+    private val aliases=mapOf("veyday" to "veylqon life os","fitvyn" to "veylqon health","skilqon" to "veylqon learn","bookvyn" to "veylqon shop","health" to "veylqon health","veylqon" to "veylqon health","life os" to "veylqon life os","learn" to "veylqon learn","shop" to "veylqon shop","you tube" to "youtube","you tube music" to "youtube music","google chrome" to "chrome","android settings" to "settings","wi-fi settings" to "wifi settings","wi fi settings" to "wifi settings","battery settings" to "battery saver settings")
+    private val nums=mapOf("hundred" to 100,"seventy" to 70,"eighty" to 80,"zero" to 0,"one" to 1,"two" to 2,"three" to 3,"four" to 4,"five" to 5,"six" to 6,"seven" to 7,"eight" to 8,"nine" to 9,"ten" to 10,"eleven" to 11,"twelve" to 12,"thirteen" to 13,"fourteen" to 14,"fifteen" to 15,"sixteen" to 16,"seventeen" to 17,"eighteen" to 18,"nineteen" to 19,"twenty" to 20,"thirty" to 30,"forty" to 40,"fifty" to 50,"sixty" to 60,"ninety" to 90)
     private fun number(raw:String):Int? {
         if(Regex("[0-9]{1,4}").matches(raw))return raw.toIntOrNull()
         val p=raw.lowercase(Locale.ROOT).split(Regex("[ -]+"))
@@ -51,6 +55,11 @@ internal object AirPhoneGrammar {
     fun validMediaQuery(query:String):Boolean=query.length in 1..120&&query.trim()==query&&!Regex("""[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069;]|https?:|\b(?:then|and then)\b|\b(?:and|also)\s+(?:open|launch|set|start|send|delete|buy|pay|scroll|pause|stop|play)\b""",RegexOption.IGNORE_CASE).containsMatchIn(query)
     val webBrowsers=setOf("default","chrome")
     fun validWebQuery(query:String):Boolean=query.length in 1..160&&query.trim()==query&&!Regex("""[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069;]|https?:|\b(?:then|and then)\b|\b(?:and|also)\s+(?:open|launch|set|start|send|delete|buy|pay|scroll|pause|stop|play|search)\b""",RegexOption.IGNORE_CASE).containsMatchIn(query)
+    fun validWebsite(raw:String):String? {
+        if(raw.length>240||!Regex("""(?:https://)?(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}(?:/[a-z0-9._~%/-]*)?""",RegexOption.IGNORE_CASE).matches(raw)||Regex("""%(?![0-9a-f]{2})|%(?:00|0a|0d|2f|5c)""",RegexOption.IGNORE_CASE).containsMatchIn(raw))return null
+        return if(raw.startsWith("https://",ignoreCase=true))"https://"+raw.drop(8) else "https://$raw"
+    }
+    fun validMapQuery(query:String)=validWebQuery(query)&&!Regex("[#?=&]").containsMatchIn(query)
     private fun alarmTime(raw:String):AirDeviceCommand.Alarm?{
         val n=raw.trim().lowercase(Locale.ROOT).replace(Regex("""\s+(?:in the )?morning$""")," am").replace(Regex("""\s+(?:in the )?(?:afternoon|evening)$""")," pm").replace(Regex("\\b(a|p)\\.?\\s*m\\.?$"),"$1m").replace(Regex("\\s+")," ")
         val am=Regex("(am|pm)$").find(n)?.groupValues?.get(1)
@@ -90,6 +99,17 @@ internal object AirPhoneGrammar {
             .replace(Regex("^(?:(?:hey|hello|hi)\\s+air|wake\\s+up\\s+air)\\b[,\\s:]+"),"")
             .replace(Regex("^(?:(?:can|could|would) you (?:please )?|please )"),"").replace(Regex("^please\\s+"),"").replace(Regex("\\s+")," ")
             .replace(Regex("[.?!]+$"),"").trim().replace(Regex("\\s+please$"),"").replace(Regex("\\s+for me$"),"").trim()
+        Regex("""(?:open|visit|go to) (?:the )?website (.+)""",RegexOption.IGNORE_CASE).matchEntire(single)?.let{
+            return validWebsite(it.groupValues[1])?.let{url->AirDeviceCommand.Website(url)}
+        }
+        val location=Regex("""(?:show|find|search for) (.+?) (?:on|in) (?:google )?maps[.?!]?""",RegexOption.IGNORE_CASE).matchEntire(single)?:Regex("""(?:open (?:google )?maps and search for|search (?:google )?maps for) (.+)""",RegexOption.IGNORE_CASE).matchEntire(single)
+        if(location!=null){val q=location.groupValues[1].trim();return if(validMapQuery(q))AirDeviceCommand.MapSearch(q) else null}
+        Regex("""(?:set|change|adjust|turn) (?:(?:the|my) )?(?:media |music )?volume to ([0-9]{1,3}|[a-z]+(?:[ -][a-z]+)?) ?(?:%|percent|per cent)""",RegexOption.IGNORE_CASE).matchEntire(single)?.let{
+            val p=number(it.groupValues[1]);return if(p!=null&&p in 0..100)AirDeviceCommand.Volume(p) else AirDeviceCommand.Clarify("volume","Tell me the desired media volume from 0 to 100 percent.")
+        }
+        if(Regex("""(?:(?:what(?: is|'s) (?:my |the |my phone's )?)?(?:battery(?: level| percentage| status)?|phone battery(?: level)?)|how much battery (?:do i have|is left)|is my phone charging|check (?:the |my )?battery)""").matches(text))return AirDeviceCommand.Status("battery")
+        if(Regex("""(?:(?:what(?: is|'s)|check|tell me) (?:my |the )?(?:music|media) volume(?: level| percentage)?|how loud is (?:my |the )?(?:music|media) volume)""").matches(text))return AirDeviceCommand.Status("mediaVolume")
+        if(Regex("""(?:check (?:my |the )?(?:phone )?(?:storage|memory|ram)|how much (?:free )?(?:storage|memory|ram) (?:is left|do i have)|what is my (?:phone )?(?:storage|memory|ram))""").matches(text))return AirDeviceCommand.Status(if(text.contains("storage"))"storage" else "memory")
         val chromeSearch=Regex("""(?:open|launch)\s+(?:google )?chrome\s+(?:and(?: then)?|then)\s+search(?:\s+for)?\s+(.+)""",RegexOption.IGNORE_CASE).matchEntire(single)?:Regex("""search\s+(?:in|on)\s+(?:google )?chrome\s+for\s+(.+)""",RegexOption.IGNORE_CASE).matchEntire(single)?:Regex("""search(?:\s+for)?\s+(.+?)\s+(?:in|on)\s+(?:google )?chrome[.?!]?""",RegexOption.IGNORE_CASE).matchEntire(single)
         val webSearch=Regex("""(?:search\s+(?:(?:the web|google)\s+)?for|google)\s+(.+)""",RegexOption.IGNORE_CASE).matchEntire(single)
         val search=chromeSearch?:webSearch

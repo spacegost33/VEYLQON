@@ -2,7 +2,7 @@ const {withMainApplication,withAndroidManifest,AndroidConfig}=require('expo/conf
 const fs=require('node:fs'), path=require('node:path');
 module.exports=config=>{
   if(config.android?.package!=='com.veylqon.air')throw new Error('Phone controls must be configured only in the standalone VEYLQON AIR package.');
-  config=AndroidConfig.Permissions.withPermissions(config,['com.android.alarm.permission.SET_ALARM']);
+  config=AndroidConfig.Permissions.withPermissions(config,['com.android.alarm.permission.SET_ALARM','android.permission.MODIFY_AUDIO_SETTINGS']);
   config=withAndroidManifest(config,c=>{
     const manifest=c.modResults.manifest;
     // Restricted package visibility: no QUERY_ALL_PACKAGES. Only named apps.

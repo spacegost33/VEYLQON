@@ -2,14 +2,14 @@
   "expo": {
     "name": "VEYLQON Life OS",
     "slug": "nova-x-life-os",
-    "version": "1.33.4",
+    "version": "1.36.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "scheme": "novax",
     "android": {
       "package": "com.novax.lifeos",
-      "versionCode": 7,
+      "versionCode": 10,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive.png",
         "backgroundColor": "#192D3B"
@@ -37,7 +37,8 @@
             "enableBundleCompression": true
           }
         }
-      ]
+      ],
+      "../shared/android/air-client/with-air-client.cjs"
     ],
     "extra": {
       "eas": {

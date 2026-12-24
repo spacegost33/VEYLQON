@@ -29,6 +29,7 @@ jobs:
         env:
           PRODUCTION_DB: ${{ vars.VEYLQON_PRODUCTION_HYPERDRIVE_ID }}
           BETA_DB: ${{ vars.VEYLQON_BETA_HYPERDRIVE_ID || vars.NOVA_BETA_HYPERDRIVE_ID }}
+          PYTHON_AGENT_BINDING: ${{ vars.VEYLQON_AIR_PYTHON_BINDING_ENABLED }}
           PRODUCTION_JOBS: ${{ vars.VEYLQON_PRODUCTION_JOBS_ENABLED }}
         run: |
           node --input-type=module <<'JS'
@@ -42,6 +43,7 @@ jobs:
           // Production jobs stay off until the new database is initialized and verified.
           p.vars={VEYLQON_WORKER_RUNTIME:'true',APP_ORIGIN:site,VEYLQON_PAGES_ORIGIN:site,VEYLQON_JOBS:process.env.PRODUCTION_JOBS==='true'?'on':'off'};
           p.triggers={crons:['* * * * *']};
+          if(process.env.PYTHON_AGENT_BINDING==='true') p.services=[{binding:'AIR_PYTHON',service:'veylqon-air-python'}];
           p.keep_vars=true;
           fs.writeFileSync('worker/wrangler.veylqon-production.json',JSON.stringify(p,null,2));
           JS

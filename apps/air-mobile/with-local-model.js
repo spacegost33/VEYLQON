@@ -1,7 +1,8 @@
-const {withMainApplication,withGradleProperties,withAppBuildGradle}=require('expo/config-plugins');
+const {withMainApplication,withGradleProperties,withAppBuildGradle,AndroidConfig}=require('expo/config-plugins');
 const fs=require('node:fs'),path=require('node:path');
 module.exports=config=>{
  if(config.android?.package!=='com.veylqon.air')throw Error('AIR local model plugin requires the standalone AIR package.');
+ config=AndroidConfig.Permissions.withPermissions(config,['android.permission.ACCESS_NETWORK_STATE']);
  // Match the proven Health packaging: only generic/baseline ARM64 CPU variants.
  config=withGradleProperties(config,c=>{
   c.modResults=c.modResults.filter(x=>x.key!=='rnllamaVariants');

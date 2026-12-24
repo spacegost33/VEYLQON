@@ -2,13 +2,13 @@
   "expo": {
     "name": "VEYLQON Learn",
     "slug": "veylqon-learn",
-    "version": "1.35.0",
+    "version": "1.36.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "veylqonlearn",
     "android": {
       "package": "com.veylqon.learn",
-      "versionCode": 13500,
+      "versionCode": 13601,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive.png",
         "backgroundColor": "#20313D"
@@ -43,7 +43,8 @@
             "enableBundleCompression": true
           }
         }
-      ]
+      ],
+      "../shared/android/air-client/with-air-client.cjs"
     ]
   }
 }

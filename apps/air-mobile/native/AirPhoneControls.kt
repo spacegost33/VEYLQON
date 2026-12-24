@@ -3,6 +3,9 @@ package com.veylqon.air
 import android.app.SearchManager
 import android.provider.MediaStore
 import android.app.Activity
+import android.app.ActivityManager
+import android.os.StatFs
+import android.os.Environment
 import android.app.KeyguardManager
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -25,7 +28,7 @@ import com.facebook.react.uimanager.ViewManager
 import java.util.Locale
 
 internal object AirPhoneConsent{
-    val scopes=listOf("alarm","launch","media","message","deviceStatus","browser")
+    val scopes=listOf("alarm","launch","media","message","deviceStatus","browser","volume")
     private const val PREFS="air-phone-controls-v1"
     fun enabled(ctx:Context,scope:String):Boolean {
         val account=AirAccountGate.account();return account.isNotEmpty()&&scope in scopes&&ctx.getSharedPreferences(PREFS,Context.MODE_PRIVATE).getBoolean("$account:$scope",false)
@@ -48,9 +51,52 @@ internal object AirPhoneControlEngine{
     private fun scope(c:AirDeviceCommand):String=when(c){
         is AirDeviceCommand.Alarm,is AirDeviceCommand.Timer->"alarm"
         is AirDeviceCommand.Launch->"launch"
-        is AirDeviceCommand.WebSearch->"browser"
+        is AirDeviceCommand.WebSearch,is AirDeviceCommand.Website,is AirDeviceCommand.MapSearch->"browser"
+        is AirDeviceCommand.Status->"deviceStatus"
+        is AirDeviceCommand.Volume->"volume"
         is AirDeviceCommand.Media,is AirDeviceCommand.MusicSearch->"media"
         is AirDeviceCommand.Clarify->c.scope
+    }
+    private fun volume(ctx:Context,percent:Int):String {
+        if(percent !in 0..100)return "Invalid media volume."
+        return try{
+            val audio=ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            val max=audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+            if(audio.isVolumeFixed||max<=0)return "Android does not allow AIR to adjust media volume on this device."
+            val target=(percent*max+50)/100
+            audio.setStreamVolume(AudioManager.STREAM_MUSIC,target,AudioManager.FLAG_SHOW_UI)
+            val actual=audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+            if(actual==target)"Media volume confirmed at "+((100*actual+max/2)/max)+" percent."
+            else "Android did not confirm the requested media volume."
+        }catch(_:Exception){"Android could not adjust media volume."}
+    }
+    fun capacity(ctx:Context,kind:String):Pair<Long,Long>?=try{
+        val pair=when(kind){
+            "memory"->{val am=ctx.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+                val m=ActivityManager.MemoryInfo();am.getMemoryInfo(m);m.availMem to m.totalMem}
+            "storage"->{val fs=StatFs(Environment.getDataDirectory().absolutePath);fs.availableBytes to fs.totalBytes}
+            else->null
+        }
+        pair?.takeIf{it.second>0&&it.first in 0..it.second}
+    }catch(_:Exception){null}
+    private fun status(ctx:Context,kind:String):String {
+        return try{when(kind){
+            "battery"->{
+                val data=ctx.registerReceiver(null,IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+                val level=data?.getIntExtra(BatteryManager.EXTRA_LEVEL,-1)?:-1
+                val scale=data?.getIntExtra(BatteryManager.EXTRA_SCALE,-1)?:-1
+                if(scale<=0||level !in 0..scale)"Battery level is unavailable."
+                else "Battery is at "+((100.0*level)/scale).toInt()+" percent."
+            }
+            "mediaVolume"->{val audio=ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                val max=audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+                val level=audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+                if(max<=0||level !in 0..max)"Media volume is unavailable." else "Media volume is "+((100*level+max/2)/max)+" percent."}
+            "memory","storage"->{val c=capacity(ctx,kind)
+                if(c==null)"Device status is unavailable."
+                else String.format(Locale.ROOT,"%.1f GiB of %.1f GiB %s available.",c.first/1073741824.0,c.second/1073741824.0,if(kind=="memory")"RAM" else "internal storage")}
+            else->"Unsupported device status."
+        }}catch(_:Exception){"Android could not read that device status."}
     }
     private fun start(ctx:Context,intent:Intent):Boolean=try{
         ctx.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -97,6 +143,18 @@ internal object AirPhoneControlEngine{
                     else->try{ctx.packageManager.getLaunchIntentForPackage(AirPhoneGrammar.apps.getValue(c.app))}catch(_:Exception){null}
                 }
                 if(intent!=null&&start(ctx,intent))"Requested to open $display." else "Android could not open $display. Check that it is available on your device."
+            }
+            is AirDeviceCommand.Volume->volume(ctx,c.percent)
+            is AirDeviceCommand.Status->status(ctx,c.kind)
+            is AirDeviceCommand.Website->{
+                if(AirPhoneGrammar.validWebsite(c.url)!=c.url)return "Invalid HTTPS destination."
+                val i=Intent(Intent.ACTION_VIEW,Uri.parse(c.url)).addCategory(Intent.CATEGORY_BROWSABLE)
+                if(start(ctx,i))"Requested to open the website. Check your browser." else "Android could not open the website."
+            }
+            is AirDeviceCommand.MapSearch->{
+                if(!AirPhoneGrammar.validMapQuery(c.query))return "Invalid Maps search."
+                val i=Intent(Intent.ACTION_VIEW,Uri.parse("geo:0,0?q="+Uri.encode(c.query)))
+                if(start(ctx,i))"Requested the Maps search. Check the destination in your Maps app." else "No compatible Maps app could handle that search."
             }
             is AirDeviceCommand.WebSearch->{
                 if(c.browser !in AirPhoneGrammar.webBrowsers||!AirPhoneGrammar.validWebQuery(c.query))return "Unsupported web search."
@@ -207,6 +265,11 @@ class AirPhoneControlsModule(private val ctx:ReactApplicationContext):ReactConte
                         if(max<=0||actual !in 0..max){promise.reject("UNAVAILABLE","Media volume is unavailable.");return@post}
                         info.putInt("level",actual);info.putInt("max",max)
                     }
+                    "memory","storage"->{
+                        val cap=AirPhoneControlEngine.capacity(ctx,kind)
+                        if(cap==null){promise.reject("UNAVAILABLE","Device status unavailable.");return@post}
+                        info.putDouble("freeBytes",cap.first.toDouble());info.putDouble("totalBytes",cap.second.toDouble())
+                    }
                     else->{promise.reject("COMMAND","Unsupported device status request.");return@post}
                 }
                 promise.resolve(info)
@@ -263,6 +326,9 @@ class AirPhoneControlsModule(private val ctx:ReactApplicationContext):ReactConte
                     "alarm"->{val h=integer(c,"hour");val m=integer(c,"minute");if(h!=null&&m!=null&&h in 0..23&&m in 0..59)AirDeviceCommand.Alarm(h,m) else null}
                     "timer"->integer(c,"seconds")?.takeIf{it in 1..86400}?.let{AirDeviceCommand.Timer(it)}
                     "launch"->str(c,"app")?.takeIf{AirPhoneGrammar.apps.containsKey(it)}?.let{AirDeviceCommand.Launch(it)}
+                    "volume"->integer(c,"percent")?.takeIf{it in 0..100}?.let{AirDeviceCommand.Volume(it)}
+                    "website"->str(c,"url")?.takeIf{AirPhoneGrammar.validWebsite(it)==it}?.let{AirDeviceCommand.Website(it)}
+                    "mapSearch"->str(c,"query")?.takeIf{AirPhoneGrammar.validMapQuery(it)}?.let{AirDeviceCommand.MapSearch(it)}
                     "webSearch"->{val query=str(c,"query");val browser=str(c,"browser");if(query!=null&&browser!=null&&browser in AirPhoneGrammar.webBrowsers&&AirPhoneGrammar.validWebQuery(query))AirDeviceCommand.WebSearch(query,browser) else null}
                     "musicSearch"->{val query=str(c,"query");val player=str(c,"player");if(query!=null&&player!=null&&AirPhoneGrammar.validMediaQuery(query)&&player in AirPhoneGrammar.mediaPlayers)AirDeviceCommand.MusicSearch(query,player) else null}
                     "media"->str(c,"action")?.takeIf{it in setOf("play","pause","next","previous")}?.let{AirDeviceCommand.Media(it)}

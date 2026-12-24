@@ -1,5 +1,5 @@
-# VEYLQON Learn Android — 1.33.4
-Package: `com.veylqon.learn`, versionCode `13304`. This is a first native Android product candidate, not a published APK.
+# VEYLQON Learn Android — 1.35.1
+Package: `com.veylqon.learn`, versionCode `13305`. This is a first native Android product candidate, not a published APK.
 
 ## Product scope
 - Existing VEYLQON account sign-in (email/username/phone, secure bearer session, email code verification and recovery/account links). The app does not request microphone or location.
@@ -26,9 +26,9 @@ Package: `com.veylqon.learn`, versionCode `13304`. This is a first native Androi
    - `VEYLQON_LEARN_ANDROID_KEY_ALIAS` (`veylqonlearn` if freshly created)
    - `VEYLQON_LEARN_ANDROID_KEY_PASSWORD` (PKCS12 usually uses the same password as the keystore).
    - repository variable `VEYLQON_LEARN_SIGNER_SHA256`: the locally calculated 64-character certificate SHA-256 digest; do not use the keystore file digest.
-4. From Termux, run `gh workflow run veylqon-learn-android.yml -R spacegost33/VEYLQON --ref main`. Verify the specific run succeeds before downloading `veylqon-learn-production-signed-apk` artifact. It contains `VEYLQON-Learn-1.33.4.apk`. No Play submission or published release is performed by this workflow.
+4. From Termux, run `gh workflow run veylqon-learn-android.yml -R spacegost33/VEYLQON --ref main`. Verify the specific run succeeds before downloading `veylqon-learn-production-signed-apk` artifact. It contains `VEYLQON-Learn-1.35.1.apk`. No Play submission or published release is performed by this workflow.
 5. Physical test: on a test account sign in, verify OTP if required, create subject and MCQ, complete a practice, retry/save once, check same data on web, confirm linked assignment task status, open one provider course, save lesson completion, test airplane-mode read-only and reconnect, confirm no requested sensitive Android permissions, sign out then sign into another account. Test readability on low-end phone and large screen. If configured, explicitly test tutor response language.
-6. Publish only after actual phone test and backend readiness. When ready, the release tag is `learn-android-v1.33.4` and asset `VEYLQON-Learn-1.33.4.apk`; the combined registry recognizes this exact name and tag. Until publication the listing is development only.
+6. Publish only after actual phone test and backend readiness. When ready, the release tag is `learn-android-v1.35.1` and asset `VEYLQON-Learn-1.35.1.apk`; the combined registry recognizes this exact name and tag. Until publication the listing is development only.
 
 ## Local verification
 `npm ci`, `npm test`, `npx expo export --platform android`, `npx expo prebuild --clean --no-install --platform android`. CI additionally verifies final APK signer, package/version and absence of specified sensitive permissions. Root tests include `tests/learn-mobile.test.mjs` using the real HTTP app.

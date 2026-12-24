@@ -34,3 +34,16 @@ export function healthReview(text){
  return null;
 }
 export function spokenText(raw){return String(raw||'').replace(/\bV[- ]?E[- ]?Y[- ]?L[- ]?Q[- ]?O[- ]?N\b/gi,'Vayl-kon').replace(/[*#`]/g,'').slice(0,1800)}
+
+export function serviceFromUrl(url){return /^veylqonair:\/\/air\?service=(health|life|learn|shop)$/.exec(typeof url==='string'?url:'')?.[1]||null}
+
+// Native request results are not all proof of completion. Tactical phrasing
+// deliberately distinguishes a requested handoff from a verified local change.
+export function tacticalActionReply(raw){
+ const text=String(raw||'').trim();
+ if(/^Requested /i.test(text))return 'Copy, sir. '+text;
+ if(/^Media volume confirmed at \d+ percent\.$/i.test(text))return 'Affirmative, sir. '+text;
+ if(/^Opened SMS draft\./i.test(text))return 'Copy, sir. '+text;
+ if(/^(?:Android (?:could not|couldn't|does not|did not)|Unsupported|Invalid|No compatible|Unlock your phone|Enable the .*permission|AIR doesn't support|Scrolling other apps is not available)/i.test(text))return 'Negative, sir. '+text;
+ return text;
+}

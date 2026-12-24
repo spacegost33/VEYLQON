@@ -2,14 +2,14 @@
   "expo": {
     "name": "VEYLQON Shop",
     "slug": "veylqon-shop",
-    "version": "1.33.4",
+    "version": "1.36.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "scheme": "veylqonshop",
     "android": {
       "package": "com.veylqon.shop",
-      "versionCode": 13304,
+      "versionCode": 13307,
       "allowBackup": false,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive.png",
@@ -45,7 +45,8 @@
             "enableBundleCompression": true
           }
         }
-      ]
+      ],
+      "../shared/android/air-client/with-air-client.cjs"
     ]
   }
 }

@@ -1,3 +1,5 @@
+> Android 1.35.1 moves AIR wake, microphone and models to the standalone AIR app. Earlier embedded-Health assistant setup instructions below are historical. See ../../docs/VEYLQON-CENTRAL-AIR-1.35.1.md.
+
 # VEYLQON AIR in Health — 1.33.0
 
 Health AIR is now intentionally foreground-only. Install the separate

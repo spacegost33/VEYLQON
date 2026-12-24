@@ -1,0 +1,9 @@
+[project]
+name = "veylqon-air-python"
+version = "0.1.0"
+description = "Private VEYLQON AIR hosted agent, streamed answers and reviewed drafts"
+requires-python = ">=3.13"
+dependencies = []
+
+[dependency-groups]
+dev = ["workers-py==1.17.10", "workers-runtime-sdk==1.9.7"]

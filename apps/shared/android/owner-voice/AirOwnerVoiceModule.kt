@@ -21,6 +21,7 @@ class AirOwnerVoiceModule(private val ctx: ReactApplicationContext):ReactContext
     @Volatile private var session:OwnerVoiceSession?=null
     @Volatile private var operation=""
     @Volatile private var guided=false
+    @Volatile private var requireAfterEnrollment=false
     @Volatile private var step=0
     @Volatile private var stepLatch:CountDownLatch?=null
     @Volatile private var stepAccepted=false
@@ -65,6 +66,7 @@ class AirOwnerVoiceModule(private val ctx: ReactApplicationContext):ReactContext
                         val stamp=epoch.get();val account=subject
                         val work=session?:run{finish("unavailable");return@post}
                         val isGuided=guided
+                        val requireOnSave=requireAfterEnrollment
                         Thread({
                             val result=work.enroll(grant,isGuided){number->
                                 if(!current(account,stamp))return@enroll false
@@ -83,8 +85,13 @@ class AirOwnerVoiceModule(private val ctx: ReactApplicationContext):ReactContext
                             }
                             ui.post{
                                 if(current(account,stamp)){
-                                    // Enrollment is not a hidden opt-in; enable separately in UI.
-                                    finish(resultName(result))
+                                    // Only the new, expressly approved initial-command flow
+                                    // can enable the requirement together with saving. The
+                                    // final step explicitly says "save and require".
+                                    if(requireOnSave&&result==OwnerVoiceResult.Enrolled){
+                                        val required=visible()!=null&&unlocked()&&OwnerVoiceRuntime.setEnabled(ctx,account,true)
+                                        finish(if(required)"enrolled_required" else "enrolled_not_required")
+                                    }else finish(resultName(result))
                                 }
                             }
                         },"AIR owner enrollment").start()
@@ -121,7 +128,7 @@ class AirOwnerVoiceModule(private val ctx: ReactApplicationContext):ReactContext
         OwnerVoiceResult.CredentialRequired->"credential_required"
     }
     private fun finish(status:String,text:String?=null){
-        val reply=pending;pending=null;operation="";guided=false;step=0;stepLatch=null;credential?.clear();credential=null;credentialAction=null;session=null
+        val reply=pending;pending=null;operation="";guided=false;requireAfterEnrollment=false;step=0;stepLatch=null;credential?.clear();credential=null;credentialAction=null;session=null
         if(holdsUiOperation){holdsUiOperation=false;OwnerVoiceRuntime.finishUiOperation()}
         reply?.resolve(Arguments.createMap().apply{putString("status",status);if(status=="verified"&&text!=null)putString("text",text)})
     }
@@ -164,14 +171,18 @@ class AirOwnerVoiceModule(private val ctx: ReactApplicationContext):ReactContext
             .addCategory(Intent.CATEGORY_OPENABLE).setType("application/zip"),importCode)}
         catch(_:Exception){finish("unavailable")}
     }}
-    @ReactMethod fun enroll(account:String,promise:Promise)=startEnrollment(account,false,promise)
-    @ReactMethod fun enrollConversation(account:String,promise:Promise)=startEnrollment(account,true,promise)
-    private fun startEnrollment(account:String,conversation:Boolean,promise:Promise){ui.post{
+    @ReactMethod fun enroll(account:String,promise:Promise)=startEnrollment(account,false,false,promise)
+    @ReactMethod fun enrollConversation(account:String,promise:Promise)=startEnrollment(account,true,false,promise)
+    // Explicit opt-in only. This is a foreground rehearsal; no ordinary command
+    // audio or transcript is passed into enrollment.
+    @ReactMethod fun enrollInitialCommands(account:String,promise:Promise)=startEnrollment(account,true,true,promise)
+    private fun startEnrollment(account:String,conversation:Boolean,requireOnSave:Boolean,promise:Promise){ui.post{
         if(!begin(account,"credential",promise))return@post
         guided=conversation
+        requireAfterEnrollment=requireOnSave
         if(OwnerVoiceRuntime.reviewedModels()==null){finish("unavailable");return@post}
         val stamp=epoch.get()
-        val work=OwnerVoiceRuntime.session(ctx,account){current(account,stamp)}
+        val work=OwnerVoiceRuntime.session(ctx,account){current(account,stamp)&&(operation!="enrollment"||unlocked())}
         session=work
         val grant=work.enrollmentCredential();credential=grant
         if(!grant.launch(visible()!!,credentialCode))finish("credential_required")

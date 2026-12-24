@@ -4,11 +4,11 @@ import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url));
 const versions=[
- ['life-os-mobile','VEYLQON Life OS','com.novax.lifeos',7,'life','1.33.4'],
- ['health-mobile','VEYLQON Health','com.novax.health',48,'health','1.33.4'],
- ['air-mobile','VEYLQON AIR','com.veylqon.air',13500,'air','1.35.0'],
- ['learn-mobile','VEYLQON Learn','com.veylqon.learn',13500,'learn','1.35.0'],
- ['shop-mobile','VEYLQON Shop','com.veylqon.shop',13304,'store','1.33.4']
+ ['life-os-mobile','VEYLQON Life OS','com.novax.lifeos',10,'life','1.36.1'],
+ ['health-mobile','VEYLQON Health','com.novax.health',51,'health','1.36.1'],
+ ['air-mobile','VEYLQON AIR','com.veylqon.air',13601,'air','1.36.1'],
+ ['learn-mobile','VEYLQON Learn','com.veylqon.learn',13601,'learn','1.36.1'],
+ ['shop-mobile','VEYLQON Shop','com.veylqon.shop',13307,'store','1.36.1']
 ];
 test('five separate app identities preserve package updates and use distinct launcher icons',()=>{
  const hashes=new Set();

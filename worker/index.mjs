@@ -8,7 +8,7 @@ import {mailReady,validMailbox} from '../server/core/gmail.js';
 import {isIP} from 'node:net';
 import {withDatabase,limiter} from './db.mjs';
 
-const version='1.35.0';
+const version='1.36.1';
 const baseHeaders={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff',
   'Referrer-Policy':'strict-origin-when-cross-origin','X-Frame-Options':'DENY',
   'Strict-Transport-Security':'max-age=31536000','Content-Security-Policy':"default-src 'none'; frame-ancestors 'none'"};
@@ -22,7 +22,7 @@ function incoming(request,url,ip){
 }
 
 // Preserve session cookies, status and binary downloads from the shared Node handlers.
-export async function handle(request,db,ip,rate=limiter(db)){
+export async function handle(request,db,ip,rate=limiter(db),airPython=null){
   const url=new URL(request.url),path=decodeURIComponent(url.pathname),method=request.method;
   const req=incoming(request,url,ip);
   const headers=new Headers(baseHeaders);
@@ -40,7 +40,7 @@ export async function handle(request,db,ip,rate=limiter(db)){
     res.writeHead(200,{'Content-Type':'application/x-ndjson; charset=utf-8','Cache-Control':'no-store, no-transform','X-Accel-Buffering':'no'});
     res.end(body);return true;
   };
-  await dispatch({db,storage:null,req,res,send,sendStream,path,url,method,rate,clientIP:ip});
+  await dispatch({db,storage:null,req,res,send,sendStream,path,url,method,rate,clientIP:ip,airPython});
   return response||json({error:'Endpoint not found'},404);
 }
 
@@ -95,7 +95,7 @@ export async function serve(request,env,open=withDatabase){
       });
     }
     if(deploymentSetting(env,'API_ENABLED')!=='true'||!mailReady()||!/^[a-f0-9]{64}$/.test(deploymentSetting(process.env,'PROXY_SECRET')||''))return json({error:'API not enabled'},503);
-    return await open(env,db=>handle(request,db,proxy||ip));
+    return await open(env,db=>handle(request,db,proxy||ip,limiter(db),env.AIR_PYTHON));
   }catch(e){
     if(e.status>=400&&e.status<=499)return json({error:e.message},e.status);
     console.error('VEYLQON API failure',/^[0-9A-Z_]{3,24}$/.test(e.code||'')?e.code:'internal');

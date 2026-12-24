@@ -63,9 +63,9 @@ function parseStep(part,{last=false}={}){
  const health=healthReview(raw);
  if(health)return {kind:'health',scope:'health',handoff:true,label:health.label,detail:'Open Health for review. AIR does not change the workout.',review:health.review};
  const command=parsePhoneCommand(raw);
- if(command&&['alarm','timer','launch','media','musicSearch'].includes(command.type)){
+ if(command&&['alarm','timer','launch','media','musicSearch','volume','website','mapSearch'].includes(command.type)){
   const preview=phoneCommandPreview(command);
-  return {kind:'device',scope:scopeForPhoneCommand(command),handoff:command.type!=='media',label:preview.title,detail:(command.type==='media'?'Request '+command.action+' from Android media player':preview.detail)+(command.type!=='media'?' · Android handoff; completion not verified':' · Delivery requested, not verified'),command};
+  return {kind:'device',scope:scopeForPhoneCommand(command),handoff:!['media','volume'].includes(command.type),label:preview.title,detail:(command.type==='media'?'Request '+command.action+' from Android media player':preview.detail)+(!['media','volume'].includes(command.type)?' · Android handoff; completion not verified':command.type==='volume'?' · Actual volume read back':' · Delivery requested, not verified'),command};
  }
  return invalid('This workflow contains an unsupported or ambiguous action. Nothing was executed.');
 }
@@ -76,7 +76,7 @@ export function buildActionPlan(raw){
  // An ordinary message's body may contain "then"; keep its entire private
  // payload in the existing separate review instead of interpreting it.
  if(!prefix&&payload.test(text))return null;
- if(!prefix&&['musicSearch','webSearch'].includes(parsePhoneCommand(text)?.type))return null;
+ if(!prefix&&['musicSearch','webSearch','mapSearch','website'].includes(parsePhoneCommand(text)?.type))return null;
  const content=prefix?text.slice(prefix[0].length):text;
  // A plain 'and' in an unquoted single task title belongs to that title.
  if(!prefix&&titlePattern.test(content)&&!/\bthen\b|;/i.test(content)&&!content.includes('"'))return null;
@@ -97,7 +97,7 @@ export function buildActionPlan(raw){
 // Strict typed data mapping only. Never use naturalRequest/parsePhoneCommand
 // on model text. The minted plan still requires separate exact review.
 export function buildSuggestedActionPlan(draft,{modelConsent=false}={}){
- if(modelConsent!==true)return invalid('Confirm the online workflow draft request first.');
+ if(modelConsent!==true)return invalid('Confirm the model workflow draft request first.');
  let checked;
  try{checked=validateSuggestedDraft(draft)}catch{return invalid('The model suggestion was not a safe supported workflow. Nothing was executed.')}
  if(checked.kind!=='draft')return invalid('No executable workflow was proposed.');
@@ -113,15 +113,15 @@ export function buildSuggestedActionPlan(draft,{modelConsent=false}={}){
   }
   // Canonical schema has already rejected all unsupported commands and extra
   // properties; use only explicit typed fields, never a model-provided label.
-  const command=s.kind==='alarm'?{type:'alarm',hour:s.hour,minute:s.minute}:s.kind==='timer'?{type:'timer',seconds:s.seconds}:s.kind==='launch'?{type:'launch',app:s.app}:s.kind==='musicSearch'?{type:'musicSearch',query:s.query,player:s.player}:{type:'media',action:s.action};
+  const command=s.kind==='alarm'?{type:'alarm',hour:s.hour,minute:s.minute}:s.kind==='timer'?{type:'timer',seconds:s.seconds}:s.kind==='launch'?{type:'launch',app:s.app}:s.kind==='musicSearch'?{type:'musicSearch',query:s.query,player:s.player}:s.kind==='volume'?{type:'volume',percent:s.percent}:{type:'media',action:s.action};
   const preview=phoneCommandPreview(command);
-  return freezeStep({kind:'device',scope:scopeForPhoneCommand(command),handoff:command.type!=='media',label:preview.title,detail:(command.type==='media'?'Request '+command.action+' from Android media player':preview.detail)+(command.type!=='media'?' · Android handoff; completion not verified':' · Delivery requested, not verified'),command});
+  return freezeStep({kind:'device',scope:scopeForPhoneCommand(command),handoff:!['media','volume'].includes(command.type),label:preview.title,detail:(command.type==='media'?'Request '+command.action+' from Android media player':preview.detail)+(!['media','volume'].includes(command.type)?' · Android handoff; completion not verified':command.type==='volume'?' · Actual volume read back':' · Delivery requested, not verified'),command});
  });
  const plan=Object.freeze({source:'model-suggestion',steps:Object.freeze(steps)});
  issued.add(plan);return {plan};
 }
 export const actionPlanPreview=plan=>issued.has(plan)?plan.steps.map((s,i)=>(i+1)+'. '+s.label+'\n'+s.detail).join('\n\n'):'';
-const readable=Object.freeze({lifeRead:'Life OS read',lifeWrite:'Life OS task creation',health:'Health connection',alarm:'Alarms and timers',media:'Music controls',launch:'Open named apps'});
+const readable=Object.freeze({lifeRead:'Life OS read',lifeWrite:'Life OS task creation',health:'Health connection',alarm:'Alarms and timers',media:'Music controls',launch:'Open named apps',volume:'Media volume',browser:'Web and Maps handoffs'});
 export async function checkActionPlan(plan,{live,hasScope}={}){
  if(!issued.has(plan)||consumed.has(plan))return {ok:false,message:'This workflow is no longer available. Make a fresh request.'};
  if(typeof live!=='function'||typeof hasScope!=='function'||!live())return {ok:false,message:'Workflow cancelled or account changed.'};

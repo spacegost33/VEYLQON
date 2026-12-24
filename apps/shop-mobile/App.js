@@ -1,3 +1,4 @@
+import {openAIR} from '../shared/air-client';
 import React,{useEffect,useRef,useState} from 'react';
 import {ActivityIndicator,Alert,Image,Linking,Modal,Pressable,ScrollView,StatusBar,StyleSheet,Text,TextInput,View} from 'react-native';
 import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context';
@@ -82,7 +83,7 @@ function Workspace({session,onSignOut,onExpired}){
  function navigate(next){setTab(next);setMessage('');if(next==='Seller')perform(async()=>{await load();const list=await api('/api/store/digital-files');if(mounted.current)setFiles(list);});}
  function savedView(type){return saved.filter(x=>x.kind===type).map(r=>{const item=catalog.find(x=>x.id===r.listing&&marketVisible(x));return <Panel key={r.id}><Heading>{item?.title||r.title}</Heading><Sub>{item?fulfillmentLabel(item)+' · '+money(item.price):'Listing unavailable'}</Sub><View style={styles.row}><Button title="Remove" secondary disabled={busy} onPress={()=>remove(r)}/>{item?<Button title="Details" secondary onPress={()=>setSelected(item)}/>:null}{type==='ns.cart'&&freeDigital(item,session.user.id)?<Button title="Get free digital item" disabled={busy} onPress={()=>download(item,r)}/>:null}</View></Panel>;});}
  function submitListing(item,factory){return perform(async()=>{await api('/api/store/listings'+(item?'/'+item.id:''),item?'PATCH':'POST',factory());await load();setEditing(null);setMessage('Product saved.');});}
- return <SafeAreaView style={styles.screen}><StatusBar barStyle="dark-content"/><View style={styles.header}><View style={{flex:1}}><Text style={styles.brand}>VEYLQON SHOP</Text><Text style={styles.headerTitle}>{tab}</Text></View><Image source={require('./assets/icon.png')} style={styles.headerIcon}/></View>
+ return <SafeAreaView style={styles.screen}><StatusBar barStyle="dark-content"/><View style={styles.header}><View style={{flex:1}}><Text style={styles.brand}>VEYLQON SHOP</Text><Text style={styles.headerTitle}>{tab}</Text></View><Pressable accessibilityRole="button" accessibilityLabel="Open central AIR" onPress={openAIR}><Image source={require('../air-mobile/assets/icon.png')} style={styles.headerIcon}/></Pressable><Image source={require('./assets/icon.png')} style={styles.headerIcon}/></View>
  <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
  {busy?<ActivityIndicator color={C.green}/>:null}{message?<Notice>{message}</Notice>:null}
  {tab==='Discover'?<>

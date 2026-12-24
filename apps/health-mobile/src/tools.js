@@ -22,7 +22,7 @@ function B({children,go,primary,danger,hold,disabled}){
 }
 const chips=(options,v,set)=><View style={row}>{options.map(x=><B key={x} primary={x===v} go={()=>set(x)}>{x}</B>)}</View>;
 const field=(label,value,set,multi=false)=><View key={label}><T c={muted()}>{label}</T><TextInput multiline={multi} value={value||''} onChangeText={set} style={{padding:11,borderBottomWidth:1,borderColor:mineralPaint("#266269","border"),fontSize:17,color:white()}}/></View>;
-export function LinkCard({link,cancel,go}){return <Modal transparent onRequestClose={cancel}><View style={{flex:1,justifyContent:'flex-end',backgroundColor:'#000A'}}><View style={panel()}><T n={23}>Open {link.id?'shared activity':titles[link.page]||link.page}?</T><T>Access uses your signed-in account.</T><B primary go={go}>Open</B><B go={cancel}>Cancel</B></View></View></Modal>}
+export function LinkCard({link,cancel,go}){return <Modal transparent onRequestClose={cancel}><View style={{flex:1,justifyContent:'flex-end',backgroundColor:'#000A'}}><View style={panel()}><T n={23}>Open {link.id?'shared activity':(link.page==='HealthHome'?'Health':titles[link.page])||link.page}?</T><T>Access uses your signed-in account.</T><B primary go={go}>Open</B><B go={cancel}>Cancel</B></View></View></Modal>}
 const date=d=>d.toISOString().slice(0,10);
 export function Tools(props){
  const {tab,nav,token,user}=props;

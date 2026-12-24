@@ -23,7 +23,7 @@ test('standalone plugin registers bounded phone controls with no accessibility s
    assert.throws(()=>plugin({android:{package:'com.novax.health'}}),/standalone/);
    plugin({android:{package:'com.veylqon.air'}});
    plugin({android:{package:'com.veylqon.air'}});
-   assert.deepEqual([...new Set(permissions)],['com.android.alarm.permission.SET_ALARM']);
+   assert.deepEqual([...new Set(permissions)],['com.android.alarm.permission.SET_ALARM','android.permission.MODIFY_AUDIO_SETTINGS']);
    assert.doesNotMatch(JSON.stringify(manifest),/BIND_ACCESSIBILITY_SERVICE|android.accessibilityservice.AccessibilityService|AirExplicitScrollService/);
    assert.equal(manifest.manifest.queries[0].package.length,10);
    assert.equal((main.contents.match(/add\(AirPhoneControlsPackage\(\)\)/g)||[]).length,1);

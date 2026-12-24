@@ -46,7 +46,7 @@ test('private notification branch precedes workflow and cloud model request',()=
  const branch=app.indexOf('if(notificationRequest){');
  assert.ok(branch>0 && branch<app.indexOf('let modelText=fullRaw'));
  assert.match(app,/notificationRequest\?'Notification request \(private draft\)'/);
- assert.match(app,/if\(!notificationRequest&&!inboxIntent&&!researchIntent&&localAgentTool/);
+ assert.match(app,/if\(!privateNote&&!notificationRequest&&!inboxIntent&&!researchIntent&&localAgentTool/);
 });
 test('notification assistant JSX compiles, rather than only matching source text',async()=>{
  const {createRequire}=await import('node:module');

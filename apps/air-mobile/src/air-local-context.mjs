@@ -68,16 +68,18 @@ export function deviceStatusRequest(raw){
  const text=clean(raw);
  if(/^(?:(?:what(?: is|'s) (?:my |the |my phone's )?)?(?:battery(?: level| percentage| status)?|phone battery(?: level)?)|how much battery (?:do i have|is left)|is my phone charging|check (?:the |my )?battery)$/.test(text))return 'battery';
  if(/^(?:(?:what(?: is|'s)|check|tell me) (?:my |the )?(?:music|media) volume(?: level| percentage)?|how loud is (?:my |the )?(?:music|media) volume)$/.test(text))return 'mediaVolume';
+ if(/^(?:check (?:my |the )?(?:phone )?(?:storage|memory|ram)|how much (?:free )?(?:storage|memory|ram) (?:is left|do i have)|what is my (?:phone )?(?:storage|memory|ram))$/.test(text))return text.includes('storage')?'storage':'memory';
  return null;
 }
 // Bridge returns bounded typed status data; do not forward it to the model.
 export async function readDeviceStatus(module,kind,account){
- if(typeof account!=='string'||!/^https:\/\/[a-z0-9.-]+(?::\d+)?\|[A-Za-z0-9_-]{1,160}$/i.test(account)||!['battery','mediaVolume'].includes(kind))throw Error('Invalid device status request.');
+ if(typeof account!=='string'||!/^https:\/\/[a-z0-9.-]+(?::\d+)?\|[A-Za-z0-9_-]{1,160}$/i.test(account)||!['battery','mediaVolume','memory','storage'].includes(kind))throw Error('Invalid device status request.');
  if(!module?.getPermissions||!module?.getDeviceStatus)throw Error('Device status requires the updated Android app.');
  const allowed=await module.getPermissions();
  if(allowed?.deviceStatus!==true)throw Error('Enable the separate device status permission in AIR settings.');
  const data=await module.getDeviceStatus(account,kind);
  if(kind==='battery'&&data&&Number.isInteger(data.percent)&&data.percent>=0&&data.percent<=100&&['charging','full','discharging','not charging','unknown'].includes(data.status))return 'Battery is at '+data.percent+' percent'+(data.status==='unknown'?'. Charging status is unknown.':', '+data.status+'.');
  if(kind==='mediaVolume'&&data&&Number.isInteger(data.max)&&data.max>0&&data.max<=200&&Number.isInteger(data.level)&&data.level>=0&&data.level<=data.max)return 'Media volume is '+data.level+' out of '+data.max+' ('+Math.round(100*data.level/data.max)+' percent).';
+ if(['memory','storage'].includes(kind)&&data&&Number.isSafeInteger(data.freeBytes)&&Number.isSafeInteger(data.totalBytes)&&data.totalBytes>0&&data.freeBytes>=0&&data.freeBytes<=data.totalBytes)return (data.freeBytes/1073741824).toFixed(1)+' GiB of '+(data.totalBytes/1073741824).toFixed(1)+' GiB '+(kind==='memory'?'RAM':'internal storage')+' available.';
  throw Error('Android returned an unavailable device status.');
 }

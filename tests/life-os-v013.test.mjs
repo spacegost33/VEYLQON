@@ -4,9 +4,9 @@ import {readFileSync} from 'node:fs';
 const source=readFileSync(new URL('../apps/life-os-mobile/App.js',import.meta.url),'utf8');
 const app=JSON.parse(readFileSync(new URL('../apps/life-os-mobile/app.json',import.meta.url)));
 const pkg=JSON.parse(readFileSync(new URL('../apps/life-os-mobile/package.json',import.meta.url)));
-test('VEYLQON Life OS v1.33.4 retains package identity and increments Android code',()=>{
- assert.equal(app.expo.version,'1.33.4');assert.equal(pkg.version,'1.33.4');
- assert.equal(app.expo.android.versionCode,7);assert.equal(app.expo.android.package,'com.novax.lifeos');
+test('VEYLQON Life OS v1.36.1 retains package identity and increments Android code',()=>{
+ assert.equal(app.expo.version,'1.36.1');assert.equal(pkg.version,'1.36.1');
+ assert.equal(app.expo.android.versionCode,10);assert.equal(app.expo.android.package,'com.novax.lifeos');
 });
 test('Chronos handles empty and invalid date filters without constructing an invalid month',()=>{
  assert.match(source,/parseDay\(selected\)\|\|new Date\(\)/);
@@ -28,5 +28,5 @@ test('native directory exposes released apps and active Shop/Learn only',async()
  assert.deepEqual(visibleServices({},'ready'),['learn','store']);
  assert.equal(serviceLabel('ai'),'VEYLQON AIR');
  assert.equal(serviceLabel('store'),'VEYLQON Shop');
- assert.match(source,/veylqonair:\/\//);
+ assert.match(source,/const openAir=openAIR/);
 });

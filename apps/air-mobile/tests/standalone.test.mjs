@@ -27,3 +27,12 @@ test('wake and preference identities isolate signed-in accounts and origins; gue
  assert.notEqual(preferenceStorageKey(origin,'user-A'),preferenceStorageKey(origin,'user-B'));
  assert.match(preferenceStorageKey(origin,'user-A'),/^[a-zA-Z0-9._-]+$/);
 });
+
+import {tacticalActionReply} from '../src/standalone-model.mjs';
+
+test('AIR tactical wording distinguishes an Android request from verified local result',()=>{
+ assert.equal(tacticalActionReply('Requested a Clock timer for 60 seconds.'),'Copy, sir. Requested a Clock timer for 60 seconds.');
+ assert.equal(tacticalActionReply('Media volume confirmed at 40 percent.'),'Affirmative, sir. Media volume confirmed at 40 percent.');
+ assert.equal(tacticalActionReply('Android could not open that website.'),'Negative, sir. Android could not open that website.');
+ assert.equal(tacticalActionReply('84'),'84');
+});

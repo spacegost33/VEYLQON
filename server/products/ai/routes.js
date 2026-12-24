@@ -3,6 +3,7 @@ import { assert } from '../../core/util.js';
 import { interpretAir } from './air-intent.js';
 import { draftLifeAction } from './life-agent.js';
 import {veylqonModelConfig,veylqonAgentModelConfig,cloudRequestOptions} from './veylqon-provider.js';
+import {pythonAirSelected,pythonAirAvailable} from './air-python-binding.js';
 import {builtInAirComplete} from './air-built-in.js';
 import {airAnswerStream} from './air-answer-stream.js';
 import {airAgent,airAgentTasks,airAgentExecute} from './air-agent.js';
@@ -18,16 +19,16 @@ function configFor(provider) {
     return key&&model?{endpoint,key,model}:null;
 }
 const knownProvider=id=>typeof id==='string'&&(id==='veylqon'||Object.hasOwn(providers,id));
-export function configuration() { const first=veylqonModelConfig();return [{id:'veylqon',available:true,chatAvailable:!!first,streamAvailable:!!first,model:first?.model||AIR_MODEL_VERSION}, ...Object.entries(providers).map(([id, [prefix]]) => ({ id, available: !!process.env[`${prefix}_API_KEY`] && !!process.env[`${prefix}_MODEL`], model: process.env[`${prefix}_MODEL`] || '' }))]; }
+export function configuration(ctx) { const first=veylqonModelConfig();return [{id:'veylqon',available:true,chatAvailable:!!first,streamAvailable:pythonAirSelected()?pythonAirAvailable(ctx):!!first,model:first?.model||AIR_MODEL_VERSION}, ...Object.entries(providers).map(([id, [prefix]]) => ({ id, available: !!process.env[`${prefix}_API_KEY`] && !!process.env[`${prefix}_MODEL`], model: process.env[`${prefix}_MODEL`] || '' }))]; }
 export default async function ai(ctx) {
     const { path, method, body, send } = ctx;
     if (path === '/api/ai/providers' && method === 'GET')
-        return send(configuration());
+        return send(configuration(ctx));
     if (path === '/api/ai/life-draft' && method === 'POST')
         return send(await draftLifeAction(ctx, completeChat));
     if (path === '/api/ai/air-research' && method === 'POST')return send(await airResearch(ctx));
     if (path === '/api/ai/air-agent/tasks' && method === 'GET')return airAgentTasks(ctx);
-    if (path === '/api/ai/air-agent/status' && method === 'GET')return send({configured:!!veylqonAgentModelConfig()});
+    if (path === '/api/ai/air-agent/status' && method === 'GET')return send({configured:pythonAirSelected()?pythonAirAvailable(ctx):!!veylqonAgentModelConfig()});
     if (path === '/api/ai/air-agent/plan' && method === 'POST')return send(await airPlanDraft(ctx));
     if (path === '/api/ai/air-agent/execute' && method === 'POST')return send(await airAgentExecute(ctx));
     if (path === '/api/ai/air-agent' && method === 'POST')return airAgent(ctx);

@@ -11,6 +11,8 @@ import * as agentTools from '../src/agent-tools.mjs';
 import * as actionPlan from '../src/air-action-plan.mjs';
 import * as planSchema from '../src/air-plan-schema.mjs';
 import * as phoneControls from '../src/phone-controls.mjs';
+import * as routing from '../src/air-auto-routing.mjs';
+import * as privateMemory from '../src/air-memory.mjs';
 import * as localContext from '../src/air-local-context.mjs';
 import {researchRequest} from '../src/air-research.mjs';
 import {notificationIntent} from '../src/air-notification-intent.mjs';
@@ -18,9 +20,9 @@ const req=createRequire(import.meta.url),babel=req('@babel/core');
 const origin='https://veylqon.example';
 const session=(verified=true)=>({origin,token:'A'.repeat(43),expires:new Date(Date.now()+60000).toISOString(),user:{id:'owner-1',email:'owner@example.test',emailRequired:true,emailVerified:verified}});
 
-function fixture({cached=null,restored=cached,restoreError=null,offlineModelEnabled=false,offlineText=false,localAnswer=async()=>null,signInResult=session(),rejectLogin=false,cloud=false,cloudContext=false,agent=false,pythonExecution=false,executePython=async()=>{throw Error("unexpected execution")},lifeRead=false,lifeWrite=false,health=false,confirm=true,agentHost=async()=>{throw Error("not configured")},modelDraft=async()=>{throw Error('not configured')},taskRead=async()=>{throw Error("unexpected task read")},taskCreate=async()=>{throw Error("unexpected task write")},phonePermissions={},phoneExecute=async()=>{throw Error('unexpected phone action')},phoneStatus=async()=>{throw Error('unexpected phone status')},researchLookup=async()=>{throw Error('unexpected public lookup')},releaseUpdate=null,host=async()=>{throw Error('not configured')}}={}){
+function fixture({cached=null,restored=cached,restoreError=null,offlineModelEnabled=false,offlineText=false,deviceOffline=false,autoPrepare=false,network=()=>null,modelStatus=async()=>({installed:true}),autoDownload=async()=>true,localAnswer=async()=>null,localWorkflow=async()=>null,signInResult=session(),rejectLogin=false,cloud=false,cloudContext=false,agent=false,pythonExecution=false,executePython=async()=>{throw Error("unexpected execution")},lifeRead=false,lifeWrite=false,health=false,confirm=true,agentHost=async()=>{throw Error("not configured")},modelDraft=async()=>{throw Error('not configured')},taskRead=async()=>{throw Error("unexpected task read")},taskCreate=async()=>{throw Error("unexpected task write")},phonePermissions={},phoneExecute=async()=>{throw Error('unexpected phone action')},phoneStatus=async()=>{throw Error('unexpected phone status')},researchLookup=async()=>{throw Error('unexpected public lookup')},releaseUpdate=null,host=async()=>{throw Error('not configured')}}={}){
  let cursor=0,dirty=true,effects=[],tree,appChange;const slots=[],events=[],saved=new Map();
- if(cached){saved.set('veylqon-air-login-v1',JSON.stringify(cached));saved.set(model.preferenceStorageKey(origin,cached.user.id),JSON.stringify({setupComplete:true,cloud,cloudContext,agent,offlineModel:offlineModelEnabled,offlineText,pythonExecution,lifeRead,lifeWrite,health}))}
+ if(cached){saved.set('veylqon-air-login-v1',JSON.stringify(cached));saved.set(model.preferenceStorageKey(origin,cached.user.id),JSON.stringify({setupComplete:true,cloud,cloudContext,agent,offlineModel:offlineModelEnabled,offlineText,deviceOffline,autoPrepare,pythonExecution,lifeRead,lifeWrite,health}))}
  const react={
   createElement(type,props,...children){return {type,props:{...(props||{}),children}}},
   useState(initial){const i=cursor++;if(!(i in slots))slots[i]=typeof initial==='function'?initial():initial;return [slots[i],value=>{const next=typeof value==='function'?value(slots[i]):value;if(!Object.is(next,slots[i])){slots[i]=next;dirty=true}}]},
@@ -29,9 +31,9 @@ function fixture({cached=null,restored=cached,restoreError=null,offlineModelEnab
   useCallback(fn,deps){const i=cursor++,old=slots[i];if(!old||deps.some((x,j)=>!Object.is(x,old.deps[j]))||deps.length!==old.deps.length)slots[i]={deps,fn};return slots[i].fn}
  };
  const bridge={setAuthenticatedAccount:async(key,expiry)=>{events.push(['auth',key]);if(key)assert.ok(expiry>Date.now());return true},diagnostics:async()=>({mode:'background',phase:'off',ownerTest:false,microphone:true,notifications:true}),preference:async()=> 'background',status:async()=> 'off',start:async(key)=>{events.push(['start',key]);return true},speakReply:async(_account,text)=>{events.push(['speak',text]);return true},stopReply:async()=>true,sleepConversation:async()=>true,openHealthReviewForAccount:async(key,review)=>{events.push(['health',key,review]);return true}};
- const rn={Alert:{alert:(title,detail,buttons)=>{events.push(['confirm',title,detail]);buttons[(typeof confirm==='function'?confirm(title,detail):confirm)?1:0].onPress()}},Share:{share:async data=>events.push(['share',data])},AppState:{currentState:'active',addEventListener:(_event,fn)=>{appChange=fn;return {remove(){}}}},NativeModules:{AirWake:bridge,AirPhoneControls:{getPermissions:async()=>phonePermissions,execute:phoneExecute,getDeviceStatus:phoneStatus}},NativeEventEmitter:class{addListener(){return {remove(){}}}},Linking:{getInitialURL:async()=>null,addEventListener:()=>({remove(){}})},StyleSheet:{create:x=>x},Platform:{Version:33}};
+ const rn={Alert:{alert:(title,detail,buttons)=>{events.push(['confirm',title,detail]);buttons[(typeof confirm==='function'?confirm(title,detail):confirm)?1:0].onPress()}},Share:{share:async data=>events.push(['share',data])},AppState:{currentState:'active',addEventListener:(_event,fn)=>{appChange=fn;return {remove(){}}}},NativeModules:{AirWake:bridge,AirLocalModel:{networkStatus:async()=>network()},AirPhoneControls:{getPermissions:async()=>phonePermissions,execute:phoneExecute,getDeviceStatus:phoneStatus}},NativeEventEmitter:class{addListener(){return {remove(){}}}},Linking:{getInitialURL:async()=>null,addEventListener:()=>({remove(){}})},StyleSheet:{create:x=>x},Platform:{Version:33}};
  for(const tag of ['View','Text','Pressable','TextInput','ScrollView','Modal','Switch'])rn[tag]=tag;
- const modules={react,'./src/air-notification-intent.mjs':{notificationIntent},'./src/air-notifications':{default:'AirNotifications',__esModule:true},'./src/air-offline-model.mjs':offlineModel,'./src/air-offline-runtime':{optionalLocalAnswer:localAnswer},'./src/air-offline-ui':{OfflineModelPanel:'OfflineModelPanel',OfflineTextPanel:'OfflineTextPanel'},'./src/air-local-context.mjs':localContext,'./src/air-research.mjs':{researchRequest,lookupPublicReference:researchLookup},'./src/air-natural.mjs':natural,'./src/air-action-plan.mjs':actionPlan,'./src/air-plan-schema.mjs':planSchema,'./src/air-plan-client.mjs':{requestWorkflowDraft:modelDraft},'./src/use-air-update':{useAirUpdate:()=>({installed:'1.33.3',update:releaseUpdate,status:'ready',refresh:()=>{}})},'react-native':rn,'react-native-safe-area-context':{SafeAreaProvider:'Provider',SafeAreaView:'Safe'},'expo-secure-store':{getItemAsync:async k=>saved.get(k),setItemAsync:async(k,v)=>saved.set(k,v),deleteItemAsync:async k=>saved.delete(k)},'expo/fetch':{fetch:async()=>{}},'../health-mobile/src/air-language.mjs':{airLanguages:{en:'en-IN'},detectAirLanguage:()=> 'en',localAirTime:()=>false,airTime:()=> 'Time from phone'},'../health-mobile/src/air-conversation.mjs':{localAirConversation:()=>null},'../health-mobile/src/air-stream.mjs':{streamAirAnswer:host},'../health-mobile/src/air-context.mjs':contextMemory,'./src/phone-controls.mjs':phoneControls,'./src/api':{origin,airSignIn:async()=>{if(rejectLogin)throw Error('Invalid login');return signInResult},airRestoreSession:async value=>{if(restoreError)throw restoreError;return value?restored:null},airDisconnect:async()=>true,airSendVerification:async()=>true,airVerifyCode:async()=>true},'./src/veylqon-message.mjs':{createVeylqonMessenger:()=>({}),isVeylqonMessageIntent:()=>false},'./src/Silk':{default:'Silk',__esModule:true},'./src/air-document-workspace':{default:'AirDocumentWorkspace',__esModule:true},'../health-mobile/src/owner-voice-settings':{default:'Owner',__esModule:true,setOwnerVoiceAccount:async()=>{}},'./src/standalone-model.mjs':model,'./src/auth-session.mjs':auth,'./src/agent-tools.mjs':agentTools,'./src/agent-client.mjs':{streamAirAgent:agentHost,agentAvailability:async()=>false,readPendingLifeTasks:taskRead,createReviewedLifeTask:taskCreate,executeReviewedPythonDraft:executePython}};
+ const modules={react,'./src/air-auto-routing.mjs':routing,'./src/air-memory.mjs':privateMemory,'./src/air-notification-intent.mjs':{notificationIntent},'./src/air-notifications':{default:'AirNotifications',__esModule:true},'./src/air-offline-model.mjs':offlineModel,'./src/air-offline-runtime':{optionalLocalAnswer:localAnswer,optionalLocalWorkflow:localWorkflow,offlineModelStatus:modelStatus,downloadOfflineModel:autoDownload},'./src/air-offline-ui':{OfflineModelPanel:'OfflineModelPanel',OfflineTextPanel:'OfflineTextPanel'},'./src/air-local-context.mjs':localContext,'./src/air-research.mjs':{researchRequest,lookupPublicReference:researchLookup},'./src/air-natural.mjs':natural,'./src/air-action-plan.mjs':actionPlan,'./src/air-plan-schema.mjs':planSchema,'./src/air-plan-client.mjs':{requestWorkflowDraft:modelDraft},'./src/use-air-update':{useAirUpdate:()=>({installed:'1.33.3',update:releaseUpdate,status:'ready',refresh:()=>{}})},'react-native':rn,'react-native-safe-area-context':{SafeAreaProvider:'Provider',SafeAreaView:'Safe'},'expo-secure-store':{getItemAsync:async k=>saved.get(k),setItemAsync:async(k,v)=>saved.set(k,v),deleteItemAsync:async k=>saved.delete(k)},'expo/fetch':{fetch:async()=>{}},'../health-mobile/src/air-language.mjs':{airLanguages:{en:'en-IN'},detectAirLanguage:()=> 'en',localAirTime:()=>false,airTime:()=> 'Time from phone'},'../health-mobile/src/air-conversation.mjs':{localAirConversation:()=>null},'../health-mobile/src/air-stream.mjs':{streamAirAnswer:host},'../health-mobile/src/air-context.mjs':contextMemory,'./src/phone-controls.mjs':phoneControls,'./src/api':{origin,airSignIn:async()=>{if(rejectLogin)throw Error('Invalid login');return signInResult},airRestoreSession:async value=>{if(restoreError)throw restoreError;return value?restored:null},airDisconnect:async()=>true,airSendVerification:async()=>true,airVerifyCode:async()=>true},'./src/veylqon-message.mjs':{createVeylqonMessenger:()=>({}),isVeylqonMessageIntent:()=>false},'./src/Silk':{default:'Silk',__esModule:true},'./src/air-document-workspace':{default:'AirDocumentWorkspace',__esModule:true},'../health-mobile/src/owner-voice-settings':{default:'Owner',__esModule:true,setOwnerVoiceAccount:async()=>{}},'./src/standalone-model.mjs':model,'./src/auth-session.mjs':auth,'./src/agent-tools.mjs':agentTools,'./src/agent-client.mjs':{streamAirAgent:agentHost,agentAvailability:async()=>false,readPendingLifeTasks:taskRead,createReviewedLifeTask:taskCreate,executeReviewedPythonDraft:executePython}};
  const raw=fs.readFileSync(new URL('../App.js',import.meta.url),'utf8').replace('function AIR(){','export function AIR(){');
  const compiled=babel.transformSync(raw,{babelrc:false,configFile:false,plugins:[req.resolve('@babel/plugin-transform-react-jsx'),req.resolve('@babel/plugin-transform-modules-commonjs')]}).code,mod={exports:{}};
  new Function('require','module','exports','setTimeout','clearTimeout','setInterval','clearInterval',compiled)(name=>{if(!(name in modules))throw Error('Unexpected module '+name);return modules[name]},mod,mod.exports,()=>1,()=>{},()=>2,()=>{});
@@ -106,7 +108,7 @@ test('actual AIR UI routes local math without model, code only with separate con
   }
   assert.deepEqual(sent,['write Python code to sort numbers']);
   assert.ok(f.events.some(x=>x[0]==='speak'&&x[1]==='5'));
-  assert.ok(f.events.some(x=>x[0]==='speak'&&x[1]==='Working on it, sir.'));
+  assert.ok(f.events.some(x=>x[0]==='speak'&&x[1]==='Copy, sir. Stand by.'));
   assert.ok(f.btn('Share code text'));assert.match(f.visibleText(),/not executed or tested/);
   assert.ok(!f.events.some(x=>x[0]==='share'));
   await f.btn('Share code text').onPress();assert.ok(f.events.some(x=>x[0]==='share'));
@@ -336,5 +338,87 @@ test('cold offline text mode needs prior opt-in and never arms an account or voi
   const f=fixture({cached:session(),offlineText:enabled,restoreError:Object.assign(Error('Network unavailable'),{transportUnavailable:transport})});
   try{await f.flush();assert.equal(f.visibleText().includes('OfflineTextPanel'),shown);assert.deepEqual(f.events,[['auth','']]);assert.ok(!f.events.some(e=>e[0]==='start'));}
   finally{f.close()}
+ }
+});
+
+test('actual AIR UI saves, recalls and deletes private notes only after exact review',async()=>{
+ const f=fixture({cached:session(),cloud:true,host:()=>assert.fail('private note reached model')});
+ try{
+  await f.flush();f.nav('Session').onPress();await f.flush();f.btn('Type instead').onPress();await f.flush();
+  for(const text of ['remember trip as bring my ticket','recall trip','show my saved notes','forget trip','recall trip']){
+   f.inputs()[0].props.onChangeText(text);await f.flush();f.btn('Send to AIR').onPress();await f.flush();
+  }
+  const events=f.events.filter(e=>e[0]==='speak').map(e=>e[1]);
+  assert.ok(events.includes('Saved that note locally, sir.'));
+  assert.ok(events.includes('bring my ticket'));
+  assert.ok(events.some(x=>x.includes('Saved notes: trip')));
+  assert.ok(events.includes('Deleted that note, sir.'));
+  assert.equal(events.at(-1),'No note saved with that name.');
+  assert.equal(f.events.filter(e=>e[0]==='confirm'&&/local note/.test(e[1])).length,2);
+  const key=privateMemory.noteStorageKey(model.preferenceStorageKey(origin,'owner-1'));
+  assert.deepEqual(JSON.parse(f.saved.get(key)),[]);
+ }finally{f.close()}
+});
+test('actual AIR UI requires media-volume consent and does not send local device actions to model',async()=>{
+ for(const enabled of [true,false]){
+  const calls=[];
+  const f=fixture({cached:session(),cloud:true,phonePermissions:{volume:enabled},phoneExecute:async c=>{calls.push(c);return 'Media volume confirmed at 40 percent.'},host:()=>assert.fail('device command sent to model')});
+  try{
+   await f.flush();f.nav('Session').onPress();await f.flush();f.btn('Type instead').onPress();await f.flush();
+   f.inputs()[0].props.onChangeText('set media volume to forty percent');await f.flush();f.btn('Send to AIR').onPress();await f.flush();
+   assert.equal(calls.length,enabled?1:0);
+   if(enabled){assert.deepEqual(calls[0],{type:'volume',percent:40,expectedAccount:origin+'|owner-1'});assert.match(f.visibleText(),/Media volume confirmed at 40 percent/)}
+   else assert.match(f.visibleText(),/Enable volume permission/);
+  }finally{f.close()}
+ }
+});
+
+test('actual AIR UI drafts a local workflow offline, then verifies a separate execution approval',async()=>{
+ for(const executeApproved of [false,true]){
+  const localCalls=[],deviceCalls=[];
+  const f=fixture({cached:session(),cloud:false,offlineModelEnabled:true,phonePermissions:{volume:true},confirm:(title)=>!title.startsWith('Review model suggestion')||executeApproved,
+   localWorkflow:async(goal,opts)=>{localCalls.push([goal,opts.language]);return {kind:'draft',steps:[{kind:'volume',percent:30}]};},
+   phoneExecute:async c=>{deviceCalls.push(c);return 'Media volume confirmed at 30 percent.'},
+   host:()=>assert.fail('local workflow reached online model'),modelDraft:()=>assert.fail('local workflow called online draft')});
+  try{
+   await f.flush();f.nav('Session').onPress();await f.flush();f.btn('Type instead').onPress();await f.flush();
+   f.inputs()[0].props.onChangeText('plan a workflow to adjust media volume to 30 percent');await f.flush();f.btn('Send to AIR').onPress();await f.flush();
+   assert.deepEqual(localCalls,[['adjust media volume to 30 percent','en']]);
+   assert.ok(f.events.some(e=>e[0]==='confirm'&&e[1]==='Draft a workflow on this device?'));
+   assert.ok(f.events.some(e=>e[0]==='confirm'&&e[1].startsWith('Review model suggestion')));
+   assert.equal(deviceCalls.length,executeApproved?1:0);
+   if(executeApproved)assert.deepEqual(deviceCalls[0],{type:'volume',percent:30,expectedAccount:origin+'|owner-1'});
+  }finally{f.close()}
+ }
+});
+
+test('cold offline recently verified device-only lease supports permitted local commands with no cloud bearer',async()=>{
+ // Previously verified active account, separately opted into a bounded device-only lease.
+ const calls=[],f=fixture({cached:{...session(),verifiedAt:Date.now()-1000},deviceOffline:true,offlineText:true,offlineModelEnabled:true,cloud:true,agent:true,network:()=>({internet:false,wifi:false,unmetered:false}),phonePermissions:{alarm:true},phoneExecute:async c=>{calls.push(c);return 'Requested a Clock timer for 60 seconds.'},localAnswer:async()=> 'A local answer.',host:()=>assert.fail('offline cloud request')});
+ try{
+  await f.flush();assert.match(f.visibleText(),/Device-only AIR/);
+  assert.ok(f.events.some(e=>e[0]==='auth'&&e[1]===origin+'|owner-1'));
+  f.nav('Session').onPress();await f.flush();f.btn('Type instead').onPress();await f.flush();
+  f.inputs()[0].props.onChangeText('set a timer for one minute');await f.flush();f.btn('Send to AIR').onPress();await f.flush();
+  assert.equal(calls.length,1);assert.equal(calls[0].seconds,60);
+  f.inputs()[0].props.onChangeText('explain what a tree is');await f.flush();f.btn('Send to AIR').onPress();await f.flush();
+  assert.match(f.visibleText(),/A local answer/);
+ }finally{f.close()}
+});
+test('verified app switches from cloud to local immediately after connection is lost',async()=>{
+ let internet=true;const cloudCalls=[],localCalls=[];
+ const f=fixture({cached:session(),cloud:true,offlineModelEnabled:true,network:()=>({internet,wifi:internet,unmetered:internet}),host:async o=>{cloudCalls.push(o.text);o.onDelta('Cloud answer.','Cloud answer.');return {reply:'Cloud answer.',language:'en'}},localAnswer:async q=>{localCalls.push(q);return 'Local answer.';}});
+ try{
+  await f.flush();f.nav('Session').onPress();await f.flush();f.btn('Type instead').onPress();await f.flush();
+  f.inputs()[0].props.onChangeText('explain stars');await f.flush();f.btn('Send to AIR').onPress();await f.flush();
+  internet=false;
+  f.inputs()[0].props.onChangeText('explain rain');await f.flush();f.btn('Send to AIR').onPress();await f.flush();
+  assert.deepEqual(cloudCalls,['explain stars']);assert.deepEqual(localCalls,['explain rain']);
+ }finally{f.close()}
+});
+test('automatic model setup runs only with stored opt-in and unmetered Wi-Fi',async()=>{
+ for(const wifi of [true,false]){
+  const calls=[],f=fixture({cached:session(),autoPrepare:true,offlineModelEnabled:true,network:()=>({internet:true,wifi,unmetered:wifi}),modelStatus:async()=>({installed:false,busy:false}),autoDownload:async opts=>{calls.push(opts);return true}});
+  try{await f.flush();assert.equal(calls.length,wifi?1:0);if(wifi){assert.equal(calls[0].confirmed,true);assert.equal(calls[0].wifiOnly,true)}}finally{f.close()}
  }
 });

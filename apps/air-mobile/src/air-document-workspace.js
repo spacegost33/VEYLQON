@@ -5,10 +5,10 @@ import {sourceForWorkspace,workspaceRequest,reviewMiddleDiff,validWorkspaceResul
 import {streamAirAgent,executeReviewedPythonDraft} from './agent-client.mjs';
 const native=NativeModules.AirDocumentWorkspace;
 const styles=StyleSheet.create({
- panel:{backgroundColor:'#1C2925',padding:15,borderRadius:22,gap:12,borderColor:'#34463D',borderWidth:1},
- title:{color:'#eef1e8',fontSize:17,fontWeight:'700'},hint:{color:'#c2cfc0',fontSize:13,lineHeight:19},
- input:{backgroundColor:'#101916',color:'#eef1e8',borderWidth:1,borderColor:'#718477',borderRadius:12,padding:12,minHeight:44,fontSize:15},
- button:{backgroundColor:'#D0E7C7',borderRadius:12,minHeight:44,justifyContent:'center',padding:10},label:{color:'#17241B',fontWeight:'700',textAlign:'center'},
+ panel:{backgroundColor:'#21141C',padding:15,borderRadius:22,gap:12,borderColor:'#57303C',borderWidth:1},
+ title:{color:'#FFF2F5',fontSize:17,fontWeight:'700'},hint:{color:'#D6BEC5',fontSize:13,lineHeight:19},
+ input:{backgroundColor:'#130C12',color:'#FFF2F5',borderWidth:1,borderColor:'#A65A6A',borderRadius:12,padding:12,minHeight:44,fontSize:15},
+ button:{backgroundColor:'#F06B80',borderRadius:12,minHeight:44,justifyContent:'center',padding:10},label:{color:'#200B12',fontWeight:'700',textAlign:'center'},
  error:{color:'#f5d9b5',fontSize:14,lineHeight:20}
 });
 const Button=({label,onPress,disabled=false})=><Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={[styles.button,disabled&&{opacity:.55}]}><Text style={styles.label}>{label}</Text></Pressable>;
@@ -143,7 +143,7 @@ export default function AirDocumentWorkspace({account,disabled=false,suggestedDr
   <Text style={styles.hint}>Use a selected small source file or draft. Ask for an explanation or complete replacement of this one file. No project scanning, company source access, hidden file writes, or automatic execution. Review source and remove sensitive data first.</Text>
   {!modelAccess?.token&&<Text style={styles.hint}>Enable online answers and AIR Agent in settings for model-assisted source review. The local editor works without them.</Text>}
   {!!modelAccess?.token&&<><Text style={styles.hint}>{codeSource?'Source ready for optional model review.':'Choose supported source (for example .py, .js, .ts, .html, .java; up to 4,800 characters). Obvious secret patterns and private filenames are rejected, but you must still review the text.'}</Text>
-   <TextInput accessibilityLabel="Source review request" placeholder="Explain this function or request a change" placeholderTextColor="#9cab9e" editable={!locked} multiline maxLength={1200} value={request} onChangeText={v=>{setRequest(v);setProposal(null)}} style={styles.input}/>
+   <TextInput accessibilityLabel="Source review request" placeholder="Explain this function or request a change" placeholderTextColor="#BB8D96" editable={!locked} multiline maxLength={1200} value={request} onChangeText={v=>{setRequest(v);setProposal(null)}} style={styles.input}/>
    <Button label="Review and ask for explanation" disabled={locked||!canAsk} onPress={()=>requestReview('explain')}/>
    <Button label="Review and ask for code changes" disabled={locked||!canAsk} onPress={()=>requestReview('revise')}/>
   </>}

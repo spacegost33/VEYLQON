@@ -1,0 +1,6 @@
+{
+  "name": "veylqon-air-private-python",
+  "private": true,
+  "version": "1.36.1",
+  "devDependencies": {"wrangler": "4.176.2"}
+}

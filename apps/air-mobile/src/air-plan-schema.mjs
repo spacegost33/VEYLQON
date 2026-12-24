@@ -45,6 +45,7 @@ function checkedStep(s){
  if(exact(s,['kind','seconds'])&&s.kind==='timer'&&scopeForPhoneCommand({type:'timer',seconds:s.seconds}))return {kind:s.kind,seconds:s.seconds};
  if(exact(s,['kind','app'])&&s.kind==='launch'&&typeof s.app==='string'&&PLAN_LAUNCH_APPS.includes(s.app))return {kind:s.kind,app:s.app};
  if(exact(s,['kind','query','player'])&&s.kind==='musicSearch'&&scopeForPhoneCommand({type:'musicSearch',query:s.query,player:s.player}))return {kind:s.kind,query:s.query,player:s.player};
+ if(exact(s,['kind','percent'])&&s.kind==='volume'&&scopeForPhoneCommand({type:'volume',percent:s.percent}))return {kind:s.kind,percent:s.percent};
  if(exact(s,['kind','action'])&&s.kind==='media'&&scopeForPhoneCommand({type:'media',action:s.action}))return {kind:s.kind,action:s.action};
  throw Error('Unsupported workflow suggestion');
 }

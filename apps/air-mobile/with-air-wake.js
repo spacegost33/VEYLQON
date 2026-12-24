@@ -47,7 +47,7 @@ android { packagingOptions { jniLibs { excludes += ['**/libsherpa-onnx-c-api.so'
    if(!c.modResults.contents.includes(key))throw Error('Unexpected Expo MainApplication');
    if(!c.modResults.contents.includes('add(AirWakePackage())'))c.modResults.contents=c.modResults.contents.replace(key,key+'\n          add(AirWakePackage())');
    const dir=path.join(c.modRequest.platformProjectRoot,'app/src/main/java/com/veylqon/air');fs.mkdirSync(dir,{recursive:true});
-   for(const f of ['AirWake.kt','AirWakeOverlay.kt','AirConversationWindow.kt'])fs.copyFileSync(path.join(__dirname,'native',f),path.join(dir,f));
+   for(const f of ['AirWake.kt','AirWakeOverlay.kt','AirFixedVoiceProfile.kt','AirConversationWindow.kt'])fs.copyFileSync(path.join(__dirname,'native',f),path.join(dir,f));
    const ownerSrc=path.join(__dirname,'../shared/android/owner-voice');
    const ownerDst=path.join(c.modRequest.platformProjectRoot,'app/src/main/java/com/veylqon/ownervoice');fs.mkdirSync(ownerDst,{recursive:true});
    for(const f of fs.readdirSync(ownerSrc).filter(x=>x.endsWith('.kt'))){

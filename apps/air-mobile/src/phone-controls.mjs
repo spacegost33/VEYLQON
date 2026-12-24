@@ -1,19 +1,20 @@
 // Device actions are parsed only from explicit human speech/text. Never feed
 // model-generated text or the output of another app into this command parser.
-export const PHONE_SCOPES=Object.freeze(['alarm','launch','media','message','browser']);
+export const PHONE_SCOPES=Object.freeze(['alarm','launch','media','message','browser','volume']);
 export const PHONE_SCOPE_COPY=Object.freeze({
+  volume:'Change only music/media volume when you specify a percentage.',
   alarm:'Ask Android Clock to set alarms and timers you specify.',
   launch:'Open only listed installed apps or Android settings screens when you name one.',
   media:'Request play, pause, next or previous, or ask an installed music player to search by title.',
-  browser:'Send only the explicitly requested search words to Google in your chosen browser. No page or tab reading.',
+  browser:'Send only explicitly requested search words, a public HTTPS website, or a Maps search. No screen/tab reading or location access.',
   message:'Review recipient and message, then open Android’s SMS composer. You choose whether to send.'
 });
 export const PHONE_APPS=Object.freeze({
   spotify:'Spotify',instagram:'Instagram',youtube:'YouTube','youtube music':'YouTube Music',
   whatsapp:'WhatsApp',chrome:'Chrome','veylqon health':'VEYLQON Health','veylqon life os':'VEYLQON Life OS','veylqon learn':'VEYLQON Learn','veylqon shop':'VEYLQON Shop',clock:'Clock',settings:'Settings','wifi settings':'Wi-Fi settings','bluetooth settings':'Bluetooth settings','display settings':'Display settings','sound settings':'Sound settings','battery saver settings':'Battery saver settings'
 });
-const APP_ALIAS=Object.freeze({'health':'veylqon health','veylqon':'veylqon health','life os':'veylqon life os','learn':'veylqon learn','shop':'veylqon shop','you tube':'youtube','you tube music':'youtube music','google chrome':'chrome','android settings':'settings','wi-fi settings':'wifi settings','wi fi settings':'wifi settings','battery settings':'battery saver settings'});
-const NUM=Object.freeze({zero:0,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15,sixteen:16,seventeen:17,eighteen:18,nineteen:19,twenty:20,thirty:30,forty:40,fifty:50,sixty:60,ninety:90});
+const APP_ALIAS=Object.freeze({'veyday':'veylqon life os','fitvyn':'veylqon health','skilqon':'veylqon learn','bookvyn':'veylqon shop','health':'veylqon health','veylqon':'veylqon health','life os':'veylqon life os','learn':'veylqon learn','shop':'veylqon shop','you tube':'youtube','you tube music':'youtube music','google chrome':'chrome','android settings':'settings','wi-fi settings':'wifi settings','wi fi settings':'wifi settings','battery settings':'battery saver settings'});
+const NUM=Object.freeze({hundred:100,seventy:70,eighty:80,zero:0,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15,sixteen:16,seventeen:17,eighteen:18,nineteen:19,twenty:20,thirty:30,forty:40,fifty:50,sixty:60,ninety:90});
 function asNumber(value){
   if(/^\d{1,4}$/.test(value))return Number(value);
   const pieces=value.toLowerCase().split(/[ -]+/);
@@ -58,6 +59,13 @@ function parseAlarmTime(time){
   if(h<0||h>23)return null;
   return {hour:h,minute:m};
 }
+// Explicit destination only. Reject credentials, non-HTTPS, IP literals, query
+// tokens, fragments, whitespace and control characters; never parse model text.
+export function validWebsite(raw){
+ if(typeof raw!=='string'||raw.length>240||! /^(?:https:\/\/)?(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}(?:\/[a-z0-9._~%/-]*)?$/i.test(raw)||/%(?![0-9a-f]{2})/i.test(raw)||/%(?:00|0a|0d|2f|5c)/i.test(raw))return null;
+ return /^https:\/\//i.test(raw)?'https://'+raw.slice(8):'https://'+raw;
+}
+export function validMapQuery(query){return validWebQuery(query)&&!/[#?=&]/.test(query);}
 export function parsePhoneCommand(raw){
   const original=clean(raw);
   if(!original)return null;
@@ -72,6 +80,12 @@ export function parsePhoneCommand(raw){
     return {type:'message',recipient,number,body};
   }
   const single=original.replace(/^(?:(?:can|could|would) you (?:please )?|i (?:want (?:you )?to|would like to) )/i,'').replace(/^please\s+/i,'').replace(/\s+(?:please|for me)$/i,'').trim();
+  const website=single.match(/^(?:open|visit|go to) (?:the )?website (.+)$/i);
+  if(website){const url=validWebsite(website[1]);return url?{type:'website',url}:null;}
+  const location=single.match(/^(?:show|find|search for) (.+?) (?:on|in) (?:google )?maps[.?!]?$/i)||single.match(/^(?:open (?:google )?maps and search for|search (?:google )?maps for) (.+)$/i);
+  if(location){const query=location[1].trim();return validMapQuery(query)?{type:'mapSearch',query}:null;}
+  const volume=single.match(/^(?:set|change|adjust|turn) (?:(?:the|my) )?(?:media |music )?volume to ([0-9]{1,3}|[a-z]+(?:[ -][a-z]+)?) ?(?:%|percent|per cent)$/i);
+  if(volume){const percent=asNumber(volume[1]);return Number.isInteger(percent)&&percent>=0&&percent<=100?{type:'volume',percent}:{type:'clarify',scope:'volume',message:'Tell me the desired media volume from 0 to 100 percent.'};}
   const chromeSearch=single.match(/^(?:open|launch)\s+(?:google )?chrome\s+(?:and(?: then)?|then)\s+search(?:\s+for)?\s+(.+)$/i)||single.match(/^search\s+(?:in|on)\s+(?:google )?chrome\s+for\s+(.+)$/i)||single.match(/^search(?:\s+for)?\s+(.+?)\s+(?:in|on)\s+(?:google )?chrome[.?!]?$/i);
   const webSearch=single.match(/^(?:search\s+(?:(?:the web|google)\s+)?for|google)\s+(.+)$/i);
   const search=chromeSearch||webSearch;
@@ -124,11 +138,14 @@ export function resolveAlarmFollowUp(raw,pending,{account,now=Date.now()}={}){
 export function isPhoneControlCommand(command){return typeof command==='string'?parsePhoneCommand(command)!==null:scopeForPhoneCommand(command)!==null;}
 export function scopeForPhoneCommand(c){
   if(!c||typeof c!=='object')return null;
-  if(c.type==='clarify'&&typeof c.message==='string'&&['alarm','unavailable'].includes(c.scope))return 'alarm';
+  if(c.type==='clarify'&&typeof c.message==='string'&&['alarm','unavailable','volume'].includes(c.scope))return c.scope==='volume'?'volume':'alarm';
   if(c.type==='alarm'&&Number.isInteger(c.hour)&&c.hour>=0&&c.hour<=23&&Number.isInteger(c.minute)&&c.minute>=0&&c.minute<=59)return 'alarm';
   if(c.type==='timer'&&Number.isInteger(c.seconds)&&c.seconds>=1&&c.seconds<=86400)return 'alarm';
   if(c.type==='launch'&&Object.hasOwn(PHONE_APPS,c.app))return 'launch';
   if(c.type==='media'&&['pause','play','next','previous'].includes(c.action))return 'media';
+  if(c.type==='volume'&&Number.isInteger(c.percent)&&c.percent>=0&&c.percent<=100)return 'volume';
+  if(c.type==='website'&&validWebsite(c.url)===c.url)return 'browser';
+  if(c.type==='mapSearch'&&validMapQuery(c.query))return 'browser';
   if(c.type==='webSearch'&&WEB_BROWSERS.includes(c.browser)&&validWebQuery(c.query))return 'browser';
   if(c.type==='musicSearch'&&MEDIA_PLAYERS.includes(c.player)&&validMediaQuery(c.query))return 'media';
   if(c.type==='message'&&typeof c.recipient==='string'&&c.recipient.length>=1&&c.recipient.length<=80&&typeof c.body==='string'&&c.body.trim().length>0&&c.body.length<=500&&!/[\u0000-\u001f\u007f]/u.test(c.body)&&(!c.number||normalizePhoneNumber(c.number)))return 'message';
@@ -139,6 +156,9 @@ export function phoneCommandPreview(c){
   if(c.type==='message')return {title:'Review SMS draft',detail:`To: ${c.recipient}${c.number&&c.number!==c.recipient?' ('+c.number+')':''}\nMessage: ${c.body}\nAIR will only open the draft. You send it yourself.`,requiresConfirmation:true,needsRecipient:!c.number};
   if(c.type==='alarm')return {title:'Alarm',detail:`${String(c.hour).padStart(2,'0')}:${String(c.minute).padStart(2,'0')}`,requiresConfirmation:false};
   if(c.type==='timer')return {title:'Timer',detail:`${c.seconds} seconds`,requiresConfirmation:false};
+  if(c.type==='volume')return {title:'Set media volume',detail:c.percent+' percent',requiresConfirmation:false};
+  if(c.type==='website')return {title:'Open website',detail:c.url,requiresConfirmation:false};
+  if(c.type==='mapSearch')return {title:'Find on Maps',detail:c.query,requiresConfirmation:false};
   if(c.type==='webSearch')return {title:'Search the web',detail:c.query+' · '+(c.browser==='chrome'?'Chrome':'default browser')+' · Google search',requiresConfirmation:false};
   if(c.type==='musicSearch')return {title:'Search and play music',detail:c.query+' · '+(c.player==='default'?'Android music player':PHONE_APPS[c.player]),requiresConfirmation:false};
   if(c.type==='launch')return {title:'Open app',detail:PHONE_APPS[c.app],requiresConfirmation:false};

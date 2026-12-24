@@ -31,7 +31,7 @@ import healthClubs, {healthClubsSchema,expireUnqualifiedClubs} from './products/
 import admin from './products/admin/routes.js';
 import {paymentCapabilities} from '../web/core/payment-model.js';
 
-export async function dispatch({db,storage,req,res,send,sendStream,path,url,method,rate,clientIP}) {
+export async function dispatch({db,storage,req,res,send,sendStream,path,url,method,rate,clientIP,airPython}) {
     if (path.startsWith('/api/')) {
         const pagesIP = pagesClientIP(req);
         const ip = pagesIP || clientIP || ((process.env.RENDER === 'true' || deploymentSetting(process.env,'TRUST_LAST_PROXY')==='true') ? (req.headers['x-forwarded-for'] || '').split(',').at(-1).trim() : req.socket.remoteAddress);
@@ -50,7 +50,7 @@ export async function dispatch({db,storage,req,res,send,sendStream,path,url,meth
         if (path==='/api/auth/recovery-code') await rate('recovery:'+ip, 12, 900000);
         if (path==='/api/auth/reset-code') await rate('reset-code:'+ip, 20, 900000);
         if(path==='/api/app-releases'&&method==='GET')return send(await getAppReleases());
-        const user = await getUser(db, req), ctx = { db, store:storage, req, res, path, method, url, user, send, sendStream, body: async () => {
+        const user = await getUser(db, req), ctx = { db, store:storage, req, res, path, method, url, user, send, sendStream, airPython, body: async () => {
             const auth=/^\/api\/(auth\/|(?:mobile\/)?(?:register|login)$)/.test(path);
             const data=await readJson(req,auth?65536:['/api/ai/air-agent','/api/ai/air-agent/execute'].includes(path)?32768:['/api/ai/life-draft','/api/ai/air-intent','/api/ai/air-answer-stream','/api/ai/air-agent/plan','/api/ai/air-research'].includes(path)?8192:undefined);
             if(auth){

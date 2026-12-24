@@ -2,14 +2,14 @@
   "expo": {
     "name": "VEYLQON Health",
     "slug": "nova-health",
-    "version": "1.33.4",
+    "version": "1.36.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "scheme": "novahealth",
     "android": {
       "package": "com.novax.health",
-      "versionCode": 48,
+      "versionCode": 51,
       "allowBackup": false,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive.png",
@@ -25,7 +25,9 @@
         "android.permission.RECEIVE_BOOT_COMPLETED"
       ],
       "blockedPermissions": [
-        "android.permission.SYSTEM_ALERT_WINDOW"
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.FOREGROUND_SERVICE_MICROPHONE"
       ]
     },
     "ios": {
@@ -38,13 +40,6 @@
     "plugins": [
       "./with-reminder.js",
       "expo-secure-store",
-      [
-        "expo-speech-recognition",
-        {
-          "microphonePermission": "Allow Health AIR to listen after your wake phrase or when opening the assistant.",
-          "speechRecognitionPermission": "Allow AIR to transcribe your voice commands and coach questions."
-        }
-      ],
       "expo-sqlite",
       [
         "expo-location",
@@ -66,7 +61,6 @@
             "enableMinifyInReleaseBuilds": true,
             "enableShrinkResourcesInReleaseBuilds": true,
             "enableBundleCompression": true,
-            "extraProguardRules": "-keep class com.rnllama.** { *; }\n-keep class com.novax.health.NovaLocalModelModule { *; }",
             "useLegacyPackaging": true
           }
         }
@@ -78,15 +72,7 @@
           "cameraPermission": false
         }
       ],
-      [
-        "llama.rn",
-        {
-          "enableEntitlements": false,
-          "enableOpenCLAndHexagon": false
-        }
-      ],
-      "./with-lightweight.js",
-      "./with-air-wake.js"
+      "../shared/android/air-client/with-air-client.cjs"
     ],
     "extra": {
       "eas": {

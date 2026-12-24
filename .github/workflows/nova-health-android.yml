@@ -3,15 +3,6 @@ name: VEYLQON Health Android APK
 
 on:
   workflow_dispatch:
-    inputs:
-      air_wake:
-        description: Include local Health-only AIR wake (recommended; 80 MB size gate)
-        type: boolean
-        default: true
-      air_owner_experimental:
-        description: Private owner-voice research APK (requires local wake; not for public release)
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -21,9 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
-      AIR_WAKE_ENABLED: ${{ inputs.air_wake && '1' || '0' }}
-      AIR_OWNER_EXPERIMENTAL: ${{ inputs.air_owner_experimental && '1' || '0' }}
-      APK_NAME: ${{ inputs.air_owner_experimental && 'VEYLQON-Health-1.33.4-OwnerTest.apk' || 'VEYLQON-Health-1.33.4.apk' }}
+      APK_NAME: VEYLQON-Health-1.36.1.apk
 
     defaults:
       run:
@@ -59,26 +48,8 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Verify ARM64 local AI runtime
-        run: |
-          test -f node_modules/llama.rn/android/src/main/jniLibs/arm64-v8a/librnllama_v8.so
-          test -f node_modules/llama.rn/android/src/main/jniLibs/arm64-v8a/librnllama.so
-
       - name: Run mobile tests
         run: npm test
-
-      - name: Set up Python 3.12 for AIR wake
-        if: inputs.air_wake
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-
-      - name: Prepare pinned AIR wake model and runtime
-        if: inputs.air_wake
-        run: |
-          python -m venv "${RUNNER_TEMP}/air-wake-venv"
-          "${RUNNER_TEMP}/air-wake-venv/bin/pip" install --disable-pip-version-check --only-binary=:all: sentencepiece==0.2.0
-          "${RUNNER_TEMP}/air-wake-venv/bin/python" scripts/prepare-air-wake.py
 
       - name: Generate native Android project
         env:
@@ -109,25 +80,20 @@ jobs:
         run: |
           apk=android/app/build/outputs/apk/release/app-release.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$apk"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" | grep -F "package: name='com.novax.health' versionCode='48' versionName='1.33.4'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" | grep -F "package: name='com.novax.health' versionCode='51' versionName='1.36.1'"
           cp "$apk" "$APK_NAME"
 
-      - name: Enforce 80 MB limit and check native runtime
-        env:
-          AIR_WAKE_REQUIRED: ${{ inputs.air_wake && '1' || '0' }}
-        run: python3 ../../scripts/inspect-health-apk.py "$APK_NAME"
-
-      - name: Verify signed APK includes Health-only AIR service
-        if: inputs.air_wake
+      - name: Enforce size and verify Health has no duplicate AIR runtime
         run: |
+          python3 ../../scripts/inspect-health-apk.py "$APK_NAME"
           AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
-          if "$AAPT" dump permissions "$APK_NAME" | grep -F android.permission.SYSTEM_ALERT_WINDOW; then echo "Health must not request overlay permission"; exit 1; fi
-          "$AAPT" dump xmltree "$APK_NAME" AndroidManifest.xml | grep -F AirWakeService
+          if "$AAPT" dump permissions "$APK_NAME" | grep -E 'android.permission.(SYSTEM_ALERT_WINDOW|RECORD_AUDIO|FOREGROUND_SERVICE_MICROPHONE)'; then echo "Health must not request AIR microphone or overlay permissions"; exit 1; fi
+          if "$AAPT" dump xmltree "$APK_NAME" AndroidManifest.xml | grep -F AirWakeService; then echo "Health must not embed AIR wake service"; exit 1; fi
 
       - name: Upload signed APK
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ inputs.air_owner_experimental && 'veylqon-health-owner-experimental-signed-apk' || (github.ref == 'refs/heads/beta' && 'veylqon-health-beta-signed-apk' || 'veylqon-health-production-signed-apk') }}
+          name: ${{ github.ref == 'refs/heads/beta' && 'veylqon-health-beta-signed-apk' || 'veylqon-health-production-signed-apk' }}
           path: apps/health-mobile/${{ env.APK_NAME }}
           if-no-files-found: error
           retention-days: 14

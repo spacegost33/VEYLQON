@@ -1,3 +1,5 @@
+> Android 1.35.1 moves AIR wake, microphone and models to the standalone AIR app. Earlier embedded-Health assistant setup instructions below are historical. See ../../docs/VEYLQON-CENTRAL-AIR-1.35.1.md.
+
 # VEYLQON Health — 1.33.2
 
 Android Health retains package ID com.novax.health and its original signing

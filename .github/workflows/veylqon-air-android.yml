@@ -22,7 +22,7 @@ jobs:
     env:
       AIR_NOTIFICATION_ACCESS_ENABLED: ${{ inputs.air_notification_test && '1' || '0' }}
       AIR_OWNER_EXPERIMENTAL: ${{ inputs.air_owner_experimental && '1' || '0' }}
-      APK_NAME: ${{ inputs.air_notification_test && 'VEYLQON-AIR-1.35.0-NotificationTest.apk' || (inputs.air_owner_experimental && 'VEYLQON-AIR-1.35.0-OwnerTest.apk' || 'VEYLQON-AIR-1.35.0.apk') }}
+      APK_NAME: ${{ inputs.air_notification_test && 'VEYLQON-AIR-1.36.1-NotificationTest.apk' || (inputs.air_owner_experimental && 'VEYLQON-AIR-1.36.1-OwnerTest.apk' || 'VEYLQON-AIR-1.36.1.apk') }}
     defaults:
       run:
         working-directory: apps/air-mobile
@@ -90,7 +90,7 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$apk"
           cp "$apk" "$APK_NAME"
           AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
-          "$AAPT" dump badging "$APK_NAME" | grep -F "package: name='com.veylqon.air' versionCode='13500' versionName='1.35.0'"
+          "$AAPT" dump badging "$APK_NAME" | grep -F "package: name='com.veylqon.air' versionCode='13601' versionName='1.36.1'"
           "$AAPT" dump permissions "$APK_NAME" | grep -F android.permission.SYSTEM_ALERT_WINDOW
           "$AAPT" dump xmltree "$APK_NAME" AndroidManifest.xml | grep -F AirWakeService
           "$AAPT" dump xmltree "$APK_NAME" AndroidManifest.xml > "${RUNNER_TEMP}/air-manifest.txt"

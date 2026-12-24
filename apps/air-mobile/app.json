@@ -2,18 +2,18 @@
   "expo": {
     "name": "VEYLQON AIR",
     "slug": "veylqon-air",
-    "version": "1.35.0",
+    "version": "1.36.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "scheme": "veylqonair",
     "android": {
       "package": "com.veylqon.air",
-      "versionCode": 13500,
+      "versionCode": 13601,
       "allowBackup": false,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive.png",
-        "backgroundColor": "#202922"
+        "backgroundColor": "#110C11"
       },
       "permissions": [
         "android.permission.RECORD_AUDIO",
@@ -61,7 +61,11 @@
         }
       ],
       "./with-local-model.js",
-      "./with-notifications.js"
-    ]
+      "./with-notifications.js",
+      "./with-crimson-theme.js"
+    ],
+    "splash": {
+      "backgroundColor": "#130C12"
+    }
   }
 }

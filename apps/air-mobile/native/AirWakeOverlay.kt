@@ -9,6 +9,8 @@ import android.graphics.BitmapFactory
 import android.widget.ImageView
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
+import android.media.AudioManager
+import android.media.audiofx.Equalizer
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -264,32 +266,60 @@ internal class AirWakeLocalVoice(private val context:Context){
     private val main=Handler(Looper.getMainLooper())
     private var tts:TextToSpeech?=null
     private var ready=false
+    private var initializationEpoch=0
     private var generation=0
     private var done:((Boolean)->Unit)?=null
     private var pending:Runnable?=null
     private var timeout:Runnable?=null
+    private var voiceEffect:Equalizer?=null
+    private var voiceSession=0
+    private var effectAttempted=false
+    // A unique session applies only to AIR's TTS. No output-mix session,
+    // system EQ, recorded speech, or cloud calls. Optional on OEM engines.
+    private fun prepareVoiceEffect(){
+        if(effectAttempted)return
+        effectAttempted=true
+        var effect:Equalizer?=null
+        try{
+            val manager=context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            val session=manager.generateAudioSessionId()
+            if(session<=0)return
+            effect=Equalizer(0,session)
+            val range=effect.bandLevelRange
+            if(range.size!=2||range[0]>range[1])return
+            val count=effect.numberOfBands.toInt()
+            if(count !in 1..64)return
+            for(i in 0 until count){
+                val band=i.toShort()
+                effect.setBandLevel(band,AirFixedVoiceProfile.bandGain(effect.getCenterFreq(band),range[0].toInt(),range[1].toInt()))
+            }
+            if(effect.setEnabled(true)!=android.media.audiofx.AudioEffect.SUCCESS)return
+            voiceSession=session;voiceEffect=effect;effect=null
+        }catch(_:Exception){
+            // Pitch/rate speech still operates when an effect is unavailable.
+        }finally{
+            try{effect?.release()}catch(_:Exception){}
+        }
+    }
     // Initialize before wake so acknowledgment does not pay the cold-start cost.
     fun prepare(){
         if(tts!=null)return
+        val epoch=++initializationEpoch
+        ready=false
         try{
             tts=TextToSpeech(context){status->main.post{
-                if(tts==null)return@post
+                if(tts==null||epoch!=initializationEpoch)return@post
                 ready=status==TextToSpeech.SUCCESS
-                if(ready)pending?.run() else finish(generation,false)
+                if(ready){prepareVoiceEffect();pending?.run()} else {
+                    val failedEngine=tts;tts=null
+                    try{failedEngine?.shutdown()}catch(_:Exception){}
+                    finish(generation,false)
+                    // A later command can retry initialization after transient errors.
+                }
             }}
-        }catch(_:Exception){ready=false}
+        }catch(_:Exception){ready=false;tts=null}
     }
-    fun listVoices(locale:String,finished:(List<String>)->Unit){
-        prepare()
-        val language=Locale.forLanguageTag(locale).language
-        fun readyCheck(attempt:Int){
-            if(ready){finished(tts?.voices?.filter{!it.isNetworkConnectionRequired&&it.locale.language==language}?.map{it.name}?.sorted()?:emptyList());return}
-            if(attempt>=15){finished(emptyList());return}
-            main.postDelayed({readyCheck(attempt+1)},100L)
-        }
-        readyCheck(0)
-    }
-    fun speak(text:String,locale:String="en-IN",limit:Long=8000L,preferred:String="",finished:(Boolean)->Unit){
+    fun speak(text:String,locale:String="en-IN",limit:Long=8000L,finished:(Boolean)->Unit){
         cancel();val token=generation;done=finished
         val deadline=Runnable{finish(token,false)}
         timeout=deadline;main.postDelayed(deadline,limit)
@@ -300,15 +330,42 @@ internal class AirWakeLocalVoice(private val context:Context){
             if(engine==null||!ready){finish(token,false);return@Runnable}
             try{
                 val language=Locale.forLanguageTag(locale)
-                val candidates=engine.voices?.filter{!it.isNetworkConnectionRequired&&it.locale.language==language.language}?:emptyList()
-                val voice=candidates.firstOrNull{it.name==preferred}?:candidates.sortedWith(compareByDescending<android.speech.tts.Voice>{it.name.lowercase(Locale.ROOT).contains("male")&&!it.name.lowercase(Locale.ROOT).contains("female")}.thenByDescending{it.locale.country==language.country}).firstOrNull()
-                if(voice==null||engine.setVoice(voice)!=TextToSpeech.SUCCESS){finish(token,false);return@Runnable}
+                val installed=engine.voices?.associateBy{it.name}?:emptyMap()
+                val candidates=installed.values.map{voice->AirFixedVoiceProfile.Candidate(
+                    voice.name,voice.locale,voice.isNetworkConnectionRequired,
+                    voice.features?.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)==true,
+                    voice.quality,voice.latency
+                )}
+                // A pack can be missing even if the engine advertises a voice.
+                // Never switch to a network-dependent or different-language voice.
+                val voice=AirFixedVoiceProfile.ordered(candidates,language).firstOrNull{candidate->
+                    val installedVoice=installed[candidate.name]
+                    if(installedVoice==null)false else try{
+                        if(engine.setVoice(installedVoice)!=TextToSpeech.SUCCESS)false
+                        else {
+                            val actual=engine.voice
+                            actual!=null&&actual.name==installedVoice.name&&!actual.isNetworkConnectionRequired&&
+                                actual.features?.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)!=true
+                        }
+                    }catch(_:Exception){false}
+                }
+                if(voice==null){finish(token,false);return@Runnable}
+                val style=AirFixedVoiceProfile.style(language,quick=limit<=2200L)
+                engine.setPitch(style.pitch)
+                engine.setSpeechRate(style.rate)
                 engine.setOnUtteranceProgressListener(object:UtteranceProgressListener(){
                     override fun onStart(utteranceId:String?){}
                     override fun onDone(utteranceId:String?){if(utteranceId=="air-$token")main.post{finish(token,true)}}
                     override fun onError(utteranceId:String?){if(utteranceId=="air-$token")main.post{finish(token,false)}}
                 })
-                if(engine.speak(text.replace(Regex("VEYLQON",RegexOption.IGNORE_CASE),"Vayl-kon"),TextToSpeech.QUEUE_FLUSH,null,"air-$token")!=TextToSpeech.SUCCESS)finish(token,false)
+                val params=Bundle().apply{
+                    if(voiceSession>0&&voiceEffect!=null){
+                        putInt(TextToSpeech.Engine.KEY_PARAM_SESSION_ID,voiceSession)
+                        // Leave modest headroom for the low-mid EQ boost.
+                        putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME,.85f)
+                    }
+                }
+                if(engine.speak(text.replace(Regex("VEYLQON",RegexOption.IGNORE_CASE),"Vayl-kon"),TextToSpeech.QUEUE_FLUSH,params,"air-$token")!=TextToSpeech.SUCCESS)finish(token,false)
             }catch(_:Exception){finish(token,false)}
         }
         pending=request
@@ -318,7 +375,12 @@ internal class AirWakeLocalVoice(private val context:Context){
     private fun finish(token:Int,ok:Boolean){if(token!=generation)return;val cb=done;stop();cb?.invoke(ok)}
     fun stop(){generation++;done=null;pending=null;timeout?.let{main.removeCallbacks(it)};timeout=null;try{tts?.stop()}catch(_:Exception){}}
     fun cancel(){val cb=done;stop();cb?.invoke(false)}
-    fun destroy(){cancel();val engine=tts;tts=null;ready=false;try{engine?.shutdown()}catch(_:Exception){}}
+    fun destroy(){
+        cancel();initializationEpoch++;val engine=tts;tts=null;ready=false
+        try{engine?.shutdown()}catch(_:Exception){}
+        val effect=voiceEffect;voiceEffect=null;voiceSession=0;effectAttempted=false
+        try{effect?.release()}catch(_:Exception){}
+    }
 }
 
 internal fun airLocalClockAnswer(raw:String):String?{
