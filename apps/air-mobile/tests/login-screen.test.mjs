@@ -274,3 +274,34 @@ test('actual AIR UI public source query is separately approved; results shown wi
   }finally{f.close()}
  }
 });
+test('actual AIR UI dispatches named-song search without asking the online model',async()=>{
+ const calls=[],f=fixture({cached:session(),cloud:true,agent:true,phonePermissions:{media:true},phoneExecute:async cmd=>{calls.push(cmd);return 'Requested music search.'},modelDraft:()=>assert.fail('unexpected model draft'),host:()=>assert.fail('unexpected model answer')});
+ try{
+  await f.flush();f.nav('Session').onPress();await f.flush();f.btn('Type instead').onPress();await f.flush();
+  f.inputs()[0].props.onChangeText('open Spotify and play song Example Title');await f.flush();f.btn('Send to AIR').onPress();await f.flush();
+  assert.deepEqual(calls,[{type:'musicSearch',query:'Example Title',player:'spotify',expectedAccount:origin+'|owner-1'}]);
+ }finally{f.close()}
+});
+test('actual AIR UI resolves AM/PM follow-up once and drops it on intervening turn',async()=>{
+ const calls=[],f=fixture({cached:session(),phonePermissions:{alarm:true},phoneExecute:async cmd=>{calls.push(cmd);return 'Requested a Clock alarm.'}});
+ try{
+  await f.flush();f.nav('Session').onPress();await f.flush();f.btn('Type instead').onPress();await f.flush();
+  for(const input of ['set alarm for 6','PM','PM','alarm for 8','hello','AM']){
+   f.inputs()[0].props.onChangeText(input);await f.flush();f.btn('Send to AIR').onPress();await f.flush();
+  }
+  assert.deepEqual(calls,[{type:'alarm',hour:18,minute:0,expectedAccount:origin+'|owner-1'}]);
+ }finally{f.close()}
+});
+test('actual AIR UI offers reviewed model actions for unhandled natural request; no action without both approvals',async()=>{
+ for(const [draftApproval,actionApproval] of [[false,true],[true,false],[true,true]]){
+  const drafts=[],calls=[],f=fixture({cached:session(),cloud:true,agent:true,phonePermissions:{alarm:true},
+   confirm:title=>title==='Draft a workflow online?'?draftApproval:actionApproval,
+   modelDraft:async opts=>{drafts.push(opts.text);return {kind:'draft',steps:[{kind:'alarm',hour:6,minute:30}]}},phoneExecute:async cmd=>{calls.push(cmd);return 'Requested a Clock alarm.'}});
+  try{
+   await f.flush();f.nav('Session').onPress();await f.flush();f.btn('Type instead').onPress();await f.flush();
+   f.inputs()[0].props.onChangeText('Could you set up an alarm for half past six in the morning');await f.flush();f.btn('Send to AIR').onPress();await f.flush();
+   assert.deepEqual(drafts,draftApproval?['plan a workflow to Could you set up an alarm for half past six in the morning']:[]);
+   assert.equal(calls.length,draftApproval&&actionApproval?1:0);
+  }finally{f.close()}
+ }
+});

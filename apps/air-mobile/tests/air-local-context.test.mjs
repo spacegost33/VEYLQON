@@ -57,7 +57,7 @@ test('entry point wires local status and context, and native reads enforce visib
  assert.match(app,/readDeviceStatus\(phone,statusKind,account\)/);
  assert.match(app,/\['deviceStatus','Read phone status'/);
  assert.match(app,/localFollowUp\(fullRaw,earlierNumber,\{account\}\)/);
- assert.match(app,/localNumber\.current=null;setPublicReferences\(null\)/);
+ assert.match(app,/localNumber\.current=null;alarmContext\.current=null;setPublicReferences\(null\)/);
  const block=native.slice(native.indexOf('fun getDeviceStatus'),native.indexOf('fun pickRecipient'));
  for(const expected of ['visibleActivity()==null','AirAccountGate.allows(expectedAccount)','AirPhoneConsent.enabled(ctx,"deviceStatus")','AirPhoneConsent.unlocked(ctx)','ACTION_BATTERY_CHANGED','getStreamVolume(AudioManager.STREAM_MUSIC)'])assert.ok(block.includes(expected),expected);
  assert.doesNotMatch(block,/setStreamVolume|adjustStreamVolume|startActivity|query\(/);

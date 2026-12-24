@@ -4,7 +4,7 @@ export const PHONE_SCOPES=Object.freeze(['alarm','launch','media','message']);
 export const PHONE_SCOPE_COPY=Object.freeze({
   alarm:'Ask Android Clock to set alarms and timers you specify.',
   launch:'Open only listed installed apps or Android settings screens when you name one.',
-  media:'Request play, pause, next or previous from Android’s active media player.',
+  media:'Request play, pause, next or previous, or ask an installed music player to search by title.',
   message:'Review recipient and message, then open Android’s SMS composer. You choose whether to send.'
 });
 export const PHONE_APPS=Object.freeze({
@@ -32,8 +32,10 @@ export function normalizePhoneNumber(value){
   const digits=value.trim().replace(/[ ()-]/g,'');
   return /^\+?\d{7,15}$/.test(digits)?digits:null;
 }
+export const MEDIA_PLAYERS=Object.freeze(['default','spotify','youtube music']);
+export function validMediaQuery(query){return typeof query==='string'&&query.length>=1&&query.length<=120&&query===query.trim()&&!/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069;]|https?:|\b(?:then|and then)\b|\b(?:and|also)\s+(?:open|launch|set|start|send|delete|buy|pay|scroll|pause|stop|play)\b/iu.test(query);}
 function parseAlarmTime(time){
-  const normalized=time.toLowerCase().trim().replace(/\b(a|p)\.?\s*m\.?$/,'$1m').replace(/\s+/g,' ');
+  const normalized=time.toLowerCase().trim().replace(/\s+(?:in the )?morning$/,' am').replace(/\s+(?:in the )?(?:afternoon|evening)$/,' pm').replace(/\b(a|p)\.?\s*m\.?$/,'$1m').replace(/\s+/g,' ');
   const meridiem=normalized.match(/(?:\s*)(am|pm)$/);
   const numeric=normalized.replace(/(?:\s*)(?:am|pm)$/,'').trim();
   let h,m=0;
@@ -66,8 +68,9 @@ export function parsePhoneCommand(raw){
     if(!number&&!/^[\p{L}][\p{L}\p{M} .'-]{0,78}$/u.test(recipient))return null;
     return {type:'message',recipient,number,body};
   }
-  const text=original.toLowerCase().replace(/\s+please$/,'').replace(/[.?!]+$/,'').trim();
-  const alarm=text.match(/^(?:set\s+(?:an?\s+)?alarm\s+(?:for|at)|alarm\s+(?:for|at)|wake\s+me\s+at)\s+(.+)$/);
+  const single=original.replace(/^(?:(?:can|could|would) you (?:please )?|i (?:want (?:you )?to|would like to) )/i,'').replace(/^please\s+/i,'').replace(/\s+(?:please|for me)$/i,'').trim();
+  const text=single.toLowerCase().replace(/\s+please$/,'').replace(/[.?!]+$/,'').trim();
+  const alarm=text.match(/^(?:set\s+(?:an?\s+)?alarm\s+(?:for|at)|alarm\s+(?:for|at)|wake\s+me\s+(?:up\s+)?at)\s+(.+)$/);
   if(alarm){const time=parseAlarmTime(alarm[1]);return time?{type:'alarm',...time}:{type:'clarify',scope:'alarm',message:'Please tell me the exact alarm time, including AM or PM, or use a 24-hour time.'};}
   const timer=text.match(new RegExp('^(?:set|start)\\s+(?:an?\\s+)?timer\\s+for\\s+('+NUMBER+')\\s*(second|seconds|sec|minute|minutes|min|hour|hours|hr)$'))||text.match(new RegExp('^(?:set|start)\\s+(?:an?\\s+)?('+NUMBER+')[ -]*(second|seconds|sec|minute|minutes|min|hour|hours|hr)\\s+timer$'))||text.match(new RegExp('^timer\\s+for\\s+('+NUMBER+')\\s*(second|seconds|sec|minute|minutes|min|hour|hours|hr)$'));
   if(timer){
@@ -75,6 +78,16 @@ export function parsePhoneCommand(raw){
     const seconds=amount*(unit.startsWith('h')?3600:unit.startsWith('m')?60:1);
     return Number.isInteger(seconds)&&seconds>=1&&seconds<=86400?{type:'timer',seconds}:{type:'clarify',scope:'alarm',message:'Please tell me a timer duration between one second and 24 hours.'};
   }
+  const multi=text.match(/^(?:(?:set|start) (?:a )?timer for |timer for )(\d{1,2}) (hours?|minutes?) (?:and )?(\d{1,2}) (minutes?|seconds?)$/);
+  if(multi){const first=Number(multi[1]),second=Number(multi[3]);const hours=multi[2].startsWith('h');if((hours&&!multi[4].startsWith('m'))||(!hours&&!multi[4].startsWith('s'))||second>59)return null;const seconds=first*(hours?3600:60)+second*(hours?60:1);if(seconds>=1&&seconds<=86400)return {type:'timer',seconds};return null;}
+  // Only explicit song/music requests or a named music player. The query is
+  // literal text sent to the installed player, never a URL or a command.
+  const combined=single.match(/^(?:open|launch)\s+(spotify|youtube music)\s+(?:and(?: then)?|then)\s+(?:play|put on)\s+(?:(?:the )?(?:song|track|music)\s+)?(.+)$/i);
+  if(combined){const query=combined[2].trim();if(validMediaQuery(query)&&!/(?:on|in)\s+(?:spotify|youtube music)$/i.test(query))return {type:'musicSearch',query,player:combined[1].toLowerCase()};return null;}
+  const named=single.match(/^(?:play|put on)\s+(?:(?:the )?(?:song|track|music)\s+)?(.+?)\s+(?:on|in)\s+(spotify|youtube music)[.?!]?$/i);
+  const generic=single.match(/^(?:play|put on)\s+(?:the )?(?:song|track|music)\s+(.+?)$/i);
+  const song=named||generic;
+  if(song){const query=song[1].trim();const player=named?song[2].toLowerCase():'default';if(validMediaQuery(query))return {type:'musicSearch',query,player};return null;}
   const app=text.match(/^(?:open|launch|start)\s+([a-z][a-z -]{1,39})$/);
   if(app){const id=APP_ALIAS[app[1]]||app[1];return Object.hasOwn(PHONE_APPS,id)?{type:'launch',app:id}:null;}
   if(/^(?:pause (?:the )?music|pause playback)$/.test(text))return {type:'media',action:'pause'};
@@ -85,6 +98,22 @@ export function parsePhoneCommand(raw){
   if(/^(?:previous reel|previous short|scroll up|swipe down)$/.test(text))return {type:'clarify',scope:'unavailable',message:'Scrolling other apps is not available in this version, sir.'};
   return null;
 }
+// Only an actual previous ambiguous alarm can authorize an AM/PM reply.
+ // Carry no model text, or other data, and consume it after one next turn.
+export function pendingAlarm(raw,{account,now=Date.now()}={}){
+ const input=String(raw||'').trim().replace(/[.?!]+$/,'');
+ if(!account||parsePhoneCommand(input)?.scope!=='alarm')return null;
+ const am=parsePhoneCommand(input+' am'),pm=parsePhoneCommand(input+' pm');
+ if(am?.type!=='alarm'||pm?.type!=='alarm'||am.minute!==pm.minute||pm.hour-am.hour!==12)return null;
+ return Object.freeze({account,expires:now+45000,am:Object.freeze(am),pm:Object.freeze(pm)});
+}
+export function resolveAlarmFollowUp(raw,pending,{account,now=Date.now()}={}){
+ if(!pending||pending.account!==account||now>=pending.expires)return null;
+ const t=String(raw||'').trim().toLowerCase().replace(/[.?!]+$/,'').replace(/\./g,'');
+ if(/^(?:am|a m|morning|in the morning)$/.test(t))return pending.am;
+ if(/^(?:pm|p m|evening|in the evening|afternoon|in the afternoon)$/.test(t))return pending.pm;
+ return null;
+}
 export function isPhoneControlCommand(command){return typeof command==='string'?parsePhoneCommand(command)!==null:scopeForPhoneCommand(command)!==null;}
 export function scopeForPhoneCommand(c){
   if(!c||typeof c!=='object')return null;
@@ -93,6 +122,7 @@ export function scopeForPhoneCommand(c){
   if(c.type==='timer'&&Number.isInteger(c.seconds)&&c.seconds>=1&&c.seconds<=86400)return 'alarm';
   if(c.type==='launch'&&Object.hasOwn(PHONE_APPS,c.app))return 'launch';
   if(c.type==='media'&&['pause','play','next','previous'].includes(c.action))return 'media';
+  if(c.type==='musicSearch'&&MEDIA_PLAYERS.includes(c.player)&&validMediaQuery(c.query))return 'media';
   if(c.type==='message'&&typeof c.recipient==='string'&&c.recipient.length>=1&&c.recipient.length<=80&&typeof c.body==='string'&&c.body.trim().length>0&&c.body.length<=500&&!/[\u0000-\u001f\u007f]/u.test(c.body)&&(!c.number||normalizePhoneNumber(c.number)))return 'message';
   return null;
 }
@@ -101,6 +131,7 @@ export function phoneCommandPreview(c){
   if(c.type==='message')return {title:'Review SMS draft',detail:`To: ${c.recipient}${c.number&&c.number!==c.recipient?' ('+c.number+')':''}\nMessage: ${c.body}\nAIR will only open the draft. You send it yourself.`,requiresConfirmation:true,needsRecipient:!c.number};
   if(c.type==='alarm')return {title:'Alarm',detail:`${String(c.hour).padStart(2,'0')}:${String(c.minute).padStart(2,'0')}`,requiresConfirmation:false};
   if(c.type==='timer')return {title:'Timer',detail:`${c.seconds} seconds`,requiresConfirmation:false};
+  if(c.type==='musicSearch')return {title:'Search and play music',detail:c.query+' · '+(c.player==='default'?'Android music player':PHONE_APPS[c.player]),requiresConfirmation:false};
   if(c.type==='launch')return {title:'Open app',detail:PHONE_APPS[c.app],requiresConfirmation:false};
   return {title:'Phone command',detail:c.type==='clarify'?c.message:c.action||c.direction||'',requiresConfirmation:false};
 }

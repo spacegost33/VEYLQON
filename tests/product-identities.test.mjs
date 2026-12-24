@@ -6,7 +6,7 @@ const read=p=>readFileSync(new URL('../'+p,import.meta.url));
 const versions=[
  ['life-os-mobile','VEYLQON Life OS','com.novax.lifeos',7,'life','1.33.4'],
  ['health-mobile','VEYLQON Health','com.novax.health',48,'health','1.33.4'],
- ['air-mobile','VEYLQON AIR','com.veylqon.air',13400,'air','1.34.0'],
+ ['air-mobile','VEYLQON AIR','com.veylqon.air',13401,'air','1.34.1'],
  ['learn-mobile','VEYLQON Learn','com.veylqon.learn',13304,'learn','1.33.4'],
  ['shop-mobile','VEYLQON Shop','com.veylqon.shop',13304,'store','1.33.4']
 ];

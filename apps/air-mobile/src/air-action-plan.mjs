@@ -63,7 +63,7 @@ function parseStep(part,{last=false}={}){
  const health=healthReview(raw);
  if(health)return {kind:'health',scope:'health',handoff:true,label:health.label,detail:'Open Health for review. AIR does not change the workout.',review:health.review};
  const command=parsePhoneCommand(raw);
- if(command&&['alarm','timer','launch','media'].includes(command.type)){
+ if(command&&['alarm','timer','launch','media','musicSearch'].includes(command.type)){
   const preview=phoneCommandPreview(command);
   return {kind:'device',scope:scopeForPhoneCommand(command),handoff:command.type!=='media',label:preview.title,detail:(command.type==='media'?'Request '+command.action+' from Android media player':preview.detail)+(command.type!=='media'?' · Android handoff; completion not verified':' · Delivery requested, not verified'),command};
  }
@@ -76,6 +76,7 @@ export function buildActionPlan(raw){
  // An ordinary message's body may contain "then"; keep its entire private
  // payload in the existing separate review instead of interpreting it.
  if(!prefix&&payload.test(text))return null;
+ if(!prefix&&parsePhoneCommand(text)?.type==='musicSearch')return null;
  const content=prefix?text.slice(prefix[0].length):text;
  // A plain 'and' in an unquoted single task title belongs to that title.
  if(!prefix&&titlePattern.test(content)&&!/\bthen\b|;/i.test(content)&&!content.includes('"'))return null;
@@ -112,7 +113,7 @@ export function buildSuggestedActionPlan(draft,{modelConsent=false}={}){
   }
   // Canonical schema has already rejected all unsupported commands and extra
   // properties; use only explicit typed fields, never a model-provided label.
-  const command=s.kind==='alarm'?{type:'alarm',hour:s.hour,minute:s.minute}:s.kind==='timer'?{type:'timer',seconds:s.seconds}:s.kind==='launch'?{type:'launch',app:s.app}:{type:'media',action:s.action};
+  const command=s.kind==='alarm'?{type:'alarm',hour:s.hour,minute:s.minute}:s.kind==='timer'?{type:'timer',seconds:s.seconds}:s.kind==='launch'?{type:'launch',app:s.app}:s.kind==='musicSearch'?{type:'musicSearch',query:s.query,player:s.player}:{type:'media',action:s.action};
   const preview=phoneCommandPreview(command);
   return freezeStep({kind:'device',scope:scopeForPhoneCommand(command),handoff:command.type!=='media',label:preview.title,detail:(command.type==='media'?'Request '+command.action+' from Android media player':preview.detail)+(command.type!=='media'?' · Android handoff; completion not verified':' · Delivery requested, not verified'),command});
  });

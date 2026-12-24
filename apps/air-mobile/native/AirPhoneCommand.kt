@@ -9,6 +9,7 @@ internal sealed class AirDeviceCommand {
     data class Timer(val seconds:Int):AirDeviceCommand()
     data class Launch(val app:String):AirDeviceCommand()
     data class Media(val action:String):AirDeviceCommand()
+    data class MusicSearch(val query:String,val player:String):AirDeviceCommand()
     data class Clarify(val scope:String,val message:String):AirDeviceCommand()
 }
 internal object AirPhoneGrammar {
@@ -45,8 +46,10 @@ internal object AirPhoneGrammar {
         }
         return null
     }
+    val mediaPlayers=setOf("default","spotify","youtube music")
+    fun validMediaQuery(query:String):Boolean=query.length in 1..120&&query.trim()==query&&!Regex("""[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069;]|https?:|\b(?:then|and then)\b|\b(?:and|also)\s+(?:open|launch|set|start|send|delete|buy|pay|scroll|pause|stop|play)\b""",RegexOption.IGNORE_CASE).containsMatchIn(query)
     private fun alarmTime(raw:String):AirDeviceCommand.Alarm?{
-        val n=raw.trim().lowercase(Locale.ROOT).replace(Regex("\\b(a|p)\\.?\\s*m\\.?$"),"$1m").replace(Regex("\\s+")," ")
+        val n=raw.trim().lowercase(Locale.ROOT).replace(Regex("""\s+(?:in the )?morning$""")," am").replace(Regex("""\s+(?:in the )?(?:afternoon|evening)$""")," pm").replace(Regex("\\b(a|p)\\.?\\s*m\\.?$"),"$1m").replace(Regex("\\s+")," ")
         val am=Regex("(am|pm)$").find(n)?.groupValues?.get(1)
         val body=n.replace(Regex("\\s*(?:am|pm)$"),"").trim()
         val digits=Regex("([0-9]{1,2})[: ]([0-9]{2})").matchEntire(body)
@@ -63,16 +66,50 @@ internal object AirPhoneGrammar {
         if(h !in 0..23)return null
         return AirDeviceCommand.Alarm(h,m)
     }
+    data class PendingAlarm(val am:AirDeviceCommand.Alarm,val pm:AirDeviceCommand.Alarm,val expires:Long)
+    fun pendingAlarm(raw:String,now:Long):PendingAlarm?{
+        val input=raw.trim().replace(Regex("""[.?!]+$"""),"")
+        if((parse(input) as? AirDeviceCommand.Clarify)?.scope!="alarm")return null
+        val am=parse("$input am") as? AirDeviceCommand.Alarm?:return null
+        val pm=parse("$input pm") as? AirDeviceCommand.Alarm?:return null
+        return if(am.minute==pm.minute&&pm.hour-am.hour==12)PendingAlarm(am,pm,now+45000L) else null
+    }
+    fun resolveAlarmFollowUp(raw:String,pending:PendingAlarm?,now:Long):AirDeviceCommand.Alarm?{
+        if(pending==null||now>=pending.expires)return null
+        val t=raw.trim().lowercase(Locale.ROOT).replace(Regex("""[.?!]+$"""),"").replace(".","")
+        return when(t){"am","a m","morning","in the morning"->pending.am;"pm","p m","evening","in the evening","afternoon","in the afternoon"->pending.pm;else->null}
+    }
     fun parse(raw:String):AirDeviceCommand? {
         if(raw.length>1200||raw.any{it.code<32||it.code==127})return null
-        val text=java.text.Normalizer.normalize(raw,java.text.Normalizer.Form.NFKC).trim().lowercase(Locale.ROOT)
+        val original=java.text.Normalizer.normalize(raw,java.text.Normalizer.Form.NFKC).trim()
+        val single=original.replace(Regex("""^(?:(?:hey|hello|hi)\s+air|wake\s+up\s+air)\b[,\s:]+""",RegexOption.IGNORE_CASE),"").replace(Regex("""^(?:(?:can|could|would) you (?:please )?|i (?:want (?:you )?to|would like to) |please )""",RegexOption.IGNORE_CASE),"").replace(Regex("""\s+(?:please|for me)$""",RegexOption.IGNORE_CASE),"").trim()
+        val text=original.lowercase(Locale.ROOT)
             .replace(Regex("^(?:(?:hey|hello|hi)\\s+air|wake\\s+up\\s+air)\\b[,\\s:]+"),"")
             .replace(Regex("^(?:(?:can|could|would) you (?:please )?|please )"),"").replace(Regex("^please\\s+"),"").replace(Regex("\\s+")," ")
             .replace(Regex("[.?!]+$"),"").trim().replace(Regex("\\s+please$"),"").replace(Regex("\\s+for me$"),"").trim()
+        val combined=Regex("""(?:open|launch)\s+(spotify|youtube music)\s+(?:and(?: then)?|then)\s+(?:play|put on)\s+(?:(?:the )?(?:song|track|music)\s+)?(.+)""",RegexOption.IGNORE_CASE).matchEntire(single)
+        if(combined!=null){
+            val query=combined.groupValues[2].trim()
+            return if(validMediaQuery(query)&&!Regex("""(?:on|in)\s+(?:spotify|youtube music)$""",RegexOption.IGNORE_CASE).containsMatchIn(query))AirDeviceCommand.MusicSearch(query,combined.groupValues[1].lowercase(Locale.ROOT)) else null
+        }
+        val named=Regex("""(?:play|put on)\s+(?:(?:the )?(?:song|track|music)\s+)?(.+?)\s+(?:on|in)\s+(spotify|youtube music)[.?!]?""",RegexOption.IGNORE_CASE).matchEntire(single)
+        val generic=Regex("""(?:play|put on)\s+(?:the )?(?:song|track|music)\s+(.+?)""",RegexOption.IGNORE_CASE).matchEntire(single)
+        val song=named?:generic
+        if(song!=null){
+            val query=song.groupValues[1].trim()
+            val player=named?.groupValues?.get(2)?.lowercase(Locale.ROOT)?:"default"
+            return if(validMediaQuery(query))AirDeviceCommand.MusicSearch(query,player) else null
+        }
+        Regex("""(?:(?:set|start) (?:a )?timer for |timer for )(\d{1,2}) (hours?|minutes?) (?:and )?(\d{1,2}) (minutes?|seconds?)""").matchEntire(text)?.let{
+            val first=it.groupValues[1].toInt();val second=it.groupValues[3].toInt();val hours=it.groupValues[2].startsWith("h")
+            if((hours&&!it.groupValues[4].startsWith("m"))||(!hours&&!it.groupValues[4].startsWith("s"))||second>59)return null
+            val seconds=first*(if(hours)3600 else 60)+second*(if(hours)60 else 1)
+            return if(seconds in 1..86400)AirDeviceCommand.Timer(seconds) else null
+        }
         // Compound commands must reach the visible app for its explicit
         // workflow review; no background execution of a partial step.
         if(Regex("\\b(?:and|then)\\b|;").containsMatchIn(text))return null
-        Regex("(?:set\\s+(?:an?\\s+)?alarm\\s+(?:for|at)|alarm\\s+(?:for|at)|wake\\s+me\\s+at)\\s+(.+)").matchEntire(text)?.let{
+        Regex("(?:set\\s+(?:an?\\s+)?alarm\\s+(?:for|at)|alarm\\s+(?:for|at)|wake\\s+me\\s+(?:up\\s+)?at)\\s+(.+)").matchEntire(text)?.let{
             return alarmTime(it.groupValues[1])?:AirDeviceCommand.Clarify("alarm","Please tell me the exact alarm time, including AM or PM, or use a 24-hour time.")
         }
         (Regex("(?:set|start)\\s+(?:an?\\s+)?timer\\s+for\\s+([0-9]{1,4}|[a-z]+(?:[ -][a-z]+)?)\\s*(second|seconds|sec|minute|minutes|min|hour|hours|hr)").matchEntire(text)?:Regex("(?:set|start)\\s+(?:an?\\s+)?([0-9]{1,4}|[a-z]+(?:[ -][a-z]+)?)[ -]*(second|seconds|sec|minute|minutes|min|hour|hours|hr)\\s+timer").matchEntire(text)?:Regex("timer\\s+for\\s+([0-9]{1,4}|[a-z]+(?:[ -][a-z]+)?)\\s*(second|seconds|sec|minute|minutes|min|hour|hours|hr)").matchEntire(text))?.let{

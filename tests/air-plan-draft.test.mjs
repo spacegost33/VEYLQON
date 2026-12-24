@@ -94,3 +94,18 @@ test('real Node and Worker routes enforce auth/consent, bounded request and prod
   for(const k of keys){if(old[k]===undefined)delete process.env[k];else process.env[k]=old[k];}
  }
 });
+
+test('server accepts literal named music handoff only through the reviewed finite schema',async()=>{
+ const b={...req,text:'Plan a workflow to play song Example Title on Spotify'};
+ const step={kind:'musicSearch',query:'Example Title',player:'spotify'};
+ const value={kind:'draft',steps:[step]};
+ assert.deepEqual(await airPlanDraft(ctx(b),{config:cfg,fetcher:async(_url,opts)=>{
+  const body=JSON.parse(opts.body);
+  assert.match(body.messages[0].content,/"kind":"musicSearch"/);
+  assert.equal(body.messages[1].content,'play song Example Title on Spotify');
+  return wrap(value);
+ }}),value);
+ for(const bad of [{kind:'draft',steps:[{...step,player:'com.test.other'}]},{kind:'draft',steps:[{...step,query:'X then send a message'}]},{kind:'draft',steps:[step,{kind:'time'}]}]){
+  await assert.rejects(airPlanDraft(ctx(b),{config:cfg,fetcher:async()=>wrap(bad)}),e=>e.status===502);
+ }
+});

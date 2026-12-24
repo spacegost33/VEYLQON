@@ -37,7 +37,7 @@ test('separate exact consent required and only current query sent with authentic
 test('app routes research before model workflow and checks separate query approval',()=>{
  const app=readFileSync(new URL('../App.js',import.meta.url),'utf8');
  const start=app.indexOf('if(researchIntent){');
- const end=app.indexOf('const requestedModel=',start);
+ const end=app.indexOf('let requestedModel=',start);
  const code=app.slice(start,end);
  assert.match(code,/await ask\('Look up this public topic\?'/);
  assert.match(code,/lookupPublicReference\(\{origin,token,query,language:replyLanguage,confirmed:true/);

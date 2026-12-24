@@ -68,3 +68,14 @@ test('draft client sends exactly current request after consent, revalidates resp
  const ctl=new AbortController();ctl.abort();
  await assert.rejects(requestWorkflowDraft({...opts,confirmed:true,signal:ctl.signal,fetcher:()=>assert.fail('aborted')}),/cancel/i);
 });
+test('model song proposals are finite, literal, reviewed, and must be the final handoff',async()=>{
+ const {naturalModelAction}=await import('../src/air-plan-schema.mjs');
+ const s={kind:'musicSearch',query:'Example Title',player:'spotify'};
+ const plan=buildSuggestedActionPlan({kind:'draft',steps:[s]},{modelConsent:true}).plan;
+ assert.equal(plan.steps[0].scope,'media');assert.equal(plan.steps[0].handoff,true);
+ assert.match(actionPlanPreview(plan),/Example Title · Spotify/);
+ for(const bad of [{...s,player:'evil'},{...s,query:'X then open settings'},{...s,uri:'https://example.test'}])assert.throws(()=>validateSuggestedDraft({kind:'draft',steps:[bad]}));
+ assert.throws(()=>validateSuggestedDraft({kind:'draft',steps:[s,{kind:'time'}]}));
+ assert.equal(naturalModelAction('Could you wake me at half past six'), 'plan a workflow to Could you wake me at half past six');
+ for(const text of ['what time is it','open Instagram and scroll','open bank','play music then send text','do not set alarm','create task titled password abc','open https://example.test'])assert.equal(naturalModelAction(text),null,text);
+});

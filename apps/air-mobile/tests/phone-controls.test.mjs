@@ -87,3 +87,38 @@ test('Android settings panel launches are finite and never toggle device state',
   assert.equal(parsePhoneCommand(raw),null);
  }
 });
+test('explicit title search uses only supported music destinations and never executes another action',async()=>{
+ const cases=[
+ ['play the song Midnight Test on Spotify',{type:'musicSearch',query:'Midnight Test',player:'spotify'}],
+ ['open Spotify and play song Midnight Test',{type:'musicSearch',query:'Midnight Test',player:'spotify'}],
+ ['could you put on the track Example Title in YouTube Music',{type:'musicSearch',query:'Example Title',player:'youtube music'}],
+ ['play song Example Title',{type:'musicSearch',query:'Example Title',player:'default'}]
+ ];
+ for(const [text,expected] of cases)assert.deepEqual(parsePhoneCommand(text),expected);
+ for(const text of ['play chess','don\'t play song Example Title','play song https://example.test','play song X then open Settings','open Spotify and play song X and send SMS','open Spotify and play X on YouTube Music'])assert.equal(parsePhoneCommand(text),null,text);
+ const calls=[],cmd=cases[0][1],module={getPermissions:async()=>({media:true}),execute:async c=>{calls.push(c);return 'Requested music search'}};
+ assert.equal(scopeForPhoneCommand({...cmd,player:'com.example.evil'}),null);
+ assert.equal(scopeForPhoneCommand({...cmd,query:'X; open settings'}),null);
+ await assert.rejects(executePhoneCommand({...module,getPermissions:async()=>({media:false})},cmd),/permission/i);
+ await executePhoneCommand(module,cmd,{expectedAccount:'https://veylqon.example|owner-1'});
+ assert.deepEqual(calls,[{...cmd,expectedAccount:'https://veylqon.example|owner-1'}]);
+});
+test('natural alarm wrappers and mixed timers, without guessed dates or durations',()=>{
+ assert.deepEqual(parsePhoneCommand('Could you wake me up at six thirty in the morning'),{type:'alarm',hour:6,minute:30});
+ assert.deepEqual(parsePhoneCommand('set alarm for 7:45 in the evening'),{type:'alarm',hour:19,minute:45});
+ assert.deepEqual(parsePhoneCommand('set a timer for 1 minute and 20 seconds'),{type:'timer',seconds:80});
+ assert.deepEqual(parsePhoneCommand('timer for 1 hour 30 minutes'),{type:'timer',seconds:5400});
+ assert.equal(parsePhoneCommand('timer for 2 minutes 80 seconds'),null);
+ assert.equal(parsePhoneCommand('set alarm for 7 tomorrow').type,'clarify');
+});
+test('AM/PM clarification is single turn, account bound and expires',async()=>{
+ const {pendingAlarm,resolveAlarmFollowUp}=await import('../src/phone-controls.mjs');
+ const ctx={account:'owner',now:100},p=pendingAlarm('wake me up at six thirty',ctx);
+ assert.deepEqual(resolveAlarmFollowUp('in the morning',p,{...ctx,now:200}),{type:'alarm',hour:6,minute:30});
+ assert.deepEqual(resolveAlarmFollowUp('PM',p,{...ctx,now:200}),{type:'alarm',hour:18,minute:30});
+ assert.equal(resolveAlarmFollowUp('PM',p,{account:'friend',now:200}),null);
+ assert.equal(resolveAlarmFollowUp('PM',p,{...ctx,now:45100}),null);
+ assert.equal(resolveAlarmFollowUp('PM and open Spotify',p,ctx),null);
+ assert.equal(pendingAlarm('alarm at 6 tomorrow',ctx),null);
+ assert.equal(pendingAlarm('timer for 0 minutes',ctx),null);
+});

@@ -19,7 +19,18 @@ export function modelPlanRequest(raw){
  const goal=match[1].trim();
  return {goal:raw.length<=1200&&!unsafe.test(raw)&&literal(goal,1100)?goal:null};
 }
-const handoff=step=>['alarm','timer','launch','health'].includes(step.kind);
+// Offer a reviewed model draft for an otherwise unsupported direct command.
+ // Only explicit action-shaped requests qualify, not arbitrary chat or private messaging.
+export function naturalModelAction(raw){
+ if(typeof raw!=='string'||raw.length>600||unsafe.test(raw))return null;
+ const text=stripAirWake(raw).trim();
+ const stripped=text.replace(/^(?:(?:can|could|would) you (?:please )?|please |i (?:want (?:you )?to|would like to) )/i,'');
+ if(!/^(?:open|launch|set|start|play|put on|pause|resume|skip|wake me|create (?:a )?(?:life os )?task|show (?:me )?my (?:life os )?tasks)\b/i.test(stripped))return null;
+ if(/\b(?:send|text|message|password|pin|otp|token|secret|bank|pay|purchase|delete|call|instagram|whatsapp|scroll|swipe|tap|unlock|accessibility|disable|bypass|without|don't|do not|never|maybe|if|unless)\b/i.test(stripped))return null;
+ if(/https?:|[;@]/i.test(stripped))return null;
+ return 'plan a workflow to '+text;
+}
+const handoff=step=>['alarm','timer','launch','health','musicSearch'].includes(step.kind);
 function checkedStep(s){
  if(exact(s,['kind'])&&['time','task-list'].includes(s.kind))return {kind:s.kind};
  if(exact(s,['kind','expression'])&&s.kind==='calculate'&&literal(s.expression,160)){
@@ -33,6 +44,7 @@ function checkedStep(s){
  if(exact(s,['kind','hour','minute'])&&s.kind==='alarm'&&scopeForPhoneCommand({type:'alarm',hour:s.hour,minute:s.minute}))return {kind:s.kind,hour:s.hour,minute:s.minute};
  if(exact(s,['kind','seconds'])&&s.kind==='timer'&&scopeForPhoneCommand({type:'timer',seconds:s.seconds}))return {kind:s.kind,seconds:s.seconds};
  if(exact(s,['kind','app'])&&s.kind==='launch'&&typeof s.app==='string'&&PLAN_LAUNCH_APPS.includes(s.app))return {kind:s.kind,app:s.app};
+ if(exact(s,['kind','query','player'])&&s.kind==='musicSearch'&&scopeForPhoneCommand({type:'musicSearch',query:s.query,player:s.player}))return {kind:s.kind,query:s.query,player:s.player};
  if(exact(s,['kind','action'])&&s.kind==='media'&&scopeForPhoneCommand({type:'media',action:s.action}))return {kind:s.kind,action:s.action};
  throw Error('Unsupported workflow suggestion');
 }

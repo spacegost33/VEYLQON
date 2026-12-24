@@ -1,5 +1,7 @@
 package com.veylqon.air
 
+import android.app.SearchManager
+import android.provider.MediaStore
 import android.app.Activity
 import android.app.KeyguardManager
 import android.content.ActivityNotFoundException
@@ -46,7 +48,7 @@ internal object AirPhoneControlEngine{
     private fun scope(c:AirDeviceCommand):String=when(c){
         is AirDeviceCommand.Alarm,is AirDeviceCommand.Timer->"alarm"
         is AirDeviceCommand.Launch->"launch"
-        is AirDeviceCommand.Media->"media"
+        is AirDeviceCommand.Media,is AirDeviceCommand.MusicSearch->"media"
         is AirDeviceCommand.Clarify->c.scope
     }
     private fun start(ctx:Context,intent:Intent):Boolean=try{
@@ -56,8 +58,8 @@ internal object AirPhoneControlEngine{
 
     // Called only by the existing opted-in, visible-overlay wake service after
     // a bounded recognized command from the user. Never accept model text here.
-    fun executeBackground(ctx:Context,raw:String,overlayVisible:Boolean):String?{
-        val command=AirPhoneGrammar.parse(raw)?:return null
+    fun executeBackground(ctx:Context,raw:String,overlayVisible:Boolean,resolvedAlarm:AirDeviceCommand.Alarm?=null):String?{
+        val command=resolvedAlarm?:AirPhoneGrammar.parse(raw)?:return null
         if(!overlayVisible||!AirPhoneConsent.unlocked(ctx)||!Settings.canDrawOverlays(ctx))
             return "Open AIR to perform that phone command."
         return execute(ctx,command)
@@ -94,6 +96,14 @@ internal object AirPhoneControlEngine{
                     else->try{ctx.packageManager.getLaunchIntentForPackage(AirPhoneGrammar.apps.getValue(c.app))}catch(_:Exception){null}
                 }
                 if(intent!=null&&start(ctx,intent))"Requested to open $display." else "Android could not open $display. Check that it is available on your device."
+            }
+            is AirDeviceCommand.MusicSearch->{
+                if(c.player !in AirPhoneGrammar.mediaPlayers||!AirPhoneGrammar.validMediaQuery(c.query))return "Unsupported music request."
+                val intent=Intent(MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH).putExtra(SearchManager.QUERY,c.query)
+                if(c.player!="default")intent.setPackage(AirPhoneGrammar.apps.getValue(c.player))
+                val player=AirPhoneGrammar.displayNames[c.player]?:"your Android music player"
+                if(start(ctx,intent))"Requested music search for ${c.query} in $player. Check playback in your player."
+                else "That player cannot handle this music search on your phone. Open the player and search manually."
             }
             is AirDeviceCommand.Media->{
                 val code=when(c.action){"play"->KeyEvent.KEYCODE_MEDIA_PLAY;"pause"->KeyEvent.KEYCODE_MEDIA_PAUSE;"next"->KeyEvent.KEYCODE_MEDIA_NEXT;"previous"->KeyEvent.KEYCODE_MEDIA_PREVIOUS;else->return "Unsupported media command."}
@@ -244,6 +254,7 @@ class AirPhoneControlsModule(private val ctx:ReactApplicationContext):ReactConte
                     "alarm"->{val h=integer(c,"hour");val m=integer(c,"minute");if(h!=null&&m!=null&&h in 0..23&&m in 0..59)AirDeviceCommand.Alarm(h,m) else null}
                     "timer"->integer(c,"seconds")?.takeIf{it in 1..86400}?.let{AirDeviceCommand.Timer(it)}
                     "launch"->str(c,"app")?.takeIf{AirPhoneGrammar.apps.containsKey(it)}?.let{AirDeviceCommand.Launch(it)}
+                    "musicSearch"->{val query=str(c,"query");val player=str(c,"player");if(query!=null&&player!=null&&AirPhoneGrammar.validMediaQuery(query)&&player in AirPhoneGrammar.mediaPlayers)AirDeviceCommand.MusicSearch(query,player) else null}
                     "media"->str(c,"action")?.takeIf{it in setOf("play","pause","next","previous")}?.let{AirDeviceCommand.Media(it)}
                     else->null
                 }
