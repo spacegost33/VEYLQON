@@ -48,3 +48,14 @@ test('Health review link is typed, literal, and never direct execution',()=>{
  }
  for(const url of ['novahealth://air','novahealth://air?review=run.start&force=true','novahealth://air?review=run.start#x','novahealth://air?review=run.start%20'])assert.equal(healthAirReviewSpec(url),null);
 });
+
+test('each companion bundle explicitly watches shared AIR source and resolves its own modules',()=>{
+ for(const app of ['health-mobile','life-os-mobile','learn-mobile','shop-mobile']){
+  const config=read('apps/'+app+'/metro.config.js');
+  assert.match(config,/getDefaultConfig\(__dirname\)/);
+  assert.match(config,/config\.watchFolders=.*path\.resolve\(__dirname,'\.\.\/shared'\)/);
+  assert.match(config,/path\.resolve\(__dirname,'\.\.\/air-mobile\/assets'\)/);
+  assert.match(config,/config\.resolver\.nodeModulesPaths=\[path\.join\(__dirname,'node_modules'\)\]/);
+ }
+ assert.match(read('apps/learn-mobile/metro.config.js'),/path\.resolve\(__dirname,'\.\.\/\.\.\/web\/core'\)/);
+});
