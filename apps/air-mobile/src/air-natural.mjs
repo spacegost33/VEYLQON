@@ -4,7 +4,7 @@ export function naturalRequest(raw){
  const text=String(raw||'').trim();
  let v=text.toLowerCase().replace(/[?!.,]+$/,'').replace(/[’]/g,"'").replace(/^((hey|hello|hi) air|air)[,: ]+/,'').replace(/^(could|can|would) you (please )?/,'').replace(/^i (want (you )?to|would like to) /,'').replace(/^please /,'').replace(/ (for me|please)$/,'').replace(/ please$/,'').replace(/ for me$/,'');
  if(/^(?:(?:send|draft|compose|write)\s+(?:an?\s+)?(?:sms|text\s+message|message)\s+(?:to\s+)?|text\s+(?:to\s+)?).{1,80}?\s+(?:saying|that\s+says|with\s+the\s+message)\s+.{1,500}$/i.test(text))return {kind:'command',text};
- if(parsePhoneCommand(text)?.type==='musicSearch')return {kind:'command',text};
+ if(['musicSearch','webSearch'].includes(parsePhoneCommand(text)?.type))return {kind:'command',text};
  const actionWords='(?:open|launch|send|set|start|stop|record|create|add|delete|pay|buy|pause|resume|finish)';
  const actionLike=new RegExp('^(?:(?:no|do not|don[\x27]?t|never|not|maybe|if|unless)\\b[^.?!]{0,100}\\b)?'+actionWords+'\\b').test(v)||/^i have .*set (?:a )?timer/.test(v);
  if(actionLike&&/^(?:no|don'?t|do not|never|not|maybe|if|unless)\b/.test(v))return {kind:'clarify',reply:'Understood. I will not act on that request. What would you like me to do instead?'};

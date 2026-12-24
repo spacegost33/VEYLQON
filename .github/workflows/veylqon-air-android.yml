@@ -3,6 +3,10 @@ name: VEYLQON AIR Android APK
 on:
   workflow_dispatch:
     inputs:
+      air_notification_test:
+        description: Private notification-listener test, for policy-reviewed distribution only (not public release)
+        type: boolean
+        default: false
       air_owner_experimental:
         description: Private owner-voice research APK (not for public release)
         type: boolean
@@ -16,8 +20,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
+      AIR_NOTIFICATION_ACCESS_ENABLED: ${{ inputs.air_notification_test && '1' || '0' }}
       AIR_OWNER_EXPERIMENTAL: ${{ inputs.air_owner_experimental && '1' || '0' }}
-      APK_NAME: ${{ inputs.air_owner_experimental && 'VEYLQON-AIR-1.34.1-OwnerTest.apk' || 'VEYLQON-AIR-1.34.1.apk' }}
+      APK_NAME: ${{ inputs.air_notification_test && 'VEYLQON-AIR-1.35.0-NotificationTest.apk' || (inputs.air_owner_experimental && 'VEYLQON-AIR-1.35.0-OwnerTest.apk' || 'VEYLQON-AIR-1.35.0.apk') }}
     defaults:
       run:
         working-directory: apps/air-mobile
@@ -40,7 +45,16 @@ jobs:
           SDKMANAGER="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
           yes | "$SDKMANAGER" --licenses > /dev/null || true
           "$SDKMANAGER" "platform-tools" "platforms;android-35" "platforms;android-36" "build-tools;35.0.0" "build-tools;36.0.0"
+      - name: Keep experimental builds separate
+        run: |
+          if [ "$AIR_OWNER_EXPERIMENTAL" = 1 ] && [ "$AIR_NOTIFICATION_ACCESS_ENABLED" = 1 ]; then
+            echo "Build only one research variant at a time"; exit 1
+          fi
       - run: npm ci
+      - name: Verify ARM64 local model runtime
+        run: |
+          test -f node_modules/llama.rn/android/src/main/jniLibs/arm64-v8a/librnllama_v8.so
+          test -f node_modules/llama.rn/android/src/main/jniLibs/arm64-v8a/librnllama.so
       - run: npm test
       - uses: actions/setup-python@v5
         with:
@@ -76,15 +90,20 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$apk"
           cp "$apk" "$APK_NAME"
           AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
-          "$AAPT" dump badging "$APK_NAME" | grep -F "package: name='com.veylqon.air' versionCode='13401' versionName='1.34.1'"
+          "$AAPT" dump badging "$APK_NAME" | grep -F "package: name='com.veylqon.air' versionCode='13500' versionName='1.35.0'"
           "$AAPT" dump permissions "$APK_NAME" | grep -F android.permission.SYSTEM_ALERT_WINDOW
           "$AAPT" dump xmltree "$APK_NAME" AndroidManifest.xml | grep -F AirWakeService
           "$AAPT" dump xmltree "$APK_NAME" AndroidManifest.xml > "${RUNNER_TEMP}/air-manifest.txt"
           if grep -Eiq "BIND_ACCESSIBILITY_SERVICE|android.accessibilityservice.AccessibilityService|AirExplicitScrollService" "${RUNNER_TEMP}/air-manifest.txt"; then echo "Unexpected accessibility service in AIR release"; exit 1; fi
+          if [ "$AIR_NOTIFICATION_ACCESS_ENABLED" = 1 ]; then
+            grep -F android.permission.BIND_NOTIFICATION_LISTENER_SERVICE "${RUNNER_TEMP}/air-manifest.txt"
+          elif grep -Eiq "BIND_NOTIFICATION_LISTENER_SERVICE|android.service.notification.NotificationListenerService" "${RUNNER_TEMP}/air-manifest.txt"; then
+            echo "Unexpected notification listener in standard AIR release"; exit 1
+          fi
           python scripts/inspect-air-apk.py "$APK_NAME"
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ inputs.air_owner_experimental && 'veylqon-air-owner-experimental-signed-apk' || (github.ref == 'refs/heads/beta' && 'veylqon-air-beta-signed-apk' || 'veylqon-air-production-signed-apk') }}
+          name: ${{ inputs.air_notification_test && 'veylqon-air-notification-test-signed-apk' || (inputs.air_owner_experimental && 'veylqon-air-owner-experimental-signed-apk' || (github.ref == 'refs/heads/beta' && 'veylqon-air-beta-signed-apk' || 'veylqon-air-production-signed-apk')) }}
           path: apps/air-mobile/${{ env.APK_NAME }}
           if-no-files-found: error
           retention-days: 14

@@ -25,7 +25,7 @@ import com.facebook.react.uimanager.ViewManager
 import java.util.Locale
 
 internal object AirPhoneConsent{
-    val scopes=listOf("alarm","launch","media","message","deviceStatus")
+    val scopes=listOf("alarm","launch","media","message","deviceStatus","browser")
     private const val PREFS="air-phone-controls-v1"
     fun enabled(ctx:Context,scope:String):Boolean {
         val account=AirAccountGate.account();return account.isNotEmpty()&&scope in scopes&&ctx.getSharedPreferences(PREFS,Context.MODE_PRIVATE).getBoolean("$account:$scope",false)
@@ -48,6 +48,7 @@ internal object AirPhoneControlEngine{
     private fun scope(c:AirDeviceCommand):String=when(c){
         is AirDeviceCommand.Alarm,is AirDeviceCommand.Timer->"alarm"
         is AirDeviceCommand.Launch->"launch"
+        is AirDeviceCommand.WebSearch->"browser"
         is AirDeviceCommand.Media,is AirDeviceCommand.MusicSearch->"media"
         is AirDeviceCommand.Clarify->c.scope
     }
@@ -96,6 +97,14 @@ internal object AirPhoneControlEngine{
                     else->try{ctx.packageManager.getLaunchIntentForPackage(AirPhoneGrammar.apps.getValue(c.app))}catch(_:Exception){null}
                 }
                 if(intent!=null&&start(ctx,intent))"Requested to open $display." else "Android could not open $display. Check that it is available on your device."
+            }
+            is AirDeviceCommand.WebSearch->{
+                if(c.browser !in AirPhoneGrammar.webBrowsers||!AirPhoneGrammar.validWebQuery(c.query))return "Unsupported web search."
+                // Fixed HTTPS origin. User words are encoded only as q; never a supplied URL or action.
+                val url=Uri.Builder().scheme("https").authority("www.google.com").path("/search").appendQueryParameter("q",c.query).build()
+                val intent=Intent(Intent.ACTION_VIEW,url).addCategory(Intent.CATEGORY_BROWSABLE)
+                if(c.browser=="chrome")intent.setPackage(AirPhoneGrammar.apps.getValue("chrome"))
+                if(start(ctx,intent))"Requested a browser search, sir. Check the results in your browser." else "Your requested browser could not open that search. Open your browser and try the search there."
             }
             is AirDeviceCommand.MusicSearch->{
                 if(c.player !in AirPhoneGrammar.mediaPlayers||!AirPhoneGrammar.validMediaQuery(c.query))return "Unsupported music request."
@@ -254,6 +263,7 @@ class AirPhoneControlsModule(private val ctx:ReactApplicationContext):ReactConte
                     "alarm"->{val h=integer(c,"hour");val m=integer(c,"minute");if(h!=null&&m!=null&&h in 0..23&&m in 0..59)AirDeviceCommand.Alarm(h,m) else null}
                     "timer"->integer(c,"seconds")?.takeIf{it in 1..86400}?.let{AirDeviceCommand.Timer(it)}
                     "launch"->str(c,"app")?.takeIf{AirPhoneGrammar.apps.containsKey(it)}?.let{AirDeviceCommand.Launch(it)}
+                    "webSearch"->{val query=str(c,"query");val browser=str(c,"browser");if(query!=null&&browser!=null&&browser in AirPhoneGrammar.webBrowsers&&AirPhoneGrammar.validWebQuery(query))AirDeviceCommand.WebSearch(query,browser) else null}
                     "musicSearch"->{val query=str(c,"query");val player=str(c,"player");if(query!=null&&player!=null&&AirPhoneGrammar.validMediaQuery(query)&&player in AirPhoneGrammar.mediaPlayers)AirDeviceCommand.MusicSearch(query,player) else null}
                     "media"->str(c,"action")?.takeIf{it in setOf("play","pause","next","previous")}?.let{AirDeviceCommand.Media(it)}
                     else->null

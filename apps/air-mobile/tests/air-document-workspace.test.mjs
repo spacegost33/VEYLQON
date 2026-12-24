@@ -3,13 +3,15 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {createRequire} from 'node:module';
 import * as policy from '../src/air-document-policy.mjs';
+import * as codePolicy from '../src/air-code-workspace.mjs';
+import * as agentClient from '../src/agent-client.mjs';
 const require=createRequire(import.meta.url);
 const babel=require('@babel/core');
 const account='https://veylqon.example|owner-1';
 const defer=()=>{let resolve;const promise=new Promise(r=>{resolve=r});return {promise,resolve}};
 
-function fixture({open=async()=>({name:'notes.md',content:'Hello ಕನ್ನಡ',bytes:Buffer.byteLength('Hello ಕನ್ನಡ')}),exporter=async(_a,_f,c)=>({bytes:Buffer.byteLength(c)}),accountKey=account,draft=null}={}){
- let cursor=0,dirty=true,effects=[],tree,props={account:accountKey,suggestedDraft:draft},dialog;
+function fixture({open=async()=>({name:'notes.md',content:'Hello ಕನ್ನಡ',bytes:Buffer.byteLength('Hello ಕನ್ನಡ')}),exporter=async(_a,_f,c)=>({bytes:Buffer.byteLength(c)}),accountKey=account,draft=null,modelAccess=null,reviewer=agentClient.streamAirAgent,runner=agentClient.executeReviewedPythonDraft}={}){
+ let cursor=0,dirty=true,effects=[],tree,props={account:accountKey,suggestedDraft:draft,modelAccess},dialog;
  const slots=[],events=[],listeners=new Set();
  const react={
   createElement(type,p,...children){return {type,props:{...(p||{}),children}}},
@@ -23,7 +25,7 @@ function fixture({open=async()=>({name:'notes.md',content:'Hello ಕನ್ನಡ
   cancel:(...args)=>events.push(['cancel',...args])
  }},AppState:{currentState:'active',addEventListener:(_event,fn)=>{listeners.add(fn);return {remove:()=>listeners.delete(fn)}}},Alert:{alert:(title,detail,buttons,options)=>{dialog={title,detail,buttons,options};events.push(['review',title,detail])}},StyleSheet:{create:x=>x}};
  for(const tag of ['View','Text','Pressable','TextInput'])rn[tag]=tag;
- const modules={react,'react-native':rn,'./air-document-policy.mjs':policy};
+ const modules={react,'react-native':rn,'./air-document-policy.mjs':policy,'./air-code-workspace.mjs':codePolicy,'./agent-client.mjs':{streamAirAgent:opts=>{events.push(['network-review',opts]);return reviewer(opts)},executeReviewedPythonDraft:opts=>{events.push(['network-run',opts]);return runner(opts)}}};
  const code=babel.transformSync(fs.readFileSync(new URL('../src/air-document-workspace.js',import.meta.url),'utf8'),{babelrc:false,configFile:false,plugins:[require.resolve('@babel/plugin-transform-react-jsx'),require.resolve('@babel/plugin-transform-modules-commonjs')]}).code;
  const mod={exports:{}};new Function('require','module','exports',code)(n=>{assert.ok(n in modules,n);return modules[n]},mod,mod.exports);
  function all(root,pred){if(!root||typeof root!=='object')return [];if(Array.isArray(root))return root.flatMap(x=>all(x,pred));return [...(pred(root)?[root]:[]),...all(root.props?.children,pred)]}
@@ -99,5 +101,48 @@ test('existing draft survives declined replacement and a cancelled Android picke
   assert.equal(f.events.filter(e=>e[0]==='open').length,1);
   task=f.btn('Use latest AIR code draft').onPress();await f.flush();f.respond(false);await task;await f.flush();
   assert.equal(f.input('Review and edit exact document draft').value,'unsaved text');
+ }finally{f.close()}
+});
+
+const example={filename:'sample.py',language:'python',content:'print(1)'};
+const access={origin:'https://veylqon.example',token:'session',execution:true,language:'en'};
+async function enterCode(f){
+ await f.flush();f.input('Output filename').onChangeText(example.filename);f.input('Review and edit exact document draft').onChangeText(example.content);await f.flush();
+ f.input('Source review request').onChangeText('Print 2 instead.');await f.flush();
+}
+test('actual coding workspace: exact separate source consent, replacement review, editor acceptance, independent export',async()=>{
+ const changed={...example,content:'print(2)'};
+ const f=fixture({modelAccess:access,reviewer:async opts=>{assert.equal(opts.workspaceConsent,true);assert.deepEqual(opts.workspaceContext,{operation:'revise',source:example});return {reply:'Changed number.',artifact:changed}}});
+ try{
+  await enterCode(f);
+  let task=f.btn('Review and ask for code changes').onPress();await f.flush();
+  assert.ok(f.events.some(e=>e[0]==='review'&&e[2].includes(example.content)&&e[2].includes('Print 2 instead.')));
+  assert.ok(!f.events.some(e=>e[0]==='network-review'));f.respond(false);await task;await f.flush();
+  assert.ok(!f.events.some(e=>e[0]==='network-review'));
+  task=f.btn('Review and ask for code changes').onPress();await f.flush();f.respond(true);await task;await f.flush();
+  assert.equal(f.input('Review and edit exact document draft').value,example.content);
+  assert.ok(f.btn('Accept reviewed replacement into editor'));
+  task=f.btn('Accept reviewed replacement into editor').onPress();await f.flush();f.respond(true);await task;await f.flush();
+  assert.equal(f.input('Review and edit exact document draft').value,changed.content);
+  assert.ok(!f.events.some(e=>e[0]==='save'||e[0]==='network-run'));
+  task=f.btn('Review and save as new document').onPress();await f.flush();f.respond(true);await task;await f.flush();
+  assert.deepEqual(f.events.filter(e=>e[0]==='save'),[['save',account,example.filename,changed.content]]);
+ }finally{f.close()}
+});
+test('stale review, revoked permission and Python runner each fail or require confirmation',async()=>{
+ const deferred=defer(),f=fixture({modelAccess:access,reviewer:()=>deferred.promise,runner:async opts=>{assert.equal(opts.confirmed,true);assert.deepEqual(opts.artifact,example);return {status:'completed',stdout:'1',stderr:'',exitCode:0}}});
+ try{
+  await enterCode(f);
+  let task=f.btn('Review and ask for code changes').onPress();await f.flush();f.respond(true);await f.flush();
+  f.update({modelAccess:null});await f.flush();
+  assert.equal(f.events.find(e=>e[0]==='network-review')[1].signal.aborted,true);
+  deferred.resolve({reply:'changed',artifact:{...example,content:'print(3)'}});await task;await f.flush();
+  assert.equal(f.btn('Accept reviewed replacement into editor'),undefined);
+  assert.equal(f.input('Review and edit exact document draft').value,example.content);
+  f.update({modelAccess:access});await f.flush();
+  task=f.btn('Review and run editor Python once').onPress();await f.flush();assert.ok(!f.events.some(e=>e[0]==='network-run'));f.respond(false);await task;await f.flush();
+  assert.ok(!f.events.some(e=>e[0]==='network-run'));
+  task=f.btn('Review and run editor Python once').onPress();await f.flush();f.respond(true);await task;await f.flush();
+  assert.equal(f.events.filter(e=>e[0]==='network-run').length,1);
  }finally{f.close()}
 });

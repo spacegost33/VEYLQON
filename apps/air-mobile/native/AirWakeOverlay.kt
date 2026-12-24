@@ -82,14 +82,14 @@ internal class AirWakeOverlay(private val context:Context,private val onTap:()->
     private var savedY:Int?=null
     private var userPlaced=false
     private fun dp(n:Int)=(n*context.resources.displayMetrics.density).toInt()
-    private fun chip(color:Int)=GradientDrawable().apply{setColor(color);cornerRadius=dp(22).toFloat();setStroke(dp(1),Color.rgb(137,171,174))}
+    private fun chip(color:Int)=GradientDrawable().apply{setColor(color);cornerRadius=dp(22).toFloat();setStroke(dp(1),Color.rgb(203,77,89))}
     fun visible():Boolean=root?.let{it.isAttachedToWindow&&it.isShown&&it.windowVisibility==View.VISIBLE}==true
     fun show(label:String,phase:String):Boolean{
         if(Build.VERSION.SDK_INT<26||!Settings.canDrawOverlays(context)||!AirConversationWindow.showHud(phase)){hide();return false}
         if(root==null)try{
             val row=LinearLayout(context).apply{orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER_HORIZONTAL;setPadding(dp(4),dp(2),dp(4),dp(2))}
             val text=TextView(context).apply{
-                setTextColor(Color.rgb(231,239,240));textSize=12f;gravity=Gravity.CENTER_VERTICAL;setPadding(dp(9),0,dp(7),0);maxWidth=dp(180);minHeight=dp(44);background=chip(Color.argb(222,25,43,45));contentDescription="AIR, open or dismiss";isClickable=true;setOnClickListener{onTap()}
+                setTextColor(Color.rgb(255,235,236));textSize=12f;gravity=Gravity.CENTER_VERTICAL;setPadding(dp(9),0,dp(7),0);maxWidth=dp(180);minHeight=dp(44);background=chip(Color.argb(235,32,17,22));contentDescription="AIR, open or dismiss";isClickable=true;setOnClickListener{onTap()}
             }
             if(bitmaps==null)bitmaps=(0..8).map{index->
                 try{context.assets.open("air-halo/halo_%02d.png".format(Locale.ROOT,index)).use{BitmapFactory.decodeStream(it)}}catch(_:Exception){null}
@@ -99,7 +99,7 @@ internal class AirWakeOverlay(private val context:Context,private val onTap:()->
             row.addView(mascot,LinearLayout.LayoutParams(dp(108),dp(108)))
             val controls=LinearLayout(context).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL}
             controls.addView(text)
-            val off=TextView(context).apply{this.text="×";setTextColor(Color.rgb(231,239,240));textSize=24f;gravity=Gravity.CENTER;minWidth=dp(44);minHeight=dp(44);contentDescription="Put AIR to sleep; wake remains enabled";isClickable=true;background=chip(Color.argb(222,25,43,45));setOnClickListener{onSleep()}}
+            val off=TextView(context).apply{this.text="×";setTextColor(Color.rgb(255,235,236));textSize=24f;gravity=Gravity.CENTER;minWidth=dp(44);minHeight=dp(44);contentDescription="Put AIR to sleep; wake remains enabled";isClickable=true;background=chip(Color.argb(235,32,17,22));setOnClickListener{onSleep()}}
             controls.addView(off);row.addView(controls)
             val params=WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT,WindowManager.LayoutParams.WRAP_CONTENT,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,PixelFormat.TRANSLUCENT)
             params.gravity=Gravity.TOP or Gravity.START
@@ -173,6 +173,9 @@ internal class AirWakeSpeech(private val context:Context){
     private var timeout:Runnable?=null
     private var retry:Runnable?=null
     private var generation=0L
+    companion object {
+        const val MICROPHONE_RETRY="Android speech microphone is temporarily unavailable"
+    }
     fun available(allowPlatform:Boolean=false):Boolean=try{
         (Build.VERSION.SDK_INT>=31&&SpeechRecognizer.isOnDeviceRecognitionAvailable(context))||(allowPlatform&&SpeechRecognizer.isRecognitionAvailable(context))
     }catch(_:Exception){false}
@@ -185,9 +188,11 @@ internal class AirWakeSpeech(private val context:Context){
         val expires=android.os.SystemClock.elapsedRealtime()+15000L
         val epoch=generation
         var retries=0
+        var lastTransientFailure=false
+        fun expirationReason()=if(lastTransientFailure)MICROPHONE_RETRY else "No command heard"
         fun begin(platform:Boolean){
             if(epoch!=generation||callback==null)return
-            if(android.os.SystemClock.elapsedRealtime()>=expires){finish(null,"No command heard");return}
+            if(android.os.SystemClock.elapsedRealtime()>=expires){finish(null,expirationReason());return}
 
             try{
                 val speech=if(platform)SpeechRecognizer.createSpeechRecognizer(context) else {
@@ -195,8 +200,9 @@ internal class AirWakeSpeech(private val context:Context){
                     SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
                 }
                 recognizer=speech
+                var ready=false
                 speech.setRecognitionListener(object:RecognitionListener{
-                    override fun onReadyForSpeech(params:Bundle?){if(recognizer===speech)onReady()}
+                    override fun onReadyForSpeech(params:Bundle?){if(recognizer===speech){ready=true;lastTransientFailure=false;onReady()}}
                     override fun onBeginningOfSpeech(){}
                     override fun onRmsChanged(rmsdB:Float){if(recognizer===speech)onLevel(rmsdB)}
                     override fun onBufferReceived(buffer:ByteArray?){}
@@ -204,18 +210,20 @@ internal class AirWakeSpeech(private val context:Context){
                     override fun onError(error:Int){if(recognizer===speech){
                         val noSpeech=error==SpeechRecognizer.ERROR_NO_MATCH||error==SpeechRecognizer.ERROR_SPEECH_TIMEOUT
                         val remaining=expires-android.os.SystemClock.elapsedRealtime()
-                        val transient=noSpeech||error==SpeechRecognizer.ERROR_RECOGNIZER_BUSY||error==SpeechRecognizer.ERROR_AUDIO
-                        if(transient&&remaining>0L){
+                        val audioFailure=error==SpeechRecognizer.ERROR_RECOGNIZER_BUSY||error==SpeechRecognizer.ERROR_AUDIO||error==SpeechRecognizer.ERROR_SERVER_DISCONNECTED
+                        lastTransientFailure=audioFailure||noSpeech&&!ready
+                        val transient=noSpeech||audioFailure
+                        if(transient&&remaining>0L&&(noSpeech&&ready||retries<6)){
                             recognizer=null;try{speech.cancel();speech.destroy()}catch(_:Exception){}
                             timeout?.let{main.removeCallbacks(it)};timeout=null
-                            val delay=if(retries<5)minOf(1600L,400L+250L*retries++) else remaining
-                            retry=Runnable{if(epoch==generation&&callback!=null){retry=null;if(android.os.SystemClock.elapsedRealtime()>=expires)finish(null,"No command heard")else begin(platform)}}
+                            val delay=minOf(1200L,220L+180L*retries++)
+                            retry=Runnable{if(epoch==generation&&callback!=null){retry=null;if(android.os.SystemClock.elapsedRealtime()>=expires)finish(null,expirationReason())else begin(platform)}}
                             main.postDelayed(retry!!,minOf(delay,remaining))
-                        }else if(!platform&&allowPlatform&&!noSpeech&&remaining>0L){
+                        }else if(!platform&&allowPlatform&&!transient&&remaining>0L){
                             // Only after the user separately allowed platform speech.
                             recognizer=null;try{speech.cancel();speech.destroy()}catch(_:Exception){}
                             timeout?.let{main.removeCallbacks(it)};timeout=null;begin(true)
-                        }else finish(null,if(noSpeech)"No command heard" else "Android speech failed (code $error). Check language download and microphone permission.")
+                        }else finish(null,if(transient)expirationReason() else "Android speech failed (code $error). Check language download and microphone permission.")
                     }}
                     override fun onResults(results:Bundle?){if(recognizer===speech){
                         val text=results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim()?.take(1200)
@@ -230,10 +238,10 @@ internal class AirWakeSpeech(private val context:Context){
                     .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,!platform)
                     .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS,false)
                     .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,1)
-                val deadline=Runnable{if(recognizer===speech)finish(null,"No command heard")}
+                val deadline=Runnable{if(recognizer===speech){if(!ready)lastTransientFailure=true;finish(null,expirationReason())}}
                 timeout=deadline;main.postDelayed(deadline,(expires-android.os.SystemClock.elapsedRealtime()).coerceAtLeast(0L))
                 speech.startListening(request)
-            }catch(_:Exception){if(!platform&&allowPlatform){try{recognizer?.destroy()}catch(_:Exception){};recognizer=null;begin(true)}else finish(null,"Speech unavailable. Check Android speech settings.")}
+            }catch(_:Exception){if(!platform&&allowPlatform){val old=recognizer;recognizer=null;try{old?.destroy()}catch(_:Exception){};timeout?.let{main.removeCallbacks(it)};timeout=null;begin(true)}else finish(null,"Speech unavailable. Check Android speech settings.")}
         }
         begin(!offline)
     }

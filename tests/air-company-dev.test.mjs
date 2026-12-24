@@ -109,6 +109,10 @@ test('company developer CLI proposes canonical private patch, confirms owner, an
  const reviewed=await f.command(['review',id]);
  assert.equal(reviewed.code,0,reviewed.err);
  assert.match(reviewed.out,/record myrunn/);
+ assert.match(reviewed.out,/Changed files: apps\/air-mobile\/src\/air-natural\.mjs/);
+ assert.match(reviewed.out,/Patch SHA-256: [0-9a-f]{64}/);
+ assert.match(reviewed.out,/Focused test status: not run/);
+ assert.match(reviewed.out,/Export status: not exported/);
  failed(await f.command(['test',id]),/Explicit approval/);
  failed(await f.command(['test',id,'--approve','a'.repeat(64)]),/Explicit approval/);
  failed(await f.command(['export',id,'--approve',id]),/successful focused test receipt/);
@@ -223,11 +227,14 @@ test('real dedicated Linux isolation: approved fixed tests and separate export; 
  assert.ok(Number(/^# pass ([0-9]+)$/m.exec(tested.out)?.[1])>=12);
  assert.equal(existsSync(join(dir,'test-receipt.json')),true);
  assert.equal(existsSync(join(dir,'approved.patch')),false);
+ assert.match((await f.command(['review',id])).out,/Focused test status: [0-9]+ passed/);
  failed(await f.command(['export',id]),/Explicit approval/);
  const exported=await f.command(['export',id,'--approve',id]);
  assert.equal(exported.code,0,exported.err);
  assert.equal(readFileSync(join(dir,'approved.patch'),'utf8'),readFileSync(join(dir,'candidate.patch'),'utf8'));
  assert.match(exported.out,/git apply --check/);
+ assert.match(exported.out,/Focused tests: [0-9]+ passed/);
+ assert.match((await f.command(['review',id])).out,/Export status: reviewed patch file exists and matches/);
  unchanged(f);
  // Candidate code may be malicious despite static validation. A forced
  // outside-snapshot write must fail closed under the real sandbox.
@@ -240,5 +247,14 @@ test('real dedicated Linux isolation: approved fixed tests and separate export; 
  assert.equal(existsSync(marker),false);
  assert.equal(existsSync(join(f.proposalRoot,badId,'test-receipt.json')),false);
  failed(await f.command(['export',badId,'--approve',badId]),/successful focused test receipt/);
+ unchanged(f);
+});
+
+test('company review rejects invalid focused receipt rather than implying it passed',async t=>{
+ const f=await fixture(t),id=idOf(await f.command(f.propose)),dir=join(f.proposalRoot,id);
+ writeFileSync(join(dir,'test-receipt.json'),JSON.stringify({id,focusedTests:99}),{mode:0o600});
+ failed(await f.command(['review',id]),/receipt does not match/);
+ failed(await f.command(['export',id,'--approve',id]),/receipt does not match/);
+ assert.equal(existsSync(join(dir,'approved.patch')),false);
  unchanged(f);
 });

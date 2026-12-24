@@ -2,13 +2,13 @@
   "expo": {
     "name": "VEYLQON Learn",
     "slug": "veylqon-learn",
-    "version": "1.33.4",
+    "version": "1.35.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "veylqonlearn",
     "android": {
       "package": "com.veylqon.learn",
-      "versionCode": 13304,
+      "versionCode": 13500,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive.png",
         "backgroundColor": "#20313D"

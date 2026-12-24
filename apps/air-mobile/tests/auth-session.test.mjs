@@ -36,6 +36,7 @@ test('cold start verifies session with backend; invalidated and offline sessions
  assert.equal(activeAccount(origin,restored),origin+'|account-A');
  assert.equal(await airRestoreSession(s,async()=>response({user:null})),null);
  assert.equal(await airRestoreSession(s,async()=>response({},401)),null);
- await assert.rejects(airRestoreSession(s,async()=>{throw Error('offline')}),/offline/);
+ await assert.rejects(airRestoreSession(s,async()=>{throw Error('offline')}),e=>e.transportUnavailable===true);
+ await assert.rejects(airRestoreSession(s,async()=>response({},503)),e=>e.transportUnavailable===true);
  let called=false;assert.equal(await airRestoreSession(session({expires:null}),async()=>{called=true}),null);assert.equal(called,false);
 });

@@ -4,9 +4,9 @@ if(!/^https:\/\/[a-z0-9.-]+(?::\d+)?$/i.test(origin))throw Error('HTTPS AIR orig
 async function authRequest(path,{token,method='GET',body,fetcher=fetch}={}){
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
  try{
-  const res=await fetcher(origin+path,{method,credentials:'omit',headers:{Accept:'application/json',...(token?{Authorization:'Bearer '+token}:{}),...(body!==undefined?{'Content-Type':'application/json'}:{})},body:body===undefined?undefined:JSON.stringify(body),signal:controller.signal});
-  let value;try{value=await res.json()}catch{throw Error('Invalid response from VEYLQON. Try again.')}
-  if(!res.ok){const error=Error(value.error||'Request failed');error.status=res.status;throw error}
+  let res;try{res=await fetcher(origin+path,{method,credentials:'omit',headers:{Accept:'application/json',...(token?{Authorization:'Bearer '+token}:{}),...(body!==undefined?{'Content-Type':'application/json'}:{})},body:body===undefined?undefined:JSON.stringify(body),signal:controller.signal});}catch(cause){throw Object.assign(Error('Cannot connect to VEYLQON.'),{transportUnavailable:true,cause});}
+  let value;try{value=await res.json()}catch{throw Object.assign(Error('Invalid response from VEYLQON. Try again.'),{transportUnavailable:res.status>=500&&res.status<=599})}
+  if(!res.ok){const error=Error(value.error||'Request failed');error.status=res.status;error.transportUnavailable=res.status>=500&&res.status<=599;throw error}
   return value;
  }finally{clearTimeout(timer)}
 }

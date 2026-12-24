@@ -1,10 +1,11 @@
 // Device actions are parsed only from explicit human speech/text. Never feed
 // model-generated text or the output of another app into this command parser.
-export const PHONE_SCOPES=Object.freeze(['alarm','launch','media','message']);
+export const PHONE_SCOPES=Object.freeze(['alarm','launch','media','message','browser']);
 export const PHONE_SCOPE_COPY=Object.freeze({
   alarm:'Ask Android Clock to set alarms and timers you specify.',
   launch:'Open only listed installed apps or Android settings screens when you name one.',
   media:'Request play, pause, next or previous, or ask an installed music player to search by title.',
+  browser:'Send only the explicitly requested search words to Google in your chosen browser. No page or tab reading.',
   message:'Review recipient and message, then open Android’s SMS composer. You choose whether to send.'
 });
 export const PHONE_APPS=Object.freeze({
@@ -34,6 +35,8 @@ export function normalizePhoneNumber(value){
 }
 export const MEDIA_PLAYERS=Object.freeze(['default','spotify','youtube music']);
 export function validMediaQuery(query){return typeof query==='string'&&query.length>=1&&query.length<=120&&query===query.trim()&&!/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069;]|https?:|\b(?:then|and then)\b|\b(?:and|also)\s+(?:open|launch|set|start|send|delete|buy|pay|scroll|pause|stop|play)\b/iu.test(query);}
+export const WEB_BROWSERS=Object.freeze(['default','chrome']);
+export function validWebQuery(query){return typeof query==='string'&&query.length>=1&&query.length<=160&&query===query.trim()&&!/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069;]|https?:|\b(?:then|and then)\b|\b(?:and|also)\s+(?:open|launch|set|start|send|delete|buy|pay|scroll|pause|stop|play|search)\b/iu.test(query);}
 function parseAlarmTime(time){
   const normalized=time.toLowerCase().trim().replace(/\s+(?:in the )?morning$/,' am').replace(/\s+(?:in the )?(?:afternoon|evening)$/,' pm').replace(/\b(a|p)\.?\s*m\.?$/,'$1m').replace(/\s+/g,' ');
   const meridiem=normalized.match(/(?:\s*)(am|pm)$/);
@@ -69,6 +72,10 @@ export function parsePhoneCommand(raw){
     return {type:'message',recipient,number,body};
   }
   const single=original.replace(/^(?:(?:can|could|would) you (?:please )?|i (?:want (?:you )?to|would like to) )/i,'').replace(/^please\s+/i,'').replace(/\s+(?:please|for me)$/i,'').trim();
+  const chromeSearch=single.match(/^(?:open|launch)\s+(?:google )?chrome\s+(?:and(?: then)?|then)\s+search(?:\s+for)?\s+(.+)$/i)||single.match(/^search\s+(?:in|on)\s+(?:google )?chrome\s+for\s+(.+)$/i)||single.match(/^search(?:\s+for)?\s+(.+?)\s+(?:in|on)\s+(?:google )?chrome[.?!]?$/i);
+  const webSearch=single.match(/^(?:search\s+(?:(?:the web|google)\s+)?for|google)\s+(.+)$/i);
+  const search=chromeSearch||webSearch;
+  if(search){const query=search[1].trim();return validWebQuery(query)?{type:'webSearch',query,browser:chromeSearch?'chrome':'default'}:null;}
   const text=single.toLowerCase().replace(/\s+please$/,'').replace(/[.?!]+$/,'').trim();
   const alarm=text.match(/^(?:set\s+(?:an?\s+)?alarm\s+(?:for|at)|alarm\s+(?:for|at)|wake\s+me\s+(?:up\s+)?at)\s+(.+)$/);
   if(alarm){const time=parseAlarmTime(alarm[1]);return time?{type:'alarm',...time}:{type:'clarify',scope:'alarm',message:'Please tell me the exact alarm time, including AM or PM, or use a 24-hour time.'};}
@@ -122,6 +129,7 @@ export function scopeForPhoneCommand(c){
   if(c.type==='timer'&&Number.isInteger(c.seconds)&&c.seconds>=1&&c.seconds<=86400)return 'alarm';
   if(c.type==='launch'&&Object.hasOwn(PHONE_APPS,c.app))return 'launch';
   if(c.type==='media'&&['pause','play','next','previous'].includes(c.action))return 'media';
+  if(c.type==='webSearch'&&WEB_BROWSERS.includes(c.browser)&&validWebQuery(c.query))return 'browser';
   if(c.type==='musicSearch'&&MEDIA_PLAYERS.includes(c.player)&&validMediaQuery(c.query))return 'media';
   if(c.type==='message'&&typeof c.recipient==='string'&&c.recipient.length>=1&&c.recipient.length<=80&&typeof c.body==='string'&&c.body.trim().length>0&&c.body.length<=500&&!/[\u0000-\u001f\u007f]/u.test(c.body)&&(!c.number||normalizePhoneNumber(c.number)))return 'message';
   return null;
@@ -131,6 +139,7 @@ export function phoneCommandPreview(c){
   if(c.type==='message')return {title:'Review SMS draft',detail:`To: ${c.recipient}${c.number&&c.number!==c.recipient?' ('+c.number+')':''}\nMessage: ${c.body}\nAIR will only open the draft. You send it yourself.`,requiresConfirmation:true,needsRecipient:!c.number};
   if(c.type==='alarm')return {title:'Alarm',detail:`${String(c.hour).padStart(2,'0')}:${String(c.minute).padStart(2,'0')}`,requiresConfirmation:false};
   if(c.type==='timer')return {title:'Timer',detail:`${c.seconds} seconds`,requiresConfirmation:false};
+  if(c.type==='webSearch')return {title:'Search the web',detail:c.query+' · '+(c.browser==='chrome'?'Chrome':'default browser')+' · Google search',requiresConfirmation:false};
   if(c.type==='musicSearch')return {title:'Search and play music',detail:c.query+' · '+(c.player==='default'?'Android music player':PHONE_APPS[c.player]),requiresConfirmation:false};
   if(c.type==='launch')return {title:'Open app',detail:PHONE_APPS[c.app],requiresConfirmation:false};
   return {title:'Phone command',detail:c.type==='clarify'?c.message:c.action||c.direction||'',requiresConfirmation:false};

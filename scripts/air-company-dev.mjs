@@ -286,6 +286,9 @@ function loadProposal(ctx,id){
 function show({id,bundle,patch}){
  console.log('VEYLQON AIR company proposal '+id);
  console.log('Base: '+bundle.base+'\nRuntime: '+bundle.runtime+'\nModel: '+bundle.model+'\nRequest: '+bundle.request+'\nSummary: '+bundle.summary);
+ console.log('Selected scope: '+bundle.files.join(', '));
+ console.log('Changed files: '+bundle.changes.map(change=>change.path).join(', '));
+ console.log('Patch SHA-256: '+bundle.patchSha256);
  console.log('Review the complete generated diff below (no changes applied):\n'+patch);
 }
 function approve(id,approval){
@@ -369,6 +372,29 @@ function receiptMatches(receipt,ctx,p){
  return objectWith(receipt,['version','id','base','patchSha256','focusedTests'])&&receipt.version===VERSION&&
   receipt.id===p.id&&receipt.base===ctx.base&&receipt.patchSha256===p.bundle.patchSha256&&Number.isInteger(receipt.focusedTests)&&receipt.focusedTests>=MIN_TESTS&&receipt.focusedTests<=500;
 }
+function confirmedReceipt(ctx,p,{required=false}={}){
+ const path=join(p.dir,'test-receipt.json');
+ if(!existsSync(path)){
+  if(required)fail('A successful focused test receipt is required before export.');
+  return null;
+ }
+ let value;try{value=JSON.parse(privateRead(path,4096))}catch{fail('A valid successful focused test receipt is required.')}
+ if(!receiptMatches(value,ctx,p))fail('Focused test receipt does not match this proposal and base.');
+ return value;
+}
+function verifyCurrent(ctx){
+ const latest=authorizedCheckout();
+ if(latest.base!==ctx.base||latest.root!==ctx.root)fail('Checkout changed during operation. Start again.');
+}
+function showReviewStatus(ctx,p){
+ const receipt=confirmedReceipt(ctx,p);
+ const path=join(p.dir,'approved.patch');
+ const exported=existsSync(path);
+ if(exported&&(!receipt||privateRead(path,MAX_PATCH)!==p.patch))fail('Previously exported patch was altered or has no matching focused test receipt.');
+ console.log('Focused test scope: '+FIXED_TESTS.join(', '));
+ console.log(receipt?'Focused test status: '+receipt.focusedTests+' passed for this exact proposal (not full CI/device verification).':'Focused test status: not run; explicit approval of this full proposal digest is required.');
+ console.log(exported?'Export status: reviewed patch file exists and matches. No repository changes performed.':'Export status: not exported; separate explicit approval after successful focused tests is required.');
+}
 const shellQuote=value=>"'"+value.replace(/'/g,"'\\''")+"'";
 function options(args,spec){
  const out=Object.create(null);
@@ -428,24 +454,27 @@ async function main(argv){
  const o=options(args,command==='review'?{}:{'--approve':'one'});
  if(command!=='review')approve(id,o['--approve']);
  const ctx=authorizedCheckout(),p=loadProposal(ctx,id);
- if(command==='review'){show(p);return;}
+ if(command==='review'){show(p);showReviewStatus(ctx,p);return;}
  const receiptPath=join(p.dir,'test-receipt.json');
  if(command==='test'){
   if(existsSync(receiptPath))fail('A focused test receipt already exists. Review it or create a fresh proposal.');
   const receipt=runFocusedTests(ctx,p);
+  // Never record a success against a checkout that moved during testing.
+  verifyCurrent(ctx);
   privateWrite(receiptPath,JSON.stringify(receipt));
   console.log('Focused test receipt recorded for '+id+'. No repository changes made.');
   return;
  }
  // Final export requires a test receipt and a separate explicit approval.
  // Only a private patch artifact is emitted; git apply remains manual.
- let receipt;try{receipt=JSON.parse(privateRead(receiptPath,4096))}catch{fail('A successful focused test receipt is required before export.')}
- if(!receiptMatches(receipt,ctx,p))fail('Focused test receipt does not match this proposal and base.');
+ const receipt=confirmedReceipt(ctx,p,{required:true});
+ verifyCurrent(ctx);
  const path=join(p.dir,'approved.patch');
  if(existsSync(path)){
   if(privateRead(path,MAX_PATCH)!==p.patch)fail('Previously exported patch was altered.');
  }else privateWrite(path,p.patch);
  console.log('Approved patch: '+path);
+ console.log('Focused tests: '+receipt.focusedTests+' passed for the exact reviewed proposal; full CI and devices still require validation.');
  console.log('SHA-256: '+p.bundle.patchSha256);
  console.log('To apply manually after independent review:\n  git apply --check --whitespace=error '+shellQuote(path)+'\n  git apply --whitespace=error '+shellQuote(path)+'\n  git diff --check\n  git diff');
  console.log('Then run the complete normal tests, review again, and manually decide whether to commit/push. No release or source changes were performed.');

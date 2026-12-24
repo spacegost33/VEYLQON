@@ -37,3 +37,10 @@ test('nine separate transparent Halo sprites used by mobile and native builds',(
  assert.match(overlay,/onRmsChanged\(rmsdB:Float\)\{if\(recognizer===speech\)onLevel\(rmsdB\)\}/);
  assert.match(overlay,/ValueAnimator\.areAnimatorsEnabled\(\)/);
 });
+test('AIR Halo uses crimson and graphite, not the previous mint/teal palette',()=>{
+ const generator=read('scripts/generate-halo.py');
+ assert.match(generator,/CRIMSON = \(255, 46, 66, 255\)/);
+ assert.match(generator,/DARK_RED = \(196, 30, 49, 255\)/);
+ assert.doesNotMatch(generator,/^MINT\s*=|^TEAL\s*=/m);
+ assert.match(overlay,/Color\.rgb\(203,77,89\)/);
+});

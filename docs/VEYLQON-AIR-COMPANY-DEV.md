@@ -138,6 +138,12 @@ different digest:
     read -r PROPOSAL_ID
     node scripts/air-company-dev.mjs review "$PROPOSAL_ID"
 
+The review output includes selected paths, exact changed paths, patch SHA-256,
+complete diff, fixed test scope, successful receipt status and export status.
+A proposal with an invalid receipt or modified exported patch is rejected.
+The CLI rechecks the authenticated clean remote main after test and again
+before export.
+
 The following two commands each require the full exact ID to signify
 approval. Run them separately, after checking the diff. A user voice command
 or model output cannot run them.

@@ -122,3 +122,27 @@ test('AM/PM clarification is single turn, account bound and expires',async()=>{
  assert.equal(pendingAlarm('alarm at 6 tomorrow',ctx),null);
  assert.equal(pendingAlarm('timer for 0 minutes',ctx),null);
 });
+test('explicit browser search preserves the requested words and is separately consented',async()=>{
+ const cases=[
+ ['open Chrome and search for VTU CSE syllabus',{type:'webSearch',query:'VTU CSE syllabus',browser:'chrome'}],
+ ['search in Chrome for Kannada words',{type:'webSearch',query:'Kannada words',browser:'chrome'}],
+ ['search for Bengaluru chess tournaments on Chrome',{type:'webSearch',query:'Bengaluru chess tournaments',browser:'chrome'}],
+ ['Google VEYLQON',{type:'webSearch',query:'VEYLQON',browser:'default'}],
+ ['search the web for cats and dogs',{type:'webSearch',query:'cats and dogs',browser:'default'}],
+ ['search for ಕನ್ನಡ ಪಾಠ',{type:'webSearch',query:'ಕನ್ನಡ ಪಾಠ',browser:'default'}]
+ ];
+ for(const [text,cmd] of cases)assert.deepEqual(parsePhoneCommand(text),cmd,text);
+ for(const text of ['don’t search for passwords','search for x then send SMS','search for https://example.test','open Chrome and search for x and delete files','search for x; open Settings'])assert.equal(parsePhoneCommand(text),null,text);
+ const cmd=cases[0][1],calls=[];
+ assert.equal(scopeForPhoneCommand({...cmd,browser:'com.arbitrary'}),null);
+ assert.equal(scopeForPhoneCommand({...cmd,query:'x\u202e'}),null);
+ const module={getPermissions:async()=>({browser:false,launch:true}),execute:async c=>{calls.push(c);return 'Requested search'}};
+ await assert.rejects(executePhoneCommand(module,cmd),/permission/i);
+ assert.equal(calls.length,0);
+ await executePhoneCommand({...module,getPermissions:async()=>({browser:true})},cmd,{expectedAccount:'https://veylqon.example|owner-1'});
+ assert.deepEqual(calls,[{...cmd,expectedAccount:'https://veylqon.example|owner-1'}]);
+ const {naturalRequest}=await import('../src/air-natural.mjs');
+ const {buildActionPlan}=await import('../src/air-action-plan.mjs');
+ assert.equal(naturalRequest(cases[0][0]).text,cases[0][0]);
+ assert.equal(buildActionPlan(cases[0][0]),null);
+});

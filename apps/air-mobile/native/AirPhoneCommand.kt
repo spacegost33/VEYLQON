@@ -9,6 +9,7 @@ internal sealed class AirDeviceCommand {
     data class Timer(val seconds:Int):AirDeviceCommand()
     data class Launch(val app:String):AirDeviceCommand()
     data class Media(val action:String):AirDeviceCommand()
+    data class WebSearch(val query:String,val browser:String):AirDeviceCommand()
     data class MusicSearch(val query:String,val player:String):AirDeviceCommand()
     data class Clarify(val scope:String,val message:String):AirDeviceCommand()
 }
@@ -48,6 +49,8 @@ internal object AirPhoneGrammar {
     }
     val mediaPlayers=setOf("default","spotify","youtube music")
     fun validMediaQuery(query:String):Boolean=query.length in 1..120&&query.trim()==query&&!Regex("""[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069;]|https?:|\b(?:then|and then)\b|\b(?:and|also)\s+(?:open|launch|set|start|send|delete|buy|pay|scroll|pause|stop|play)\b""",RegexOption.IGNORE_CASE).containsMatchIn(query)
+    val webBrowsers=setOf("default","chrome")
+    fun validWebQuery(query:String):Boolean=query.length in 1..160&&query.trim()==query&&!Regex("""[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069;]|https?:|\b(?:then|and then)\b|\b(?:and|also)\s+(?:open|launch|set|start|send|delete|buy|pay|scroll|pause|stop|play|search)\b""",RegexOption.IGNORE_CASE).containsMatchIn(query)
     private fun alarmTime(raw:String):AirDeviceCommand.Alarm?{
         val n=raw.trim().lowercase(Locale.ROOT).replace(Regex("""\s+(?:in the )?morning$""")," am").replace(Regex("""\s+(?:in the )?(?:afternoon|evening)$""")," pm").replace(Regex("\\b(a|p)\\.?\\s*m\\.?$"),"$1m").replace(Regex("\\s+")," ")
         val am=Regex("(am|pm)$").find(n)?.groupValues?.get(1)
@@ -87,6 +90,13 @@ internal object AirPhoneGrammar {
             .replace(Regex("^(?:(?:hey|hello|hi)\\s+air|wake\\s+up\\s+air)\\b[,\\s:]+"),"")
             .replace(Regex("^(?:(?:can|could|would) you (?:please )?|please )"),"").replace(Regex("^please\\s+"),"").replace(Regex("\\s+")," ")
             .replace(Regex("[.?!]+$"),"").trim().replace(Regex("\\s+please$"),"").replace(Regex("\\s+for me$"),"").trim()
+        val chromeSearch=Regex("""(?:open|launch)\s+(?:google )?chrome\s+(?:and(?: then)?|then)\s+search(?:\s+for)?\s+(.+)""",RegexOption.IGNORE_CASE).matchEntire(single)?:Regex("""search\s+(?:in|on)\s+(?:google )?chrome\s+for\s+(.+)""",RegexOption.IGNORE_CASE).matchEntire(single)?:Regex("""search(?:\s+for)?\s+(.+?)\s+(?:in|on)\s+(?:google )?chrome[.?!]?""",RegexOption.IGNORE_CASE).matchEntire(single)
+        val webSearch=Regex("""(?:search\s+(?:(?:the web|google)\s+)?for|google)\s+(.+)""",RegexOption.IGNORE_CASE).matchEntire(single)
+        val search=chromeSearch?:webSearch
+        if(search!=null){
+            val query=search.groupValues[1].trim()
+            return if(validWebQuery(query))AirDeviceCommand.WebSearch(query,if(chromeSearch!=null)"chrome" else "default") else null
+        }
         val combined=Regex("""(?:open|launch)\s+(spotify|youtube music)\s+(?:and(?: then)?|then)\s+(?:play|put on)\s+(?:(?:the )?(?:song|track|music)\s+)?(.+)""",RegexOption.IGNORE_CASE).matchEntire(single)
         if(combined!=null){
             val query=combined.groupValues[2].trim()

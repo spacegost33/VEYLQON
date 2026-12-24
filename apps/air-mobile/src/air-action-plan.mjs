@@ -76,7 +76,7 @@ export function buildActionPlan(raw){
  // An ordinary message's body may contain "then"; keep its entire private
  // payload in the existing separate review instead of interpreting it.
  if(!prefix&&payload.test(text))return null;
- if(!prefix&&parsePhoneCommand(text)?.type==='musicSearch')return null;
+ if(!prefix&&['musicSearch','webSearch'].includes(parsePhoneCommand(text)?.type))return null;
  const content=prefix?text.slice(prefix[0].length):text;
  // A plain 'and' in an unquoted single task title belongs to that title.
  if(!prefix&&titlePattern.test(content)&&!/\bthen\b|;/i.test(content)&&!content.includes('"'))return null;

@@ -1,15 +1,17 @@
 import {readAirLines} from '../../health-mobile/src/air-stream.mjs';
 import {validAirHistory} from '../../health-mobile/src/air-context.mjs';
 import {validArtifact} from './agent-tools.mjs';
+import {validWorkspaceContext,validWorkspaceResult,workspaceRequest} from './air-code-workspace.mjs';
 const LANGS=['en','kn','hi','auto'];
 const verify=({origin,token})=>{
  if(!/^https:\/\/[a-z0-9.-]+(?::\d+)?$/i.test(origin)||typeof token!=='string'||!token.trim()||/\s/.test(token))throw Error('Sign in to AIR first');
  return origin;
 };
-export async function streamAirAgent({origin,token,text,language='auto',history=[],artifactContext=null,refineConsent=false,signal,fetcher=fetch,onTool,onStart}){
+export async function streamAirAgent({origin,token,text,language='auto',history=[],artifactContext=null,refineConsent=false,workspaceContext=null,workspaceConsent=false,signal,fetcher=fetch,onTool,onStart}){
  verify({origin,token});
  if(typeof text!=='string'||!text.trim()||text.length>1200||!LANGS.includes(language)||!validAirHistory(history))throw Error('Invalid AIR Agent request');
  if(artifactContext!==null){if(refineConsent!==true)throw Error('Confirm sending the current code draft first.');artifactContext=validArtifact(artifactContext)}
+ if(workspaceContext!==null){if(workspaceConsent!==true||artifactContext||history.length||!workspaceRequest(text)||!(workspaceContext=validWorkspaceContext(workspaceContext)))throw Error('Confirm valid exact source and request first.');}
  const ctl=new AbortController(),abort=()=>ctl.abort(),timer=setTimeout(abort,40000);
  signal?.addEventListener('abort',abort,{once:true});
  let started=false,done=null,tools=[],lang=language;
@@ -17,7 +19,7 @@ export async function streamAirAgent({origin,token,text,language='auto',history=
   if(signal?.aborted)throw Error('Request cancelled');
   const response=await fetcher(origin+'/api/ai/air-agent',{method:'POST',credentials:'omit',redirect:'error',signal:ctl.signal,
    headers:{'Content-Type':'application/json',Accept:'application/x-ndjson',Authorization:'Bearer '+token},
-   body:JSON.stringify({consent:true,agentConsent:true,provider:'veylqon',text:text.trim(),language,...(history.length?{history,historyConsent:true}:{}),...(artifactContext?{artifactContext,refineConsent:true}:{})})});
+   body:JSON.stringify({consent:true,agentConsent:true,provider:'veylqon',text:text.trim(),language,...(history.length?{history,historyConsent:true}:{}),...(artifactContext?{artifactContext,refineConsent:true}:{}),...(workspaceContext?{workspaceContext,workspaceConsent:true}:{})})});
   if(!response.ok)throw Error(response.status===503?'AIR Agent model is not configured.':response.status===429?'AIR Agent is busy. Try again shortly.':'AIR Agent could not connect.');
   if(!/^application\/x-ndjson(?:\s*;|$)/i.test(response.headers.get('content-type')||''))throw Error('AIR Agent protocol unavailable.');
   for await(const line of readAirLines(response.body,{maxBytes:65536,maxLine:32768,signal:ctl.signal})){
@@ -25,9 +27,10 @@ export async function streamAirAgent({origin,token,text,language='auto',history=
    const event=JSON.parse(line);
    if(done)throw Error('Unexpected AIR Agent stream data');
    if(event.type==='start'&&!started&&LANGS.slice(0,3).includes(event.language)){started=true;lang=event.language;onStart?.(lang)}
-   else if(started&&event.type==='tool'&&['calculate','convert'].includes(event.name)&&tools.length<2){tools.push(event.name);onTool?.(event.name)}
+   else if(!workspaceContext&&started&&event.type==='tool'&&['calculate','convert'].includes(event.name)&&tools.length<2){tools.push(event.name);onTool?.(event.name)}
    else if(started&&event.type==='done'&&typeof event.reply==='string'&&event.reply.trim()&&event.reply.length<=900&&JSON.stringify(event.tools)===JSON.stringify(tools)){
-    done={reply:event.reply.trim(),artifact:validArtifact(event.artifact),language:lang,tools:[...tools]};
+    const artifact=validArtifact(event.artifact);
+    done={reply:event.reply.trim(),artifact:workspaceContext?validWorkspaceResult(workspaceContext,artifact):artifact,language:lang,tools:[...tools]};
    }else if(event.type==='error')throw Error('AIR Agent could not finish. No external action was taken.');
    else throw Error('Invalid AIR Agent stream');
   }

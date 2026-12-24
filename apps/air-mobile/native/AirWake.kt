@@ -130,6 +130,12 @@ private object WakeSession {
         generation==epoch&&account==key&&mode==expected&&AirAccountGate.allows(key)
 }
 
+// Notification listener may only ask the already-running microphone service
+// to speak a fixed, app-name-only cue. Never start a wake service here.
+internal fun announceAirNotification(account:String,pkg:String){
+    WakeSession.service?.announceNotification(account,pkg)
+}
+
 class AirWakeModule(private val ctx:ReactApplicationContext):ReactContextBaseJavaModule(ctx),LifecycleEventListener {
     private val replyVoice=AirWakeLocalVoice(ctx)
     private val ui=Handler(Looper.getMainLooper())
@@ -314,9 +320,11 @@ class AirWakeService:Service(){
     private var sessionMode="off"
     private var sessionGeneration=-1L
     private var pendingNonce:String?=null
+    private var announcedPackage:String?=null
     private val conversation=AirConversationWindow()
     private var pendingAlarm:AirPhoneGrammar.PendingAlarm?=null
     private var handedVoice=false
+    private var handoffConsumption=0L
     private var wasVisible=false
     private var micRetryCount=0
     private var statusLabel="AIR"
@@ -347,6 +355,9 @@ class AirWakeService:Service(){
         override fun run(){
             if(!valid()){shutdown();return}
             visibilityChanged()
+            if(WakeSession.phase=="notification"&&announcedPackage?.let{!AirNotificationConsent.mayAnnounce(this@AirWakeService,sessionAccount,it)}!=false){
+                announcedPackage=null;localVoice.stop();resumeAfterCommand(300L)
+            }
             if(!unlocked()){
                 conversation.close();pendingAlarm=null;handedVoice=false
                 if(pendingNonce!=null&&WakeSession.phase in setOf("handoff","suspended")){
@@ -443,7 +454,17 @@ class AirWakeService:Service(){
         }
     }
     fun handoffConsumed(nonce:String){
-        if(pendingNonce==nonce){pendingNonce=null;handedVoice=conversation.active(SystemClock.elapsedRealtime());notificationManager().cancel(4522)}
+        if(pendingNonce==nonce){
+            pendingNonce=null;handedVoice=conversation.active(SystemClock.elapsedRealtime());notificationManager().cancel(4522)
+            // If JS consumed a nonce just as its UI became busy, no reply
+            // turn may begin. Don't leave the microphone suspended forever.
+            val consumption=++handoffConsumption
+            if(handedVoice)main.postDelayed({
+                if(valid()&&handoffConsumption==consumption&&handedVoice&&pendingNonce==null&&WakeSession.phase=="suspended"){
+                    resumeAfterCommand(300L)
+                }
+            },5000L)
+        }
     }
     fun policyChanged(account:String){
         if(account!=sessionAccount||!valid())return
@@ -515,7 +536,19 @@ class AirWakeService:Service(){
         if(healthForeground&&!WakeSession.visible)return
         if(!valid()||paused.get()||sessionMode=="in_app"&&!WakeSession.visible)return
         if(WakeSession.workerBusy||OwnerVoiceRuntime.captureBusy()){
-            if(retry<20)main.postDelayed({startDetector(retry+1)},150L) else WakeSession.problem("Previous microphone is still settling")
+            val waitingSeq=detectorSeq
+            if(WakeSession.workerBusy&&WakeSession.phase=="wake")return
+            if(retry<20)main.postDelayed({if(valid()&&!paused.get()&&waitingSeq==detectorSeq)startDetector(retry+1)},150L) else {
+                val delay=AirConversationWindow.microphoneRetryDelay(micRetryCount)
+                if(delay!=null){
+                    micRetryCount++
+                    setStatus("retry","AIR · microphone still settling")
+                    main.postDelayed({if(valid()&&!paused.get()&&waitingSeq==detectorSeq&&WakeSession.phase=="retry")startDetector()},delay)
+                }else {
+                    WakeSession.problem("Previous microphone did not release. Open AIR to restart wake.")
+                    shutdown()
+                }
+            }
             return
         }
         tapRequested.set(false)
@@ -539,7 +572,7 @@ class AirWakeService:Service(){
     }
     fun sleepConversation(){
         conversation.close();pendingAlarm=null;handedVoice=false
-        if(WakeSession.phase in setOf("command","greeting","followup","reply")){
+        if(WakeSession.phase in setOf("command","greeting","followup","reply","notification")){
             cancelCommandCapture();localVoice.stop();releaseTone();resumeAfterCommand(300L)
         }
     }
@@ -555,6 +588,35 @@ class AirWakeService:Service(){
         if(!WakeSession.workerBusy){done(true);return}
         if(attempt>=25||!running.get()){done(false);return}
         Handler(Looper.getMainLooper()).postDelayed({awaitRelease(done,attempt+1)},80L)
+    }
+    internal fun announceNotification(account:String,pkg:String){
+        main.post{
+            // No interruption of a conversation or a simultaneous command.
+            if(account!=sessionAccount||!valid()||WakeSession.phase!="wake"||healthForeground||
+                OwnerVoiceRuntime.setupBusy()||!AirNotificationConsent.mayAnnounce(this,account,pkg))return@post
+            val app=AirNotificationPolicy.apps[pkg]?:return@post
+            // Stop KWS before speaking so AIR cannot wake or execute its own audio.
+            announcedPackage=pkg;paused.set(true);tapRequested.set(false);detectorSeq++
+            conversation.close();pendingAlarm=null;handedVoice=false
+            setStatus("notification","AIR · Notification announcement")
+            try{recorder?.stop()}catch(_:Exception){}
+            awaitRelease({released->
+                if(!valid()||WakeSession.phase!="notification")return@awaitRelease
+                if(!released||!AirNotificationConsent.mayAnnounce(this,account,pkg)){
+                    announcedPackage=null;resumeAfterCommand(300L);return@awaitRelease
+                }
+                val locale=WakeSession.language(this,account)
+                val phrase=when(locale){
+                    "kn-IN"->"ಸರ್, $app ನಿಂದ ಅಧಿಸೂಚನೆ ಬಂದಿದೆ."
+                    "hi-IN"->"सर, $app से सूचना आई है।"
+                    else->"Sir, you have a notification from $app."
+                }
+                localVoice.speak(phrase,locale,4500L,WakeSession.voice(this,account)){
+                    announcedPackage=null
+                    if(valid()&&WakeSession.phase=="notification")resumeAfterCommand(300L)
+                }
+            },0)
+        }
     }
     fun manualTurn():Boolean{
         if(!valid()||!WakeSession.visible||WakeSession.phase!="wake")return false
@@ -676,11 +738,17 @@ class AirWakeService:Service(){
         val greeting=if(ownerRequired())"Listening. Please say your full command." else when(locale){"kn-IN"->"ನಮಸ್ಕಾರ, ಸರ್.";"hi-IN"->"नमस्ते, सर।";else->"Hello, sir."}
         setStatus("greeting","AIR · Listening soon")
         // Native TTS must release before opening the microphone.
-        localVoice.speak(greeting,locale,1800L,WakeSession.voice(this,sessionAccount)){spoken->
+        // Bound the spoken acknowledgment so a slow TTS engine cannot
+        // keep command capture waiting. The HUD reports ready only from ASR.
+        localVoice.speak(greeting,locale,if(ownerRequired())2200L else 1400L,WakeSession.voice(this,sessionAccount)){spoken->
             if(!valid()||WakeSession.phase!="greeting")return@speak
             if(!hearingAllowed()){fallback(null,"Open AIR to continue");return@speak}
             if(!spoken)listeningCue()
-            main.postDelayed({if(valid()&&WakeSession.phase=="greeting"&&hearingAllowed())captureCommand(locale)},300L)
+            main.postDelayed({
+                if(valid()&&WakeSession.phase=="greeting"){
+                    if(hearingAllowed())captureCommand(locale) else resumeAfterCommand(300L)
+                }
+            },if(spoken)150L else 180L)
         }
     }
     private fun followupAfterReply(){
@@ -695,6 +763,15 @@ class AirWakeService:Service(){
                 else resumeAfterCommand(300L)
             }
         },300L)
+    }
+    private fun retryCapture(locale:String,label:String,delay:Long){
+        setStatus("followup",label)
+        main.postDelayed({
+            if(valid()&&WakeSession.phase=="followup"){
+                if(hearingAllowed()&&conversation.canListen(SystemClock.elapsedRealtime()))captureCommand(locale)
+                else resumeAfterCommand(300L)
+            }
+        },delay)
     }
     private fun ownerRejection(reason:String,locale:String){
         conversation.close();pendingAlarm=null
@@ -737,24 +814,24 @@ class AirWakeService:Service(){
         }
         setStatus("command","AIR · preparing speech")
         speech.listen(locale,WakeSession.onlineSpeech(this,sessionAccount),{
-            if(valid()){setStatus("command","AIR · Listening — speak now")}
+            if(valid()&&WakeSession.phase=="command"&&hearingAllowed()){
+                WakeSession.issue=""
+                setStatus("command","AIR · Listening — speak now")
+            }
         },{rms->if(valid()&&WakeSession.phase=="command")bubble.level(rms)}){text,reason->
             if(!valid()||WakeSession.phase!="command")return@listen
             if(!hearingAllowed()||!conversation.active(SystemClock.elapsedRealtime())){resumeAfterCommand(300L);return@listen}
             if(text.isNullOrBlank()){
-                if(reason!="No command heard")WakeSession.problem(reason?:"Speech engine unavailable")
+                if(reason!="No command heard"&&reason!=AirWakeSpeech.MICROPHONE_RETRY)WakeSession.problem(reason?:"Speech engine unavailable")
                 if(reason=="No command heard"){
-                    if(conversation.retryAfterSilence(SystemClock.elapsedRealtime())){
-                        setStatus("followup","AIR · Still listening")
-                        main.postDelayed({
-                            if(valid()&&WakeSession.phase=="followup"){
-                                if(hearingAllowed()&&conversation.canListen(SystemClock.elapsedRealtime()))captureCommand(locale)
-                                else resumeAfterCommand(300L)
-                            }
-                        },500L)
-                    }else resumeAfterCommand(400L)
-                }
-                else {fallback(null,"Open AIR speech settings");if(!WakeSession.visible&&overlayEnabled()&&bubble.visible())launchPending()}
+                    if(conversation.retryAfterSilence(SystemClock.elapsedRealtime()))retryCapture(locale,"AIR · Still listening",250L)
+                    else resumeAfterCommand(300L)
+                }else if(reason==AirWakeSpeech.MICROPHONE_RETRY){
+                    // No permanent error, no settings launch, and no false
+                    // "no command heard" while another app held the mic.
+                    if(conversation.retryMicrophone(SystemClock.elapsedRealtime()))retryCapture(locale,"AIR · Reconnecting microphone",500L)
+                    else {WakeSession.problem(AirWakeSpeech.MICROPHONE_RETRY);resumeAfterCommand(400L)}
+                }else {fallback(null,"Open AIR speech settings");if(!WakeSession.visible&&overlayEnabled()&&bubble.visible())launchPending()}
                 return@listen
             }
             handleCommand(text,locale,false)
@@ -764,6 +841,13 @@ class AirWakeService:Service(){
         if(!valid()||!hearingAllowed()||WakeSession.phase!="command"||!conversation.active(SystemClock.elapsedRealtime())){resumeAfterCommand(300L);return}
         // A newly enabled owner requirement must not accept an old platform ASR result.
         if(ownerRequired()&&!verifiedOwner){ownerRejection("Voice not verified. No command executed.",locale);return}
+        // A duplicated wake phrase or its tail is not a request. Leave
+        // the original inactivity bound in place and capture the next utterance.
+        if(AirConversationWindow.isWakeOnly(text)){
+            if(conversation.retryWakeOnly(SystemClock.elapsedRealtime()))retryCapture(locale,"AIR · Ready for your request",200L)
+            else resumeAfterCommand(300L)
+            return
+        }
         conversation.recordTurn(SystemClock.elapsedRealtime())
         if(AirConversationWindow.isSleepCommand(text)){
             conversation.close();pendingAlarm=null
@@ -803,6 +887,7 @@ class AirWakeService:Service(){
             kws=engine
             val input=engine.createStream();stream=input
             failure="Android microphone unavailable or busy"
+            temporaryBlocked=true // Mic setup/read failures are potentially transient.
             val min=AudioRecord.getMinBufferSize(16000,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT)
             if(min<=0)throw IllegalStateException("Microphone unavailable")
             val rec=AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION,16000,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT,maxOf(min*2,3200))
@@ -820,7 +905,7 @@ class AirWakeService:Service(){
             try{
                 while(running.get()&&!paused.get()&&!tapRequested.get()&&seq==detectorSeq&&WakeSession.matches(epoch,account,mode)&&(mode=="background"||WakeSession.visible)){
                     val n=rec.read(buffer,0,buffer.size)
-                    if(n<0){if(running.get()&&!paused.get()&&!tapRequested.get()){temporaryBlocked=n==AudioRecord.ERROR_DEAD_OBJECT;throw IllegalStateException("Microphone read failed")};break}
+                    if(n<0){if(running.get()&&!paused.get()&&!tapRequested.get()&&seq==detectorSeq){temporaryBlocked=true;throw IllegalStateException("Microphone read failed")};break}
                     if(n==0){if(++zeroReads>50){temporaryBlocked=true;throw IllegalStateException("Microphone produced no samples")};Thread.sleep(20L);continue}
                     zeroReads=0
                     if(++count%10==0&&Build.VERSION.SDK_INT>=29&&rec.activeRecordingConfiguration?.isClientSilenced==true){
@@ -828,8 +913,12 @@ class AirWakeService:Service(){
                     }
                     if(!healthyReported&&SystemClock.elapsedRealtime()-healthyStart>=10000L){healthyReported=true;main.post{if(valid()&&seq==detectorSeq)micRetryCount=0}}
                     val audio=FloatArray(n){buffer[it]/32768f}
-                    try{input.acceptWaveform(audio,16000);while(engine.isReady(input)){engine.decode(input);val keyword=engine.getResult(input).keyword.trim().removePrefix("@").uppercase(java.util.Locale.ROOT).replace(' ','_');if(keyword in setOf("HEY_AIR","HELLO_AIR","HI_AIR","WAKE_UP_AIR","AIR_WAKE_UP")||keyword in setOf("AIR","WAKE_UP")&&WakeSession.bareWake(this,account)){heard=true;break}}}
+                    // Exceptions from keyword inference are not retried as if
+                    // they were microphone arbitration errors.
+                    temporaryBlocked=false;failure="Wake model processing failed"
+                    try{input.acceptWaveform(audio,16000);while(engine.isReady(input)){engine.decode(input);val tag=engine.getResult(input).keyword;if(tag.isNotBlank()&&AirConversationWindow.acceptsWakeTag(tag,WakeSession.bareWake(this,account))){heard=true;break}}}
                     finally{audio.fill(0f);buffer.fill(0)}
+                    temporaryBlocked=true;failure="Android microphone unavailable or busy"
                     if(heard){
                         main.post{if(valid()&&seq==detectorSeq&&!WakeSession.visible)setStatus("release","AIR · waking up")}
                         break
@@ -851,16 +940,16 @@ class AirWakeService:Service(){
                         setStatus("release","AIR · waking up")
                         revealThenCommand(seq)
                     }else if(failed){
-                        WakeSession.problem(failure)
                         // Retry a briefly silenced/disconnected microphone from
                         // this existing consented FGS only, with visible status.
-                        val delays=longArrayOf(2000L,5000L,10000L)
-                        if(temporaryBlocked&&sessionMode=="background"&&micRetryCount<delays.size){
-                            val delay=delays[micRetryCount++]
+                        val delay=AirConversationWindow.microphoneRetryDelay(micRetryCount)
+                        if(temporaryBlocked&&delay!=null){
+                            micRetryCount++
                             setStatus("retry","AIR · microphone busy, retrying")
                             main.postDelayed({if(valid()&&!paused.get()&&seq==detectorSeq&&WakeSession.phase=="retry")startDetector()},delay)
                             return@post
                         }
+                        WakeSession.problem(failure)
                         if(sessionMode=="background")try{
                             notificationManager().notify(4522,builder(wakeChannel).setSmallIcon(android.R.drawable.ic_btn_speak_now).setContentTitle("AIR wake paused").setContentText(failure).setAutoCancel(true).setContentIntent(openIntent()).build())
                         }catch(_:Exception){}
