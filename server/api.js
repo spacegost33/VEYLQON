@@ -12,6 +12,7 @@ import meet from './products/meet/routes.js';
 import store from './products/store/routes.js';
 import developer, { externalApi } from './products/developer/routes.js';
 import ai from './products/ai/routes.js';
+import {managedAirQuota} from './products/ai/veylqon-provider.js';
 import airDayPlan from './products/life/air-day-plan.js';
 import ecosystemRoutes from './core/ecosystem.js';
 import {getAppReleases} from './core/app-releases.js';
@@ -51,7 +52,7 @@ export async function dispatch({db,storage,req,res,send,sendStream,path,url,meth
         if(path==='/api/app-releases'&&method==='GET')return send(await getAppReleases());
         const user = await getUser(db, req), ctx = { db, store:storage, req, res, path, method, url, user, send, sendStream, body: async () => {
             const auth=/^\/api\/(auth\/|(?:mobile\/)?(?:register|login)$)/.test(path);
-            const data=await readJson(req,auth?65536:['/api/ai/air-agent','/api/ai/air-agent/execute'].includes(path)?32768:['/api/ai/life-draft','/api/ai/air-intent','/api/ai/air-answer-stream','/api/ai/air-agent/plan'].includes(path)?8192:undefined);
+            const data=await readJson(req,auth?65536:['/api/ai/air-agent','/api/ai/air-agent/execute'].includes(path)?32768:['/api/ai/life-draft','/api/ai/air-intent','/api/ai/air-answer-stream','/api/ai/air-agent/plan','/api/ai/air-research'].includes(path)?8192:undefined);
             if(auth){
                 const account=String(data.identifier??data.email??user?.id??'').trim().toLowerCase().replace(/^@/,'');
                 if(account)await rate('identity:'+path+':'+shieldHash('sha256').update(account).digest('hex'),12,900000);
@@ -69,6 +70,16 @@ export async function dispatch({db,storage,req,res,send,sendStream,path,url,meth
         if(path==='/api/notifications/test') await rate('push-test:'+user.id,3,60000);
         if (['/api/ai/chat','/api/ai/life-draft','/api/ai/air-intent','/api/ai/air-answer-stream','/api/ai/air-agent','/api/ai/air-agent/execute','/api/ai/air-agent/plan'].includes(path) || (method==='POST'&&path.startsWith('/api/health/coach/conversations/')&&path.endsWith('/turns')))
             await rate('ai:' + user.id, 8, 60000);
+        if(path==='/api/ai/air-research'&&method==='POST'){
+            await rate('air-research:'+user.id,6,60000);
+            await rate('air-research:site',30,60000);
+        }
+        const managedQuota=managedAirQuota();
+        if(managedQuota&&method==='POST'&&(['/api/ai/chat','/api/ai/life-draft','/api/ai/air-intent','/api/ai/air-answer-stream','/api/ai/air-agent','/api/ai/air-agent/plan'].includes(path)||(path.startsWith('/api/health/coach/conversations/')&&path.endsWith('/turns')))){
+            assert(managedQuota.global>0&&managedQuota.perUser>0,'Managed AIR quota is not configured',503);
+            await rate('air-cloud:user:'+user.id,managedQuota.perUser,86400000);
+            await rate('air-cloud:global',managedQuota.global,86400000);
+        }
         for (const handler of [globalEvents, healthPrivacy, healthImports, healthSafety, healthCalendar, healthCoach, healthInbox, athletes, healthClubs, healthRoutes, healthSocial, ecosystemRoutes, holidayRoutes, notificationRoutes, airDayPlan, recordsRoutes, cloud, connect, meet, store, developer, ai, account, admin])
             if (await handler(ctx))
                 return;

@@ -1,3 +1,4 @@
+import {parsePhoneCommand} from './phone-controls.mjs';
 // Normalize only explicit, single human requests; no model-generated action enters here.
 export function naturalRequest(raw){
  const text=String(raw||'').trim();
@@ -21,6 +22,7 @@ export function naturalRequest(raw){
  if(/^what are my tasks for today$/.test(v))return {kind:'clarify',reply:'I can show recent pending Life OS tasks, but not a date-filtered list yet. Say “show my Life OS tasks” to see them.'};
  const conv=v.match(/^how many (\w+) (?:is|are) (\d+(?:\.\d+)?) (\w+)$/);if(conv)return {kind:'command',text:'convert '+conv[2]+' '+conv[3]+' to '+conv[1]};
  // Preserve message bodies, code, text, and task titles. Only narrow phone action wrappers normalize.
+ const phone=parsePhoneCommand(v);if(phone&&phone.type!=='message')return {kind:'command',text:v};
  if(/^(?:open|launch) (?:spotify|instagram|youtube|youtube music|whatsapp|chrome|clock|settings|wi-fi settings|wifi settings|wi fi settings|bluetooth settings|display settings|sound settings|battery settings|battery saver settings|health|veylqon health|life os|veylqon life os|learn|veylqon learn|shop|veylqon shop)$/.test(v))return {kind:'command',text:v};
  return {kind:'command',text};
 }

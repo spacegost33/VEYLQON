@@ -1,0 +1,64 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {localFollowUp,localUtility,rememberLocalNumber,deviceStatusRequest,readDeviceStatus} from '../src/air-local-context.mjs';
+import {readFileSync} from 'node:fs';
+const account='https://test.example|user-1';
+const clock=100000;
+const memory=rememberLocalNumber('84',{account,now:clock});
+test('safe numeric follow-ups use only current local result and require no online model',()=>{
+ assert.deepEqual(localFollowUp('multiply that by two',memory,{account,now:clock+5}),{reply:'168',number:'168'});
+ assert.equal(localFollowUp('and add twenty five to it',memory,{account,now:clock+5}).reply,'109');
+ assert.equal(localFollowUp('subtract 4 from the result',memory,{account,now:clock+5}).reply,'80');
+ assert.equal(localFollowUp('what is 10 percent of that?',memory,{account,now:clock+5}).reply,'8.4');
+ assert.equal(localFollowUp('halve that',memory,{account,now:clock+5}).reply,'42');
+ assert.match(localFollowUp('divide that by zero',memory,{account,now:clock+5}).reply,/divide by zero/);
+ for(const input of ['multiply that by 2 then open Spotify','send that to my friend','do not double that','perform the same task','buy it'])assert.equal(localFollowUp(input,memory,{account,now:clock+5}),null,input);
+});
+test('memory expires, cannot cross accounts and only valid local numbers can be remembered',()=>{
+ for(const [a,n] of [['https://test.example|user-2',clock], [account,clock+90001]])assert.match(localFollowUp('double that',memory,{account:a,now:n}).reply,/calculation first/);
+ assert.equal(rememberLocalNumber('8 kg',{account,now:clock}),null);
+ assert.equal(rememberLocalNumber('Infinity',{account,now:clock}),null);
+ assert.equal(rememberLocalNumber('1e100',{account,now:clock}),null);
+ assert.equal(rememberLocalNumber('2e-8',{account,now:clock}).value,2e-8);
+});
+test('utility handles percentages, temperatures, calendar dates and fails closed for complex requests',()=>{
+ assert.equal(localUtility('what is 25 percent of 240').reply,'60');
+ assert.equal(localUtility('calculate ten percent of eighty').reply,'8');
+ assert.equal(localUtility('convert 32 Fahrenheit to Celsius').reply,'0 °C');
+ assert.equal(localUtility('convert 0 Celsius to Fahrenheit').reply,'32 °F');
+ assert.equal(localUtility('convert 273.15 Kelvin to Celsius').reply,'0 °C');
+ assert.match(localUtility('convert -300 Celsius to Kelvin').reply,/absolute zero/);
+ assert.match(localUtility('what day is tomorrow',{now:new Date(2026,11,31,12)}).reply,/1 January 2027/);
+ assert.equal(localUtility("what's the best temperature for exercise"),null);
+ assert.equal(localUtility('what is five percent of my bank balance'),null);
+});
+test('read-only device status is exact, account-scoped and separate default-off permission',async()=>{
+ assert.equal(deviceStatusRequest('Could you check my battery please?'),'battery');
+ assert.equal(deviceStatusRequest('what is my media volume'),'mediaVolume');
+ for(const input of ['turn off my phone','set volume to 50','read all my phone data','battery then send a message','do not check battery','get my device identifier'])assert.equal(deviceStatusRequest(input),null,input);
+ let calls=[];
+ const module={getPermissions:async()=>({deviceStatus:false}),getDeviceStatus:async(a,k)=>{calls.push([a,k]);return {percent:72,status:'charging'}}};
+ await assert.rejects(readDeviceStatus(module,'battery',account),/permission/);
+ assert.equal(calls.length,0);
+ module.getPermissions=async()=>({deviceStatus:true});
+ await assert.rejects(readDeviceStatus(module,'privateId',account),/invalid/i);
+ await assert.rejects(readDeviceStatus(module,'battery','bad'),/invalid/i);
+ assert.equal(await readDeviceStatus(module,'battery',account),'Battery is at 72 percent, charging.');
+ assert.deepEqual(calls,[[account,'battery']]);
+ module.getDeviceStatus=async()=>({level:6,max:15});
+ assert.equal(await readDeviceStatus(module,'mediaVolume',account),'Media volume is 6 out of 15 (40 percent).');
+ module.getDeviceStatus=async()=>({percent:200,status:'unknown'});
+ await assert.rejects(readDeviceStatus(module,'battery',account),/unavailable/);
+});
+test('entry point wires local status and context, and native reads enforce visible, account, permission and unlocked checks',()=>{
+ const app=readFileSync(new URL('../App.js',import.meta.url),'utf8');
+ const native=readFileSync(new URL('../native/AirPhoneControls.kt',import.meta.url),'utf8');
+ assert.match(app,/deviceStatusRequest\(fullRaw\)/);
+ assert.match(app,/readDeviceStatus\(phone,statusKind,account\)/);
+ assert.match(app,/\['deviceStatus','Read phone status'/);
+ assert.match(app,/localFollowUp\(fullRaw,earlierNumber,\{account\}\)/);
+ assert.match(app,/localNumber\.current=null;setPublicReferences\(null\)/);
+ const block=native.slice(native.indexOf('fun getDeviceStatus'),native.indexOf('fun pickRecipient'));
+ for(const expected of ['visibleActivity()==null','AirAccountGate.allows(expectedAccount)','AirPhoneConsent.enabled(ctx,"deviceStatus")','AirPhoneConsent.unlocked(ctx)','ACTION_BATTERY_CHANGED','getStreamVolume(AudioManager.STREAM_MUSIC)'])assert.ok(block.includes(expected),expected);
+ assert.doesNotMatch(block,/setStreamVolume|adjustStreamVolume|startActivity|query\(/);
+});

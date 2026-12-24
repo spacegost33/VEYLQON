@@ -2,11 +2,12 @@ import { aiModes, conversationMessages } from '../../../web/core/ai-workspace.js
 import { assert } from '../../core/util.js';
 import { interpretAir } from './air-intent.js';
 import { draftLifeAction } from './life-agent.js';
-import {veylqonModelConfig,veylqonAgentModelConfig} from './veylqon-provider.js';
+import {veylqonModelConfig,veylqonAgentModelConfig,cloudRequestOptions} from './veylqon-provider.js';
 import {builtInAirComplete} from './air-built-in.js';
 import {airAnswerStream} from './air-answer-stream.js';
 import {airAgent,airAgentTasks,airAgentExecute} from './air-agent.js';
 import {airPlanDraft} from './air-plan-draft.js';
+import {airResearch} from './air-research.js';
 import {AIR_MODEL_VERSION} from '../../../apps/health-mobile/src/air-model.mjs';
 // OpenAI-compatible chat adapters. Models must be set explicitly by the operator.
 const providers = { gemini: ['GEMINI', 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions'], grok: ['GROK', 'https://api.x.ai/v1/chat/completions'], deepseek: ['DEEPSEEK', 'https://api.deepseek.com/chat/completions'], groq: ['GROQ', 'https://api.groq.com/openai/v1/chat/completions'], openrouter: ['OPENROUTER', 'https://openrouter.ai/api/v1/chat/completions'], openai: ['OPENAI', 'https://api.openai.com/v1/chat/completions'] };
@@ -24,6 +25,7 @@ export default async function ai(ctx) {
         return send(configuration());
     if (path === '/api/ai/life-draft' && method === 'POST')
         return send(await draftLifeAction(ctx, completeChat));
+    if (path === '/api/ai/air-research' && method === 'POST')return send(await airResearch(ctx));
     if (path === '/api/ai/air-agent/tasks' && method === 'GET')return airAgentTasks(ctx);
     if (path === '/api/ai/air-agent/status' && method === 'GET')return send({configured:!!veylqonAgentModelConfig()});
     if (path === '/api/ai/air-agent/plan' && method === 'POST')return send(await airPlanDraft(ctx));
@@ -54,9 +56,10 @@ export async function completeChat(provider,messages,system){
     assert(knownProvider(provider),'Unknown AI provider');
     const config=configFor(provider);assert(config,'Provider is not configured',503);
     const {endpoint,key,model}=config;
+    if(config.backend==='cloudflare')assert(messages.reduce((n,m)=>n+m.content.length,0)<=12000,'Managed AIR conversation exceeds 12,000 characters');
         let response;
         try {
-            response = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` }, body: JSON.stringify({ model, messages: [{ role: 'system', content: system }, ...messages], max_tokens: 1000, ...(provider==='veylqon'?{temperature:0.2}:{}) }), redirect:'error', signal: AbortSignal.timeout(35000) });
+            response = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` }, body: JSON.stringify({ model, messages: [{ role: 'system', content: system }, ...messages], max_tokens: 1000, ...(provider==='veylqon'?{temperature:0.2}:{}) ,...cloudRequestOptions(config) }), redirect:'error', signal: AbortSignal.timeout(35000) });
         }
         catch {
             assert(false, 'AI provider connection failed', 502);

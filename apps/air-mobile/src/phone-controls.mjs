@@ -69,7 +69,7 @@ export function parsePhoneCommand(raw){
   const text=original.toLowerCase().replace(/\s+please$/,'').replace(/[.?!]+$/,'').trim();
   const alarm=text.match(/^(?:set\s+(?:an?\s+)?alarm\s+(?:for|at)|alarm\s+(?:for|at)|wake\s+me\s+at)\s+(.+)$/);
   if(alarm){const time=parseAlarmTime(alarm[1]);return time?{type:'alarm',...time}:{type:'clarify',scope:'alarm',message:'Please tell me the exact alarm time, including AM or PM, or use a 24-hour time.'};}
-  const timer=text.match(new RegExp('^(?:set|start)\\s+(?:an?\\s+)?timer\\s+for\\s+('+NUMBER+')\\s*(second|seconds|sec|minute|minutes|min|hour|hours|hr)$'));
+  const timer=text.match(new RegExp('^(?:set|start)\\s+(?:an?\\s+)?timer\\s+for\\s+('+NUMBER+')\\s*(second|seconds|sec|minute|minutes|min|hour|hours|hr)$'))||text.match(new RegExp('^(?:set|start)\\s+(?:an?\\s+)?('+NUMBER+')[ -]*(second|seconds|sec|minute|minutes|min|hour|hours|hr)\\s+timer$'))||text.match(new RegExp('^timer\\s+for\\s+('+NUMBER+')\\s*(second|seconds|sec|minute|minutes|min|hour|hours|hr)$'));
   if(timer){
     const amount=asNumber(timer[1]),unit=timer[2];
     const seconds=amount*(unit.startsWith('h')?3600:unit.startsWith('m')?60:1);

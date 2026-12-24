@@ -1,0 +1,7 @@
+# Candidate GPU stack; install the official compatible CUDA PyTorch wheel first.
+# The developer CPU smoke test does not install these dependencies.
+transformers==5.15.0
+peft==0.20.0
+accelerate>=1.12,<2
+safetensors>=0.5,<1
+# Optional --qlora path also needs a compatible NVIDIA bitsandbytes release.

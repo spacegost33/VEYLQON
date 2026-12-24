@@ -18,6 +18,18 @@ fun main() {
     check(!w.canListen(92000))
     w.close()
     check(!w.expired(92001))
+    check(!w.retryAfterSilence(92001))
+    w.open(100)
+    repeat(4){check(w.retryAfterSilence(100L+(it+1)*15000L))}
+    check(!w.retryAfterSilence(75100))
+    // Silence must not extend the original 90-second bound.
+    check(w.expired(90100))
+    w.open(100)
+    check(w.retryAfterSilence(200))
+    w.recordTurn(300)
+    repeat(4){check(w.retryAfterSilence(400L+it))}
+    check(!w.retryAfterSilence(500))
+    w.close()
     check(AirConversationWindow.isSleepCommand("Go to sleep!"))
     check(AirConversationWindow.isSleepCommand(" AIR   STOP LISTENING "))
     check(!AirConversationWindow.isSleepCommand("When should I go to sleep?"))

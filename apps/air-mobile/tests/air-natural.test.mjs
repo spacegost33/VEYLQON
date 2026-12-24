@@ -12,6 +12,7 @@ test('polite natural requests remain explicit, scoped, and grounded in actual re
  assert.equal(localAgentTool(normalize("what's 12 times 7?")).reply,'84');
  assert.equal(localAgentTool(normalize('what is twelve times seven')).reply,'84');
  assert.equal(parsePhoneCommand(normalize('set a timer for ten minutes')).seconds,600);
+ for(const phrase of ['Could you set a timer for five minutes please?','Could you set a five-minute timer?', 'start a 5 minute timer','timer for five minutes'])assert.equal(parsePhoneCommand(normalize(phrase)).seconds,300,phrase);
  assert.equal(localAgentTool('what is twelve times my money'),null);
  assert.match(localAgentTool(normalize('how many kilometres is 3 miles?')).reply,/4.828032 km/);
  assert.equal(lifeTaskCommand(normalize('add a task called Finish the Assignment and Open Notes')).title,'Finish the Assignment and Open Notes');

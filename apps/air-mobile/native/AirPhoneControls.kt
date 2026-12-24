@@ -5,8 +5,10 @@ import android.app.KeyguardManager
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.media.AudioManager
 import android.net.Uri
+import android.os.BatteryManager
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
@@ -21,7 +23,7 @@ import com.facebook.react.uimanager.ViewManager
 import java.util.Locale
 
 internal object AirPhoneConsent{
-    val scopes=listOf("alarm","launch","media","message")
+    val scopes=listOf("alarm","launch","media","message","deviceStatus")
     private const val PREFS="air-phone-controls-v1"
     fun enabled(ctx:Context,scope:String):Boolean {
         val account=AirAccountGate.account();return account.isNotEmpty()&&scope in scopes&&ctx.getSharedPreferences(PREFS,Context.MODE_PRIVATE).getBoolean("$account:$scope",false)
@@ -152,6 +154,44 @@ class AirPhoneControlsModule(private val ctx:ReactApplicationContext):ReactConte
             if(scope !in AirPhoneConsent.scopes){promise.reject("SCOPE","Unknown permission.");return@post}
             val saved=AirPhoneConsent.save(ctx,scope,enabled)
             promise.resolve(saved)
+        }
+    }
+    // User-requested phone status only. No identifier, location, screen,
+    // network, settings mutation or additional Android permission is needed.
+    @ReactMethod fun getDeviceStatus(expectedAccount:String,kind:String,promise:Promise){
+        main.post{
+            if(visibleActivity()==null||!AirAccountGate.allows(expectedAccount)||!AirPhoneConsent.enabled(ctx,"deviceStatus")||!AirPhoneConsent.unlocked(ctx)){
+                promise.reject("CONSENT","Open AIR, unlock your phone and enable device status access.");return@post
+            }
+            try{
+                val info=Arguments.createMap()
+                when(kind){
+                    "battery"->{
+                        val data=ctx.registerReceiver(null,IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+                        val level=data?.getIntExtra(BatteryManager.EXTRA_LEVEL,-1)?:-1
+                        val scale=data?.getIntExtra(BatteryManager.EXTRA_SCALE,-1)?:-1
+                        if(scale<=0||level !in 0..scale){promise.reject("UNAVAILABLE","Battery level is unavailable.");return@post}
+                        val status=data?.getIntExtra(BatteryManager.EXTRA_STATUS,BatteryManager.BATTERY_STATUS_UNKNOWN)?:BatteryManager.BATTERY_STATUS_UNKNOWN
+                        info.putInt("percent",((100.0*level)/scale).toInt())
+                        info.putString("status",when(status){
+                            BatteryManager.BATTERY_STATUS_CHARGING->"charging"
+                            BatteryManager.BATTERY_STATUS_FULL->"full"
+                            BatteryManager.BATTERY_STATUS_DISCHARGING->"discharging"
+                            BatteryManager.BATTERY_STATUS_NOT_CHARGING->"not charging"
+                            else->"unknown"
+                        })
+                    }
+                    "mediaVolume"->{
+                        val audio=ctx.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+                        val max=audio?.getStreamMaxVolume(AudioManager.STREAM_MUSIC)?:0
+                        val actual=audio?.getStreamVolume(AudioManager.STREAM_MUSIC)?:-1
+                        if(max<=0||actual !in 0..max){promise.reject("UNAVAILABLE","Media volume is unavailable.");return@post}
+                        info.putInt("level",actual);info.putInt("max",max)
+                    }
+                    else->{promise.reject("COMMAND","Unsupported device status request.");return@post}
+                }
+                promise.resolve(info)
+            }catch(_:Exception){promise.reject("UNAVAILABLE","Android could not read that device status.")}
         }
     }
     @ReactMethod fun pickRecipient(promise:Promise){

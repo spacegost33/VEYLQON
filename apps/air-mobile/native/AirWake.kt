@@ -742,7 +742,17 @@ class AirWakeService:Service(){
             if(!hearingAllowed()||!conversation.active(SystemClock.elapsedRealtime())){resumeAfterCommand(300L);return@listen}
             if(text.isNullOrBlank()){
                 if(reason!="No command heard")WakeSession.problem(reason?:"Speech engine unavailable")
-                if(reason=="No command heard")resumeAfterCommand(400L)
+                if(reason=="No command heard"){
+                    if(conversation.retryAfterSilence(SystemClock.elapsedRealtime())){
+                        setStatus("followup","AIR · Still listening")
+                        main.postDelayed({
+                            if(valid()&&WakeSession.phase=="followup"){
+                                if(hearingAllowed()&&conversation.canListen(SystemClock.elapsedRealtime()))captureCommand(locale)
+                                else resumeAfterCommand(300L)
+                            }
+                        },500L)
+                    }else resumeAfterCommand(400L)
+                }
                 else {fallback(null,"Open AIR speech settings");if(!WakeSession.visible&&overlayEnabled()&&bubble.visible())launchPending()}
                 return@listen
             }

@@ -18,5 +18,10 @@ fun main() {
     check(AirPhoneGrammar.parse("open Bluetooth settings") == AirDeviceCommand.Launch("bluetooth settings"))
     check(AirPhoneGrammar.parse("open battery settings") == AirDeviceCommand.Launch("battery saver settings"))
     check(AirPhoneGrammar.parse("turn on wifi") == null)
-    println("16 Kotlin grammar assertions passed")
+    check(AirPhoneGrammar.parse("Could you set a five-minute timer") == AirDeviceCommand.Timer(300))
+    check(AirPhoneGrammar.parse("start a 5 minute timer") == AirDeviceCommand.Timer(300))
+    check(AirPhoneGrammar.parse("timer for five minutes") == AirDeviceCommand.Timer(300))
+    check(AirPhoneGrammar.parse("could you not set a five minute timer") == null)
+    check(AirPhoneGrammar.parse("timer for five minutes and open Shop") == null)
+    println("21 Kotlin grammar assertions passed")
 }

@@ -67,15 +67,15 @@ internal object AirPhoneGrammar {
         if(raw.length>1200||raw.any{it.code<32||it.code==127})return null
         val text=java.text.Normalizer.normalize(raw,java.text.Normalizer.Form.NFKC).trim().lowercase(Locale.ROOT)
             .replace(Regex("^(?:(?:hey|hello|hi)\\s+air|wake\\s+up\\s+air)\\b[,\\s:]+"),"")
-            .replace(Regex("^please\\s+"),"").replace(Regex("\\s+")," ")
-            .replace(Regex("\\s+please$"),"").replace(Regex("[.?!]+$"),"").trim()
+            .replace(Regex("^(?:(?:can|could|would) you (?:please )?|please )"),"").replace(Regex("^please\\s+"),"").replace(Regex("\\s+")," ")
+            .replace(Regex("[.?!]+$"),"").trim().replace(Regex("\\s+please$"),"").replace(Regex("\\s+for me$"),"").trim()
         // Compound commands must reach the visible app for its explicit
         // workflow review; no background execution of a partial step.
         if(Regex("\\b(?:and|then)\\b|;").containsMatchIn(text))return null
         Regex("(?:set\\s+(?:an?\\s+)?alarm\\s+(?:for|at)|alarm\\s+(?:for|at)|wake\\s+me\\s+at)\\s+(.+)").matchEntire(text)?.let{
             return alarmTime(it.groupValues[1])?:AirDeviceCommand.Clarify("alarm","Please tell me the exact alarm time, including AM or PM, or use a 24-hour time.")
         }
-        Regex("(?:set|start)\\s+(?:an?\\s+)?timer\\s+for\\s+([0-9]{1,4}|[a-z]+(?:[ -][a-z]+)?)\\s*(second|seconds|sec|minute|minutes|min|hour|hours|hr)").matchEntire(text)?.let{
+        (Regex("(?:set|start)\\s+(?:an?\\s+)?timer\\s+for\\s+([0-9]{1,4}|[a-z]+(?:[ -][a-z]+)?)\\s*(second|seconds|sec|minute|minutes|min|hour|hours|hr)").matchEntire(text)?:Regex("(?:set|start)\\s+(?:an?\\s+)?([0-9]{1,4}|[a-z]+(?:[ -][a-z]+)?)[ -]*(second|seconds|sec|minute|minutes|min|hour|hours|hr)\\s+timer").matchEntire(text)?:Regex("timer\\s+for\\s+([0-9]{1,4}|[a-z]+(?:[ -][a-z]+)?)\\s*(second|seconds|sec|minute|minutes|min|hour|hours|hr)").matchEntire(text))?.let{
             val value=number(it.groupValues[1]);val unit=it.groupValues[2]
             val seconds=value?.times(if(unit.startsWith("h"))3600 else if(unit.startsWith("m"))60 else 1)
             return if(seconds!=null&&seconds in 1..86400)AirDeviceCommand.Timer(seconds) else AirDeviceCommand.Clarify("alarm","Please tell me a timer duration between one second and 24 hours.")

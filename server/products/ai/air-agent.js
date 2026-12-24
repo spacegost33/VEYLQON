@@ -3,7 +3,7 @@ import {detectAirLanguage} from '../../../apps/health-mobile/src/air-language.mj
 import {validAirHistory,airHistoryMessages} from '../../../apps/health-mobile/src/air-context.mjs';
 import {readAirLines} from '../../../apps/health-mobile/src/air-stream.mjs';
 import {localAgentTool,runAgentTool,validArtifact} from '../../../apps/air-mobile/src/agent-tools.mjs';
-import {veylqonAgentModelConfig,veylqonExecutionConfig} from './veylqon-provider.js';
+import {veylqonAgentModelConfig,veylqonExecutionConfig,cloudRequestOptions} from './veylqon-provider.js';
 
 const enc=new TextEncoder();
 const system=`You are VEYLQON AIR Agent, a respectful technical and planning assistant. Match the requested user language (English, Kannada or Hindi). Return exactly one JSON object, without Markdown wrappers.
@@ -23,7 +23,7 @@ function parseStep(raw){
 }
 async function modelStep(config,messages,signal,fetcher){
  const response=await fetcher(config.endpoint,{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json',Authorization:'Bearer '+config.key},
- body:JSON.stringify({model:config.model,messages,max_tokens:1200,temperature:0,stream:false}),redirect:'error',signal});
+ body:JSON.stringify({model:config.model,messages,max_tokens:1200,temperature:0,stream:false,...cloudRequestOptions(config,{json:true})}),redirect:'error',signal});
  if(!response.ok||!/^application\/json(?:\s*;|$)/i.test(response.headers.get('content-type')||''))throw Error('Model unavailable');
  let raw='';for await(const line of readAirLines(response.body,{signal,maxBytes:32768,maxLine:32768}))raw+=line;
  const data=JSON.parse(raw),content=data?.choices?.[0]?.message?.content;

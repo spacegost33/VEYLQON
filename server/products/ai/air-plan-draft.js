@@ -3,7 +3,7 @@ import {assert} from '../../core/util.js';
 import {detectAirLanguage} from '../../../apps/health-mobile/src/air-language.mjs';
 import {readAirLines} from '../../../apps/health-mobile/src/air-stream.mjs';
 import {HEALTH_REVIEWS,PLAN_LAUNCH_APPS,modelPlanRequest,validateSuggestedDraft} from '../../../apps/air-mobile/src/air-plan-schema.mjs';
-import {veylqonAgentModelConfig} from './veylqon-provider.js';
+import {veylqonAgentModelConfig,cloudRequestOptions} from './veylqon-provider.js';
 
 const system=`You are VEYLQON AIR Agent, a constrained workflow proposal writer. Return exactly one JSON object, no Markdown wrappers. Never execute or claim to execute anything. The user will see each suggestion and independently approve an exact draft before any action can run. You have only the current user goal, no account records, screen, permission state, files or history. Do not infer private context. Return {"kind":"draft","steps":[...]} with 1–5 steps drawn ONLY from these exact shapes:
 {"kind":"time"}
@@ -33,7 +33,7 @@ export async function airPlanDraft({body,user},opts={}){
  try{
   const response=await (opts.fetcher||fetch)(config.endpoint,{method:'POST',redirect:'error',signal:ctl.signal,
    headers:{'Content-Type':'application/json',Accept:'application/json',Authorization:'Bearer '+config.key},
-   body:JSON.stringify({model:config.model,messages:[{role:'system',content:system+' Response language: '+detectAirLanguage(request.goal,b.language)+'.'},{role:'user',content:request.goal}],temperature:0,max_tokens:800,stream:false})});
+   body:JSON.stringify({model:config.model,messages:[{role:'system',content:system+' Response language: '+detectAirLanguage(request.goal,b.language)+'.'},{role:'user',content:request.goal}],temperature:0,max_tokens:800,stream:false,...cloudRequestOptions(config,{json:true})})});
   if(!response.ok||!/^application\/json(?:\s*;|$)/i.test(response.headers.get('content-type')||''))throw Error('Model unavailable');
   let raw='';for await(const line of readAirLines(response.body,{signal:ctl.signal,maxBytes:32768,maxLine:32768}))raw+=line;
   const value=JSON.parse(raw)?.choices?.[0]?.message?.content;

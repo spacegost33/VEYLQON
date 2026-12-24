@@ -18,7 +18,7 @@ After an explicit wake, AIR acknowledges locally, then opens one short speech
 recognition turn. Once the spoken reply finishes, AIR listens again (no wake
 phrase needed). Say “go to sleep”, “stop listening”, or remain silent to return
 to wake-only detection. A session continues while you ask follow-up questions. The 90-second safety window is renewed by accepted speech and foreground reply completion; a
-15-second recognition idle/recognition deadline, app exit from foreground,
+15-second recognition slice with up to four fresh capture windows after silence (never extending the 90-second inactivity bound), app exit from foreground,
 permission revocation, lost overlay, lock screen, or Health microphone takeover re-arms or stops listening.
 A foreground reply must finish (or be stopped); speech recognition never runs
 concurrently with AIR speech. A background turn may continue only in an unlocked

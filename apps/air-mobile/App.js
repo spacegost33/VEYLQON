@@ -21,6 +21,8 @@ import OwnerVoiceSettings,{setOwnerVoiceAccount,ownerVoiceModule} from '../healt
 import {preferenceStorageKey,nonceFromUrl,validNonce,healthReview,spokenText} from './src/standalone-model.mjs';
 import {naturalRequest,offlineClarification} from './src/air-natural.mjs';
 import {localAgentTool,wantsAgent,lifeTaskCommand} from './src/agent-tools.mjs';
+import {localFollowUp,localUtility,rememberLocalNumber,deviceStatusRequest,readDeviceStatus} from './src/air-local-context.mjs';
+import {researchRequest,lookupPublicReference} from './src/air-research.mjs';
 import {streamAirAgent,agentAvailability,readPendingLifeTasks,createReviewedLifeTask,executeReviewedPythonDraft} from './src/agent-client.mjs';
 
 const bridge=NativeModules.AirWake;
@@ -30,7 +32,7 @@ const defaultLocal=()=>({language:'en',setupComplete:false,health:false,cloud:fa
 const inboxMessenger=createVeylqonMessenger({origin,fetcher:streamingFetch});
 const KEY='veylqon-air-local-v1';
 const LOGIN='veylqon-air-login-v1';
-const scopes=[['alarm','Alarms and timers','Create alarms and timers on your phone.'],['launch','Open named apps','Open explicitly requested supported apps and Android settings screens; AIR does not modify settings.'],['media','Music controls','Play, pause or skip media.'],['message','Message drafts','Review exact recipient and text; AIR only opens a composer. You send it.']];
+const scopes=[['alarm','Alarms and timers','Create alarms and timers on your phone.'],['launch','Open named apps','Open explicitly requested supported apps and Android settings screens; AIR does not modify settings.'],['media','Music controls','Play, pause or skip media.'],['message','Message drafts','Review exact recipient and text; AIR only opens a composer. You send it.'],['deviceStatus','Read phone status','Read battery charge and current media volume only, when you ask. No settings changes or model upload.']];
 const styles=StyleSheet.create({root:{flex:1,backgroundColor:'#101916'},body:{padding:18,gap:14},title:{color:'#eef1e8',fontSize:24,fontWeight:'700'},muted:{color:'#c2cfc0',fontSize:13,lineHeight:19},text:{color:'#e6ece2',fontSize:16,lineHeight:22},panel:{backgroundColor:'#1C2925',padding:15,borderRadius:22,gap:10,borderColor:'#34463D',borderWidth:1},button:{borderRadius:14,padding:13,minHeight:44,justifyContent:'center',backgroundColor:'#D0E7C7'},buttonLabel:{color:'#17241B',fontSize:15,fontWeight:'700',textAlign:'center'},row:{flexDirection:'row',gap:12,alignItems:'center',justifyContent:'space-between'},input:{minHeight:44,backgroundColor:'#263129',padding:12,borderRadius:14,borderWidth:1,borderColor:'#718477',color:'#fff',fontSize:16},warning:{color:'#f5d9b5',fontSize:14,lineHeight:20}});
 const Glyph=({symbol,size=19})=><Text accessible={false} style={{color:'#B9D8B8',fontSize:size,fontWeight:'700'}}>{symbol}</Text>;
 const Card=({label,detail,status,icon,onPress,selected=false})=><Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{selected}} onPress={onPress} style={[styles.panel,{flexDirection:'row',alignItems:'center',padding:14,borderColor:selected?'#78977A':'#34463D',backgroundColor:selected?'#263D2F':'#1C2925'}]}>
@@ -55,7 +57,8 @@ function AIR(){
  const release=useAirUpdate();
  const [typed,setTyped]=useState(false),[setupMode,setSetupMode]=useState('in_app');
  const [tab,setTab]=useState('AIR'),[setupStep,setSetupStep]=useState(1),[settingsSection,setSettingsSection]=useState('Permissions'),[sessionTurns,setSessionTurns]=useState([]);
- const lastUnclear=useRef('');
+ const lastUnclear=useRef(''),localNumber=useRef(null);
+ const [publicReferences,setPublicReferences]=useState(null);
  const [diag,setDiag]=useState({}),[prefs,setPrefs]=useState({}),[mode,setMode]=useState('off'),[settings,setSettings]=useState(false);
  const [local,setLocal]=useState(defaultLocal),[login,setLogin]=useState(null),[loaded,setLoaded]=useState(false),[error,setError]=useState('');
  const account=loaded?activeAccount(origin,login):'', ownerAccount=account;
@@ -74,7 +77,7 @@ function AIR(){
  const fail=e=>{if(mounted.current)setError(e?.message||String(e||'AIR could not complete the request'))};
  const refresh=useCallback(async()=>{
   if(!mounted.current||!bridge||!account||context.current.account!==account)return;
-  try{const d=await bridge.diagnostics(account);if(mounted.current&&context.current.account===account){setDiag(d);setMode(d.mode||'off');if(['greeting','command','followup'].includes(d.phase))setTab('Session');if(modelVoiceConversation.current&&lastPhase.current!==d.phase&&(d.phase==='wake'||d.phase==='off')){modelHistory.current=[];setSessionTurns([])};lastPhase.current=d.phase||'off'}}catch(e){fail(e)}
+  try{const d=await bridge.diagnostics(account);if(mounted.current&&context.current.account===account){setDiag(d);setMode(d.mode||'off');if(['greeting','command','followup'].includes(d.phase))setTab('Session');if(modelVoiceConversation.current&&lastPhase.current!==d.phase&&(d.phase==='wake'||d.phase==='off')){modelHistory.current=[];localNumber.current=null;setPublicReferences(null);setSessionTurns([])};lastPhase.current=d.phase||'off'}}catch(e){fail(e)}
   try{const p=await phone?.getPermissions();if(mounted.current&&p)setPrefs(p)}catch{}
   try{if(assistantRole){const v=await assistantRole.getStatus();if(mounted.current)setAssistantStatus(v)}}catch{}
  },[account]);
@@ -107,7 +110,7 @@ function AIR(){
    }
    if(context.current.account!==account||!context.current.loaded)return false;
    await bridge.setPreference(account,next);
-   if(next==='off'){modelHistory.current=[];abort.current?.abort();await bridge.stopReply();await bridge.stop()}
+   if(next==='off'){modelHistory.current=[];localNumber.current=null;setPublicReferences(null);abort.current?.abort();await bridge.stopReply();await bridge.stop()}
    await refresh();
    if(next!=='off')await arm();
    return true;
@@ -151,6 +154,8 @@ function AIR(){
   const refineRequested=/^agent:\s*refine this draft(?:[: ]|$)/i.test(fullRaw);
   const refineArtifact=refineRequested?artifact:null;
   const inboxIntent=isVeylqonMessageIntent(fullRaw);
+  const researchIntent=!inboxIntent?researchRequest(fullRaw):null;
+  const earlierNumber=localNumber.current;localNumber.current=null;setPublicReferences(null);
   raw=(natural.text||fullRaw).slice(0,1200);
   setTab('Session');
   busyRef.current=true;setBusy(true);setHeard(inboxIntent?'VEYLQON inbox message (private draft)':raw);setAnswer('');setArtifact(null);setExecutionResult(null);setError('');setPlanProgress(null);planVisible.current=false;
@@ -159,12 +164,35 @@ function AIR(){
   let keepListening=voiceTurn;
   const live=()=>mounted.current&&context.current.account===account&&context.current.loaded&&!controller.signal.aborted&&AppState.currentState==='active';
   let replyLanguage=detectAirLanguage(raw,context.current.local.language==='en'?'auto':context.current.local.language);
-  async function reply(text){if(live()){setAnswer(text);if(!inboxIntent&&localAgentTool(raw))setSessionTurns(old=>[...old,{request:fullRaw,reply:text}].slice(-8));await speech(text,replyLanguage)}}
+  async function reply(text){if(live()){setAnswer(text);if(!inboxIntent&&!researchIntent&&localAgentTool(raw))setSessionTurns(old=>[...old,{request:fullRaw,reply:text}].slice(-8));await speech(text,replyLanguage)}}
   try{
    if(await bridge?.status()!=='off'){
     didSuspend=voiceTurn?await bridge.holdVoiceTurn(account):await bridge.suspendWake(account);if(!didSuspend)throw Error('Wake microphone could not pause safely. Try again.');
    }
    if(!live())return;
+   // Public reference lookups are separate from model answers and never
+   // become tool results or conversation history. Exact query approval first.
+   if(researchIntent){
+    const query=researchIntent.query;
+    if(!query){await reply('Please give a short public topic to look up in Wikipedia. Private accounts, secrets, addresses and links are not supported.');return;}
+    const token=context.current.login?.token;
+    const queryLive=()=>live()&&!!token&&context.current.login?.token===token&&activeAccount(origin,context.current.login)===account;
+    if(!queryLive())return;
+    if(!await ask('Look up this public topic?','Send this exact text to the VEYLQON public reference endpoint, which searches Wikipedia?\n\n'+query+'\n\nYour VEYLQON session authenticates the request; Wikipedia receives no account details, files, history or device status. This is only a public encyclopedia lookup, not general web search.')||!queryLive()){
+     if(queryLive())await reply('Lookup cancelled, sir.');return;
+    }
+    setAnswer('Looking up public Wikipedia references…');
+    const cue=queryLive()?speech('Checking public references, sir.',replyLanguage).catch(()=>false):Promise.resolve(false);
+    try{
+     const result=await lookupPublicReference({origin,token,query,language:replyLanguage,confirmed:true,signal:controller.signal,fetcher:streamingFetch});
+     await cue;
+     if(queryLive()){
+      setPublicReferences(result);
+      await reply(result.results.length?'I found '+result.results.length+' public reference'+(result.results.length===1?'':'s')+', sir. Open the source links to verify the excerpts.':'No matching Wikipedia references, sir.');
+     }
+    }catch(error){await cue;if(queryLive())await reply(error?.message||'Public reference search is unavailable, sir.');}
+    return;
+   }
    // Build a finite workflow from an explicit human request. A separate
    // model draft path may propose typed data, never executable text. Both
    // preflight every granted scope and require exact review before actions.
@@ -233,7 +261,7 @@ function AIR(){
     return;
    }
    if(!inboxIntent&&natural.kind==='clarify'){await reply(natural.reply);return}
-   if(natural.kind==='sleep'){keepListening=false;modelHistory.current=[];setSessionTurns([]);await speech('Going to sleep, sir.',replyLanguage);return}
+   if(natural.kind==='sleep'){keepListening=false;modelHistory.current=[];localNumber.current=null;setPublicReferences(null);setSessionTurns([]);await speech('Going to sleep, sir.',replyLanguage);return}
    // Own-account inbox messaging is a separate explicit command, never a model
    // fallback. Do not retain the draft in conversation history or share it with AI.
    if(inboxIntent){
@@ -293,15 +321,25 @@ function AIR(){
       const preview=phoneCommandPreview(action);
       if(!await ask(preview.title,preview.detail)) {await reply('Cancelled, sir.');return}
       if(!live())return;
-      await reply(String(await executePhoneCommand(phone,action,{confirmed:true})));
-    }else await reply(String(await executePhoneCommand(phone,action,{confirmed:false})));
+      await reply(String(await executePhoneCommand(phone,action,{confirmed:true,expectedAccount:account})));
+    }else await reply(String(await executePhoneCommand(phone,action,{confirmed:false,expectedAccount:account})));
     return;
    }
+   const statusKind=deviceStatusRequest(fullRaw);
+   if(statusKind){
+    try{
+     const value=await readDeviceStatus(phone,statusKind,account);
+     if(live())await reply(value);
+    }catch(error){if(live())await reply(error?.message||'Android could not read that status.')}
+    return;
+   }
+   const utility=localFollowUp(fullRaw,earlierNumber,{account})||localUtility(fullRaw,{language:replyLanguage});
+   if(utility){if(live()){localNumber.current=rememberLocalNumber(utility.number,{account});setSessionTurns(old=>[...old,{request:fullRaw,reply:utility.reply}].slice(-8));await reply(utility.reply)}return;}
    if(localAirTime(raw)){await reply(airTime(replyLanguage));return}
    const localAnswer=localAirConversation(raw,replyLanguage);
    if(localAnswer?.reply){
     if(/^(?:(?:hello|hi|hey|wake up)(?: air)?|air(?: wake up)?)[.!]?$/i.test(raw)&&replyLanguage==='en')await reply("Hello, sir. How can I help?");
-    else await reply(/^(what can you do|what can air do|help|how can you help me|show me your commands)$/i.test(raw)?'I can answer simple questions, calculate, open approved apps, set timers, and open Health activity reviews. Say explicit steps joined by then for a reviewed workflow. With separate permissions I can help with Life OS and use the configured model for complex requests.':localAnswer.reply);
+    else await reply(/^(what can you do|what can air do|help|how can you help me|show me your commands)$/i.test(raw)?'I can answer simple questions, calculate and follow up on the last numeric result, read permitted battery or media volume, open approved apps, set timers, and open Health activity reviews. Say explicit steps joined by then for a reviewed workflow. Ask to research a public topic for a separately approved Wikipedia lookup. With separate permissions I can help with Life OS and use the configured model for complex requests.':localAnswer.reply);
     return;
    }
    const task=lifeTaskCommand(raw);
@@ -330,7 +368,7 @@ function AIR(){
     return;
    }
    const calculated=localAgentTool(raw);
-   if(calculated){await reply(calculated.reply);return;}
+   if(calculated){if(live()&&calculated.kind==='calculation')localNumber.current=rememberLocalNumber(calculated.reply,{account});await reply(calculated.reply);return;}
    const session=context.current.login;
    // The separate Agent mode produces text and virtual code only. Models
    // cannot call phone permissions, open apps, or send messages.
@@ -459,7 +497,7 @@ function AIR(){
    ev?.addListener('AirWakeError',fail),
    ev?.addListener('AirWakeCommandReady',raw=>{try{const data=JSON.parse(raw);if(data.account===account)consumeRef.current(data.nonce)}catch{}}),
    Linking.addEventListener('url',({url})=>{const n=nonceFromUrl(url);if(n)consumeRef.current(n)}),
-   AppState.addEventListener('change',state=>{if(state==='active'){refresh();arm();if(pending.current){const n=pending.current;pending.current=null;consumeRef.current(n)}}else{modelHistory.current=[];setSessionTurns([]);setArtifact(null);setExecutionResult(null);setPlanProgress(null);if(planVisible.current){planVisible.current=false;setHeard('Reviewed workflow');setAnswer('Workflow left AIR. No further steps will run. Check any Android handoff or saved task before repeating.')}abort.current?.abort();bridge?.stopReply().catch(()=>{})}})
+   AppState.addEventListener('change',state=>{if(state==='active'){refresh();arm();if(pending.current){const n=pending.current;pending.current=null;consumeRef.current(n)}}else{modelHistory.current=[];localNumber.current=null;setPublicReferences(null);setSessionTurns([]);setArtifact(null);setExecutionResult(null);setPlanProgress(null);if(planVisible.current){planVisible.current=false;setHeard('Reviewed workflow');setAnswer('Workflow left AIR. No further steps will run. Check any Android handoff or saved task before repeating.')}abort.current?.abort();bridge?.stopReply().catch(()=>{})}})
   ];
   Linking.getInitialURL().then(url=>{const n=nonceFromUrl(url);if(n)consumeRef.current(n)}).catch(()=>{});
   const timer=setInterval(()=>{if(AppState.currentState==='active'){refresh();arm()}},2500);
@@ -474,7 +512,7 @@ function AIR(){
   await bridge?.setAuthenticatedAccount('',0);
   await setOwnerVoiceAccount('');
   if(previous)await bridge?.sleepConversation(previous);
-  pending.current=null;seen.current.clear();modelHistory.current=[];modelVoiceConversation.current=false;lastPhase.current='off';setSettings(false);setTab('AIR');setSetupStep(1);setSettingsSection('Permissions');setSessionTurns([]);lastUnclear.current='';setDiag({});setMode('off');setHeard('');setAnswer('');setArtifact(null);setExecutionResult(null);setAgentState('not-checked');setDraft('');setPassword('');setCode('');setAuthNotice('');
+  pending.current=null;seen.current.clear();modelHistory.current=[];localNumber.current=null;setPublicReferences(null);modelVoiceConversation.current=false;lastPhase.current='off';setSettings(false);setTab('AIR');setSetupStep(1);setSettingsSection('Permissions');setSessionTurns([]);lastUnclear.current='';setDiag({});setMode('off');setHeard('');setAnswer('');setArtifact(null);setExecutionResult(null);setAgentState('not-checked');setDraft('');setPassword('');setCode('');setAuthNotice('');
  }
  async function closeSettings(){
   if(ownerAccount)await ownerVoiceModule?.cancelCapture(ownerAccount).catch(()=>{});
@@ -556,7 +594,9 @@ function AIR(){
   {tab==='Tools'?<>
    <Text style={[styles.title,{fontSize:29}]}>AIR can help.</Text><Text style={styles.muted}>Choose which abilities you want. Nothing broad is granted automatically.</Text>
    <Text style={styles.muted}>LOCAL & DEVICE</Text>
-   <Card label="Everyday answers" detail="Time, quick maths and unit conversions" icon="✧" status="ALWAYS READY" onPress={()=>{setTab('Session');setTyped(true)}}/>
+   <Card label="Everyday answers" detail="Time, dates, percentages, temperature and unit conversions; follow up on your last numeric calculation" icon="✧" status="ALWAYS READY" onPress={()=>{setTab('Session');setTyped(true)}}/>
+   <Card label="Public encyclopedia lookup" detail="Ask “research a topic” · exact-query review; sources from Wikipedia only" icon="◉" status="OPTIONAL ONLINE LOOKUP" onPress={()=>{setTab('Session');setTyped(true);if(!diag.ownerTest)setDraft('Research the water cycle')}}/>
+   <Card label="Phone status" detail="Read battery charge and current media volume only" icon="▣" status={prefs.deviceStatus?'ENABLED':'CHOOSE ACCESS'} onPress={()=>openSettings('Permissions')}/>
    <Card label="Reviewed workflows" detail="Combine two to five supported actions with then; preview all steps, cancel or run once." icon="▤" status="LOCAL PLANNER" onPress={()=>{setTab('Session');setTyped(true);if(!diag.ownerTest)setDraft(PLAN_EXAMPLE)}}/>
    <Card label="Model workflow draft" detail="Ask “plan a workflow to …”. Requires optional online Agent, separate request consent and exact approval before running." icon="✧" status={local.cloud&&local.agent?'MODEL CONSENT NEEDED PER REQUEST':'OPTIONAL ONLINE MODEL'} onPress={()=>{setTab('Session');setTyped(true);if(!diag.ownerTest)setDraft('Plan a workflow to list my tasks and focus for 25 minutes')}}/>
    <Card label="Phone controls" detail="Alarms, timers, media, named apps and settings screens" icon="▣" status={prefs.alarm||prefs.launch||prefs.media?'SOME ACCESS ENABLED':'CHOOSE ACCESS'} onPress={()=>openSettings('Permissions')}/>
@@ -569,7 +609,7 @@ function AIR(){
    <Pressable accessibilityRole="button" accessibilityLabel="Halo, open AIR or manage wake" disabled={busy} onPress={async()=>{if(mode==='off')openSettings('Permissions');else if(!await bridge?.requestTurn(account)){openSettings('Permissions');setError('Wake microphone is not ready. Check diagnostics.')}}}><Silk phase={phase} size={tab==='AIR'?244:142}/></Pressable>
    <Text style={[styles.title,{fontSize:tab==='AIR'?30:24}]}>{phase==="rest"?"Hello, sir.":phase==="listening"?"Listening…":phase==="thinking"?"Working, sir.":"Speaking…"}</Text>
    <Text style={[styles.muted,{textAlign:"center"}]}>{mode==='off'?'Wake disabled – configure in settings':ready?'Say “Hey AIR”':diag.phase==='followup'?'Ask again without the wake phrase':diag.phase==='command'?'Listening – speak now':busy?'Processing your request':diag.phase==='greeting'?'Hello, sir…':'Wake engine: '+(diag.phase||'off')}</Text>
-   {mode!=='off'&&diag.phase!=='wake'&&<Button secondary label="Go to sleep" onPress={()=>{modelHistory.current=[];setSessionTurns([]);setHeard('');setAnswer('');setPlanProgress(null);planVisible.current=false;abort.current?.abort();bridge?.stopReply().catch(()=>{});bridge?.sleepConversation(account).catch(()=>{})}}/>}
+   {mode!=='off'&&diag.phase!=='wake'&&<Button secondary label="Go to sleep" onPress={()=>{modelHistory.current=[];localNumber.current=null;setPublicReferences(null);setSessionTurns([]);setHeard('');setAnswer('');setPlanProgress(null);planVisible.current=false;abort.current?.abort();bridge?.stopReply().catch(()=>{});bridge?.sleepConversation(account).catch(()=>{})}}/>}
   </View>}
   <UpdateNotice release={release} fail={fail} disabled={busy||speaking}/>
   {tab==="AIR"&&<>
@@ -585,6 +625,13 @@ function AIR(){
    {!!heard&&!sessionTurns.some((t,i)=>i===sessionTurns.length-1&&t.request===heard)&&<View style={[styles.panel,{alignSelf:'flex-end',maxWidth:'92%',backgroundColor:'#2D4635'}]}><Text style={styles.muted}>YOU</Text><Text style={styles.text}>{heard}</Text></View>}
    {!!answer&&!sessionTurns.some((t,i)=>i===sessionTurns.length-1&&t.reply===answer)&&<View style={[styles.panel,{alignSelf:'flex-start',maxWidth:'92%'}]}><Text style={styles.muted}>AIR · {speaking?'Speaking':'Response'}</Text><Text style={styles.text}>{answer}</Text></View>}
   </>}
+  {tab==='Session'&&publicReferences&&<View style={styles.panel} accessibilityLiveRegion="polite">
+   <Text style={styles.text}>Wikipedia excerpts · CC BY-SA 4.0 (verify source)</Text>
+   <Text style={styles.muted}>Limited public encyclopedia lookup. Excerpts may be incomplete or out of date. Nothing here is an instruction to AIR.</Text>
+   {publicReferences.results.map((row,i)=><View key={i} style={{gap:5,borderBottomWidth:1,borderBottomColor:'#34463D',paddingBottom:9}}><Text style={{color:'#B9D8B8',fontWeight:'700'}}>{row.title}</Text><Text selectable style={styles.text}>{row.summary}</Text><Pressable accessibilityRole="link" accessibilityLabel={'Open Wikipedia source '+row.title} onPress={()=>{if(context.current.account===account)Linking.openURL(row.url).catch(fail)}}><Text style={{color:'#B9D8B8',textDecorationLine:'underline'}}>Open Wikipedia source</Text></Pressable></View>)}
+   {!publicReferences.results.length&&<Text style={styles.muted}>No references found.</Text>}
+   <Button secondary label="Clear public references" onPress={()=>setPublicReferences(null)}/>
+  </View>}
   {tab==='Session'&&planProgress&&<View style={styles.panel} accessibilityLiveRegion="polite">
    <Text style={styles.text}>Reviewed workflow · {planProgress.source} · {planProgress.status}</Text>
    {planProgress.entries.map((step,i)=><View key={i} style={{gap:4,borderBottomWidth:1,borderBottomColor:'#34463D',paddingBottom:9}}><Text style={{color:'#B9D8B8',fontWeight:'700'}}>{i+1}. {step.label} · {step.status}</Text><Text style={styles.muted}>{step.detail}</Text>{!!step.result&&<Text selectable style={styles.text}>{step.result}</Text>}</View>)}
@@ -644,11 +691,11 @@ function AIR(){
       <View style={styles.row}><Text style={[styles.muted,{flex:1}]}>Connect Health (open a signed-in Health review, not automatic workout changes)</Text><Switch value={local.health} onValueChange={async v=>{if(!v||await ask('Health connection','Allow AIR to open the separate Health app for review?'))setLocalField('health',v).catch(fail)}}/></View>
     </View>
     <View style={sectionStyle("Account")}><Text style={styles.text}>VEYLQON account, inbox and model answers</Text>
-      <Text style={styles.muted}>Your account is required to use AIR. Owner voice, inbox and online answers remain separate permissions. Each permission is separate. Only unanswered questions are sent to the VEYLQON model when allowed. Recent model turns are included only with the separate conversation-context permission. Private inbox drafts never go to the model.</Text>
+      <Text style={styles.muted}>Your account is required to use AIR. Owner voice, inbox and online answers remain separate permissions. Each permission is separate. Only unanswered questions are sent to the VEYLQON model when allowed. Recent model turns are included only with the separate conversation-context permission. Private inbox drafts, local device status and public lookup excerpts never go to the model.</Text>
       <><Text style={styles.muted}>Account connected: {login.user?.email||login.user?.username||'VEYLQON account'}</Text><Button label="Sign out of AIR" disabled={authBusy||busy||speaking} onPress={signOut}/><View style={styles.row}><Text style={[styles.muted,{flex:1}]}>Allow VEYLQON inbox messages (exact recipient and final Send confirmation)</Text><Switch value={!!login.user?.id&&local.veylqonMessageUser===login.user.id} disabled={busy} onValueChange={async v=>{try{if(!v){await setLocalField('veylqonMessageUser',false);return}if(!login.user?.id||login.user.emailRequired&&!login.user.emailVerified)throw Error('Connect your verified VEYLQON account first.');if(await ask('VEYLQON inbox messaging','AIR may look up visible VEYLQON accounts and send one direct message only after you review the exact recipient and text and press Send message. No draft history or automatic retries. Enable?'))await setLocalField('veylqonMessageUser',login.user.id)}catch(e){fail(e)}}}/></View><View style={styles.row}><Text style={[styles.muted,{flex:1}]}>Allow cloud model text</Text><Switch value={local.cloud} onValueChange={async v=>{if(!v||await ask('Text-only model answers','Allow your unhandled questions to be sent as text to the VEYLQON model?'))setLocalField('cloud',v).catch(fail)}}/></View><View style={styles.row}><Text style={[styles.muted,{flex:1}]}>Remember up to three hosted model turns during the conversation</Text><Switch disabled={!local.cloud||busy} value={local.cloud&&local.cloudContext} onValueChange={async v=>{if(!v||await ask('Conversation context','Send up to three recent model questions and replies from this session to the VEYLQON model so it can understand follow-up questions? No voice recordings or executed commands are included.'))setLocalField('cloudContext',v).catch(fail)}}/></View></>
     </View>
     <View style={sectionStyle("Tools")}><Text style={styles.text}>AIR Agent · Work and code</Text>
-     <Text style={styles.muted}>Local arithmetic and compatible-unit conversions are always available. Agent mode sends the request and safe computed tool results to the configured first-party VEYLQON model. It can reason, calculate and generate code drafts. It cannot execute code automatically, browse the screen, access private mail or modify accounts. Code drafts are cleared on unrelated requests, leaving AIR or signing out. Refine sends the current draft only after another review.</Text>
+     <Text style={styles.muted}>Local arithmetic, percentages, temperature and compatible-unit conversions are always available. Numeric follow-ups use only the last local result for up to 90 seconds. Agent mode sends the request and safe computed tool results to the configured first-party VEYLQON model. It can reason, calculate and generate code drafts. It cannot execute code automatically, browse the screen, access private mail or modify accounts. Code drafts are cleared on unrelated requests, leaving AIR or signing out. Refine sends the current draft only after another review.</Text>
      <View style={styles.row}><Text style={[styles.muted,{flex:1}]}>Enable complex requests and code generation</Text><Switch disabled={!local.cloud||busy} value={!!local.cloud&&!!local.agent} onValueChange={async v=>{if(!v||await ask('AIR Agent permission','Allow AIR to send complex text requests and bounded calculator/conversion results to the configured VEYLQON model? The model cannot run code or make external changes; optional Python execution has its own separate review.'))setLocalField('agent',v).catch(fail)}}/></View>
      <View style={styles.row}><Text style={[styles.muted,{flex:1}]}>Allow reviewed Python runs on isolated execution host</Text><Switch disabled={!local.cloud||!local.agent||busy} value={!!local.cloud&&!!local.agent&&!!local.pythonExecution} onValueChange={async v=>{if(!v||await ask('Python execution permission','Allow sending a generated Python draft to a configured isolated VEYLQON execution host only after you review that exact draft and confirm each run? No phone access, network, shell, or persistent files.'))setLocalField('pythonExecution',v).catch(fail)}}/></View>
      <View style={styles.row}><Text style={[styles.muted,{flex:1}]}>Read my pending Life OS tasks (no AI upload)</Text><Switch disabled={busy} value={!!local.lifeRead} onValueChange={async v=>{if(!v||await ask('Life OS read permission','Allow AIR to retrieve up to twelve recent pending Life OS tasks from your signed-in account when you explicitly ask? No data goes to the model.'))setLocalField('lifeRead',v).catch(fail)}}/></View>
@@ -658,7 +705,7 @@ function AIR(){
     </View>
     {!!error&&<Text style={styles.warning}>{error}</Text>}
     <Button label="Turn off microphone and floating AIR" onPress={()=>wakeMode('off')}/>
-    <Button label="Clear latest command and response" onPress={()=>{modelHistory.current=[];abort.current?.abort();bridge?.stopReply();setHeard('');setAnswer('');setSessionTurns([]);setArtifact(null);setExecutionResult(null);setPlanProgress(null);planVisible.current=false;setDraft('')}}/>
+    <Button label="Clear latest command and response" onPress={()=>{modelHistory.current=[];localNumber.current=null;setPublicReferences(null);abort.current?.abort();bridge?.stopReply();setHeard('');setAnswer('');setSessionTurns([]);setArtifact(null);setExecutionResult(null);setPlanProgress(null);planVisible.current=false;setDraft('')}}/>
   </ScrollView></SafeAreaView>
  </Modal>
  </SafeAreaView>
