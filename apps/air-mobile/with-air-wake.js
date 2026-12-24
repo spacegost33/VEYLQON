@@ -16,7 +16,13 @@ module.exports=config=>{
    for(const name of ['android.speech.RecognitionService','android.intent.action.TTS_SERVICE']){
      if(!manifest.queries.some(q=>(q.intent||[]).some(i=>(i.action||[]).some(a=>a.$?.['android:name']===name))))queries.intent.push({action:[{$:{'android:name':name}}]});
    }
-   if(!app.service.some(x=>x.$['android:name']==='.AirWakeService'))app.service.push({$:{'android:name':'.AirWakeService','android:exported':'false','android:foregroundServiceType':'microphone','android:stopWithTask':'true'}});
+   // An explicitly enabled, already-running background service can survive
+   // removing the Activity task. Native code still stops in-app mode and
+   // any background account that has not opted in to this behavior.
+   const existingWake=app.service.find(x=>x.$?.['android:name']==='.AirWakeService');
+   const wakeAttributes={'android:name':'.AirWakeService','android:exported':'false','android:foregroundServiceType':'microphone','android:stopWithTask':'false'};
+   if(existingWake)existingWake.$={...existingWake.$,...wakeAttributes};
+   else app.service.push({$:wakeAttributes});
    return c;
  });
  config=withAppBuildGradle(config,c=>{

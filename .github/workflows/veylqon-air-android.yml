@@ -100,7 +100,7 @@ jobs:
           elif grep -Eiq "BIND_NOTIFICATION_LISTENER_SERVICE|android.service.notification.NotificationListenerService" "${RUNNER_TEMP}/air-manifest.txt"; then
             echo "Unexpected notification listener in standard AIR release"; exit 1
           fi
-          python scripts/inspect-air-apk.py "$APK_NAME"
+          python scripts/inspect-air-apk.py "$APK_NAME" "${RUNNER_TEMP}/air-manifest.txt"
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ inputs.air_notification_test && 'veylqon-air-notification-test-signed-apk' || (inputs.air_owner_experimental && 'veylqon-air-owner-experimental-signed-apk' || (github.ref == 'refs/heads/beta' && 'veylqon-air-beta-signed-apk' || 'veylqon-air-production-signed-apk')) }}

@@ -80,6 +80,7 @@ private object WakeSession {
     fun assetsReady(ctx:Context)=try{arrayOf("encoder.onnx","decoder.onnx","joiner.onnx","tokens.txt","keywords.txt","keywords-bare.txt").all{f->ctx.assets.open("air-kws/$f").use{it.read()!=-1}}}catch(_:Exception){false}
     fun diagnostics(ctx:Context,key:String):WritableMap=Arguments.createMap().apply{
         putString("mode",preference(ctx,key));putString("phase",if(account==key)phase else "off")
+        putBoolean("taskSurvival",taskSurvival(ctx,key))
         putString("issue",if(account==key)issue else "")
         putBoolean("ownerTest",OwnerVoiceBuildPolicy.EXPERIMENTAL)
         putBoolean("assets",assetsReady(ctx))
@@ -96,9 +97,13 @@ private object WakeSession {
         if(!validAccount(key))return "off"
         return ctx.getSharedPreferences("air-wake-consent-v1",Context.MODE_PRIVATE).getString(key,"off")?.takeIf{validMode(it)}?:"off"
     }
-    fun save(ctx:Context,key:String,mode:String):Boolean {
+    // Existing background grants preceded this consent. They retain the
+    // former stop-on-task-removal behavior until the user re-selects
+    // Background wake and accepts the updated, explicit disclosure.
+    fun taskSurvival(ctx:Context,key:String)=preference(ctx,key)=="background"&&ctx.getSharedPreferences("air-wake-consent-v1",Context.MODE_PRIVATE).getBoolean("keep-after-task-v1:$key",false)
+    fun save(ctx:Context,key:String,mode:String,allowTaskSurvival:Boolean=false):Boolean {
         if(!validAccount(key)||!validMode(mode))return false
-        val ok=ctx.getSharedPreferences("air-wake-consent-v1",Context.MODE_PRIVATE).edit().putString(key,mode).commit()
+        val ok=ctx.getSharedPreferences("air-wake-consent-v1",Context.MODE_PRIVATE).edit().putString(key,mode).putBoolean("keep-after-task-v1:$key",mode=="background"&&allowTaskSurvival).commit()
         if(ok)event("AirWakePreferenceChanged",key)
         return ok
     }
@@ -128,6 +133,11 @@ private object WakeSession {
     }
     @Synchronized fun matches(epoch:Long,key:String,expected:String):Boolean =
         generation==epoch&&account==key&&mode==expected&&AirAccountGate.allows(key)
+    // Clean up a stopped service's stale phase/nonce even after its account
+    // lease expires. Never invalidate a newer service generation.
+    @Synchronized fun invalidateIfOwner(epoch:Long,key:String,expected:String){
+        if(generation==epoch&&account==key&&mode==expected)invalidateSession()
+    }
 }
 
 // Notification listener may only ask the already-running microphone service
@@ -269,7 +279,7 @@ class AirWakeModule(private val ctx:ReactApplicationContext):ReactContextBaseJav
             if(WakeSession.account==account&&WakeSession.mode!=mode)stopService()
             if(mode=="off"&&WakeSession.mode=="off")WakeSession.invalidateSession()
             if(mode!="background")WakeSession.saveOverlay(ctx,account,false)
-            if(WakeSession.save(ctx,account,mode))promise.resolve(true) else promise.reject("SAVE","Could not save wake preference")
+            if(WakeSession.save(ctx,account,mode,allowTaskSurvival=mode=="background"))promise.resolve(true) else promise.reject("SAVE","Could not save wake preference")
         }
     }
     @ReactMethod fun start(account:String,mode:String,promise:Promise) {
@@ -298,10 +308,26 @@ class AirWakeModule(private val ctx:ReactApplicationContext):ReactContextBaseJav
         synchronized(WakeSession){WakeSession.invalidateSession();ctx.stopService(Intent(ctx,AirWakeService::class.java))}
         (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(4522)
     }
-    override fun onHostResume(){WakeSession.visible=true;Handler(Looper.getMainLooper()).post{WakeSession.service?.visibilityChanged()}}
-    override fun onHostPause(){replyVoice.cancel();WakeSession.visible=false;if(WakeSession.mode=="in_app")stopService() else Handler(Looper.getMainLooper()).post{WakeSession.service?.visibilityChanged()}}
-    override fun onHostDestroy(){WakeSession.visible=false;if(WakeSession.mode!="background")stopService() else Handler(Looper.getMainLooper()).post{WakeSession.service?.visibilityChanged()}}
-    override fun invalidate(){expiryTask?.let{ui.removeCallbacks(it)};AirAccountGate.set("",0);replyVoice.destroy();stopService();ctx.removeLifecycleEventListener(this);WakeSession.emitter=null;super.invalidate()}
+    override fun onHostResume(){if(WakeSession.emitter===ctx){WakeSession.visible=true;ui.post{if(WakeSession.emitter===ctx)WakeSession.service?.visibilityChanged()}}}
+    override fun onHostPause(){replyVoice.cancel();if(WakeSession.emitter===ctx){WakeSession.visible=false;if(WakeSession.mode=="in_app")stopService() else ui.post{WakeSession.service?.visibilityChanged()}}}
+    override fun onHostDestroy(){if(WakeSession.emitter===ctx){WakeSession.visible=false;if(WakeSession.mode!="background")stopService() else ui.post{WakeSession.service?.visibilityChanged()}}}
+    override fun invalidate(){
+        expiryTask?.let{ui.removeCallbacks(it)};expiryTask=null
+        ctx.removeLifecycleEventListener(this)
+        // The native foreground service has its own volatile account lease,
+        // mic/notice checks and expiry ticker. Destroying React UI must not
+        // revoke an explicitly retained, still-valid background service.
+        ui.post{
+            replyVoice.destroy()
+            if(WakeSession.emitter===ctx){
+                WakeSession.visible=false;WakeSession.emitter=null
+                if(WakeSession.service?.retainAfterUiRemoval()!=true){
+                    AirAccountGate.set("",0);stopService()
+                }
+            }
+        }
+        super.invalidate()
+    }
 }
 class AirWakePackage:ReactPackage{
     override fun createNativeModules(context:ReactApplicationContext):List<NativeModule> = listOf(AirWakeModule(context))
@@ -495,7 +521,7 @@ class AirWakeService:Service(){
         if(::localVoice.isInitialized)localVoice.destroy()
         if(::bubble.isInitialized)bubble.hide()
         try{recorder?.stop()}catch(_:Exception){}
-        if(WakeSession.matches(sessionGeneration,sessionAccount,sessionMode))WakeSession.state("off")
+        WakeSession.invalidateIfOwner(sessionGeneration,sessionAccount,sessionMode)
         stopSelf()
     }
     private fun turnOff(){
@@ -959,7 +985,31 @@ class AirWakeService:Service(){
             }
         }
     }
-    override fun onTaskRemoved(rootIntent:Intent?){if(WakeSession.matches(sessionGeneration,sessionAccount,sessionMode))WakeSession.invalidateSession();shutdown();super.onTaskRemoved(rootIntent)}
+    // Main thread only. Recents removal is not Force stop or Android's
+    // active-app Stop command. Keep only an already-running, explicitly
+    // retained background service; no service start/restart from here.
+    fun retainAfterUiRemoval():Boolean {
+        if(sessionMode!="background"||!valid()||!WakeSession.taskSurvival(this,sessionAccount))return false
+        WakeSession.visible=false;wasVisible=false
+        // Discard any conversation, review handoff, or manual capture from
+        // the removed screen. Subsequent commands require a fresh wake.
+        conversation.close();pendingAlarm=null;handedVoice=false;handoffConsumption++
+        pendingNonce=null;WakeSession.clearHandoff();notificationManager().cancel(4522)
+        if(::bubble.isInitialized)bubble.hide()
+        // The detector (or its existing bounded mic retry) needs no React UI.
+        // Repeated task-removal/invalidate callbacks are safe while idle.
+        if(WakeSession.phase in setOf("wake","starting","retry","paused","health")&&!tapRequested.get())return true
+        paused.set(true);tapRequested.set(false);detectorSeq++
+        announcedPackage=null;cancelCommandCapture();localVoice.stop();releaseTone()
+        try{recorder?.stop()}catch(_:Exception){}
+        if(healthForeground)setStatus("health","AIR · Health microphone active")
+        else resumeAfterCommand(300L)
+        return true
+    }
+    override fun onTaskRemoved(rootIntent:Intent?){
+        if(!retainAfterUiRemoval())shutdown()
+        super.onTaskRemoved(rootIntent)
+    }
     override fun onDestroy(){
         if(receiverRegistered)try{unregisterReceiver(healthLifecycle)}catch(_:Exception){}
         running.set(false);paused.set(true);tapRequested.set(false)
@@ -968,7 +1018,7 @@ class AirWakeService:Service(){
         cancelCommandCapture()
         if(::localVoice.isInitialized)localVoice.destroy()
         if(::bubble.isInitialized)bubble.hide()
-        if(WakeSession.matches(sessionGeneration,sessionAccount,sessionMode))WakeSession.invalidateSession()
+        WakeSession.invalidateIfOwner(sessionGeneration,sessionAccount,sessionMode)
         try{recorder?.stop()}catch(_:Exception){}
         stopForeground(true)
         if(WakeSession.service===this){WakeSession.service=null;WakeSession.serviceBusy=false}

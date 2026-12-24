@@ -1,6 +1,33 @@
 """Validate standalone signed payload; actual Android behavior still requires device testing."""
-import hashlib, pathlib, sys, zipfile
+import hashlib, pathlib, re, sys, zipfile
+def require_retained_wake_manifest(tree):
+    """Validate the actual aapt xmltree service attributes, not source config."""
+    services=[]
+    lines=tree.splitlines()
+    for i,line in enumerate(lines):
+        if not re.match(r'^\s*E: service(?:\s|$)',line):
+            continue
+        indent=len(line)-len(line.lstrip())
+        own=[]
+        for child in lines[i+1:]:
+            if not child.strip():
+                continue
+            if len(child)-len(child.lstrip())<=indent or child.lstrip().startswith('E:'):
+                break
+            own.append(child)
+        block='\n'.join(own)
+        if re.search(r'android:name(?:\([^)]*\))?="(?:com\.veylqon\.air)?\.AirWakeService"',block):
+            services.append(block)
+    if len(services)!=1:
+        raise SystemExit('Expected exactly one AIR wake microphone service in signed manifest')
+    if not re.search(r'android:stopWithTask(?:\([^)]*\))?=(?:\(type 0x12\)0x0+(?:\s|$)|false(?:\s|$))',services[0]):
+        raise SystemExit('AIR wake signed manifest must explicitly retain the opted-in service on Recents removal')
+    if not re.search(r'android:exported(?:\([^)]*\))?=(?:\(type 0x12\)0x0+(?:\s|$)|false(?:\s|$))',services[0]):
+        raise SystemExit('AIR wake signed manifest must remain non-exported')
+
 p=pathlib.Path(sys.argv[1])
+if len(sys.argv)>2:
+    require_retained_wake_manifest(pathlib.Path(sys.argv[2]).read_text(encoding='utf-8'))
 with zipfile.ZipFile(p) as apk:
     names=set(apk.namelist())
     required=['lib/arm64-v8a/libonnxruntime.so','lib/arm64-v8a/libsherpa-onnx-jni.so','lib/arm64-v8a/librnllama.so','lib/arm64-v8a/librnllama_v8.so','lib/arm64-v8a/librnllama_jni_v8.so']

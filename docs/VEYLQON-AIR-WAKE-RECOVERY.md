@@ -4,7 +4,9 @@ The local keyword model, exact named wake phrases and default threshold are
 unchanged. AIR normally uses the device's on-device speech recognizer after
 wake, independent of the configured online reasoning model. The user must
 previously enable wake; the ongoing visible microphone foreground service is
-not restarted from Android boot, force-stop, or task removal.
+not restarted from Android boot, force-stop, process death, or task removal.
+With explicit retention consent, an already-running standalone AIR service can
+continue after removing AIR from Recent apps. See the checklist below.
 
 - Wake acknowledgment is bounded (1.4 seconds for the normal build; the
   longer OwnerTest instruction is retained). The microphone is not opened
@@ -57,3 +59,35 @@ not restarted from Android boot, force-stop, or task removal.
 
 No locked-screen bypass, all-day background survival guarantee, blanket
 speaker verification or physical-device wake success is implied.
+
+
+## Recent apps removal (standalone AIR)
+
+1. Existing installations must open AIR and re-select **Background wake**,
+   accepting the updated disclosure; the old background choice alone does
+   not authorize keeping the microphone after removing the task.
+2. Enable the visible microphone notification. Optional Floating AIR and
+   unlocked screen are still needed for full background command capture.
+   Return Home, remove AIR from Recent apps, and verify the ongoing AIR
+   microphone notification remains. Say “Hey AIR,” wait for Listening,
+   then ask the time. A fresh wake (not the previous command or a message
+   draft) should be recognized.
+3. Repeat after choosing **Inside AIR only** or **Off**. The service must
+   stop, and no voice command should occur. Repeat the retained mode and
+   use the ongoing notification's **Turn off** action; it must stop even
+   if the AIR activity has been removed. Sign-out, permission withdrawal,
+   account expiry, Android Settings Force stop, and Android's active-app
+   Stop action must stop microphone access. Health remains independently
+   in-app-only.
+4. The native keyword detector, clock answers, allowed native device
+   controls and opted-in notification announcements can operate while the
+   React UI is absent as long as the same foreground-service process is
+   alive. Unsupported/general conversation, the optional downloaded AI
+   model, and anything requiring review still need the AIR UI. Reopening
+   AIR may revalidate the account and require repeating a request.
+5. OEM memory/battery policy, Android microphone arbitration, and the
+   user stopping the application may terminate the process. AIR does not
+   register a boot receiver, persistence alarm, or sticky restart to
+   defeat that choice; reopen AIR and arm wake if Android stops it.
+
+References: [Android Service.onTaskRemoved and START_NOT_STICKY](https://developer.android.com/reference/android/app/Service), [Android active-app Stop](https://developer.android.com/develop/background-work/services/fgs/handle-user-stopping).
