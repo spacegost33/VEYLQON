@@ -8,7 +8,7 @@ module.exports=config=>{
     // Restricted package visibility: no QUERY_ALL_PACKAGES. Only named apps.
     manifest.queries??=[{}];
     const q=manifest.queries[0];q.package??=[];
-    for(const name of ['com.spotify.music','com.instagram.android','com.google.android.youtube','com.google.android.apps.youtube.music','com.whatsapp','com.android.chrome','com.novax.health']){
+    for(const name of ['com.spotify.music','com.instagram.android','com.google.android.youtube','com.google.android.apps.youtube.music','com.whatsapp','com.android.chrome','com.novax.health','com.novax.lifeos','com.veylqon.learn','com.veylqon.shop']){
       if(!manifest.queries.some(i=>(i.package||[]).some(p=>p.$['android:name']===name)))q.package.push({$:{'android:name':name}});
     }
     return c;

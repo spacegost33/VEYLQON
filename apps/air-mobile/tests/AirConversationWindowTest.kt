@@ -22,5 +22,7 @@ fun main() {
     check(AirConversationWindow.isSleepCommand(" AIR   STOP LISTENING "))
     check(!AirConversationWindow.isSleepCommand("When should I go to sleep?"))
     check(!AirConversationWindow.isSleepCommand("Set an alarm then go to sleep"))
-    println("AIR conversation window: all checks passed")
+    listOf("wake","starting","paused","retry","suspended","off","health","unknown").forEach{check(!AirConversationWindow.showHud(it))}
+    listOf("release","greeting","command","followup","reply","handoff").forEach{check(AirConversationWindow.showHud(it))}
+    println("AIR conversation window and active-only HUD: all checks passed")
 }

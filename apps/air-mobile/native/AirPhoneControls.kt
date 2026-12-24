@@ -84,9 +84,14 @@ internal object AirPhoneControlEngine{
                 val intent=when(c.app){
                     "clock"->Intent(AlarmClock.ACTION_SHOW_ALARMS)
                     "settings"->Intent(Settings.ACTION_SETTINGS)
+                    "wifi settings"->Intent(Settings.ACTION_WIFI_SETTINGS)
+                    "bluetooth settings"->Intent(Settings.ACTION_BLUETOOTH_SETTINGS)
+                    "display settings"->Intent(Settings.ACTION_DISPLAY_SETTINGS)
+                    "sound settings"->Intent(Settings.ACTION_SOUND_SETTINGS)
+                    "battery saver settings"->Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS)
                     else->try{ctx.packageManager.getLaunchIntentForPackage(AirPhoneGrammar.apps.getValue(c.app))}catch(_:Exception){null}
                 }
-                if(intent!=null&&start(ctx,intent))"Requested to open $display." else "$display isn't installed or Android blocked opening it."
+                if(intent!=null&&start(ctx,intent))"Requested to open $display." else "Android could not open $display. Check that it is available on your device."
             }
             is AirDeviceCommand.Media->{
                 val code=when(c.action){"play"->KeyEvent.KEYCODE_MEDIA_PLAY;"pause"->KeyEvent.KEYCODE_MEDIA_PAUSE;"next"->KeyEvent.KEYCODE_MEDIA_NEXT;"previous"->KeyEvent.KEYCODE_MEDIA_PREVIOUS;else->return "Unsupported media command."}
@@ -170,6 +175,12 @@ class AirPhoneControlsModule(private val ctx:ReactApplicationContext):ReactConte
             val activity=visibleActivity()
             if(activity==null){promise.reject("VISIBLE","Open AIR to execute this action.");return@post}
             if(AirAccountGate.account().isEmpty()){promise.reject("SESSION","Sign in to AIR first.");return@post}
+            // Reviewed workflow actions carry the original account identity.
+            // Recheck on the main thread immediately before the Intent/dispatch.
+            if(c.hasKey("expectedAccount")){
+                val expected=str(c,"expectedAccount")
+                if(expected==null||!AirAccountGate.allows(expected)){promise.reject("SESSION","Workflow account changed.");return@post}
+            }
             if(!AirPhoneConsent.unlocked(ctx)){promise.reject("LOCKED","Unlock your phone first.");return@post}
             try{
                 val type=str(c,"type")

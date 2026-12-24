@@ -1,9 +1,9 @@
-// A private local Ollama gateway. Expose only this authenticated endpoint via HTTPS.
+// A private local model gateway. Expose only this authenticated endpoint via HTTPS.
 import {createServer} from 'node:http';
 import {timingSafeEqual,randomUUID} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
 import {once} from 'node:events';
-import {readAirLines} from '../../apps/health-mobile/src/air-stream.mjs';
+import {localBackendValid,requestLocalInference,localReplyText,streamLocalText} from './local-inference.mjs';
 const maxBytes=256*1024;
 const secretOK=s=>typeof s==='string'&&/^[\x21-\x7e]{32,512}$/.test(s);
 const modelOK=s=>typeof s==='string'&&/^[a-zA-Z0-9_.:/-]{1,120}$/.test(s)&&!/:cloud$/i.test(s);
@@ -22,8 +22,10 @@ function requestValid(b,models){
  b.messages.every((m,i)=>m&&typeof m.content==='string'&&m.content.trim()&&m.content.length<=64000&&(i===0||['user','assistant'].includes(m.role)))&&
  b.messages.reduce((n,m)=>n+m.content.length,0)<=68000;
 }
-export function createAirModelGateway({secret,model,agentModel=undefined,fetcher=fetch,pythonSandbox=null}){
+export function createAirModelGateway({secret,model,agentModel=undefined,backend='ollama',llamaKey,fetcher=fetch,pythonSandbox=null}){
  if(!secretOK(secret)||!modelOK(model)||(agentModel&&!modelOK(agentModel)))throw Error('Set a strong VEYLQON_AIR_API_KEY and a local VEYLQON_AIR_MODEL.');
+ if(!localBackendValid(backend))throw Error('VEYLQON_AIR_LOCAL_BACKEND must be ollama or llamacpp.');
+ if(backend==='llamacpp'&&(!secretOK(llamaKey)||llamaKey===secret||agentModel&&agentModel!==model))throw Error('llamacpp uses one operator-selected model and a separate strong VEYLQON_AIR_LLAMA_API_KEY.');
  const allowedModels=new Set([model,...(agentModel?[agentModel]:[])]);
  let active=0;
  return createServer(async(req,res)=>{
@@ -55,11 +57,7 @@ export function createAirModelGateway({secret,model,agentModel=undefined,fetcher
     // Keep the configured model warm between short turns, but never select a
     // different model, host or inference option from arbitrary client fields.
     const budget=Math.max(32,Math.min(stream?256:structured&&b.messages[0].content.startsWith('You are VEYLQON AIR Agent,')?1600:1000,Math.trunc(Number(b.max_tokens)||300)));
-    const result=await fetcher('http://127.0.0.1:11434/api/chat',{
-      method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({model,messages:b.messages,stream,think:false,keep_alive:'5m',...(structured?{format:'json'}:{}),options:{temperature:structured?0:0.2,num_predict:structured?Math.max(64,budget):budget,num_ctx:stream?4096:8192}}),
-      redirect:'error',signal:controller.signal
-    });
+    const result=await requestLocalInference({backend,model,messages:b.messages,stream,structured,budget,llamaKey,fetcher,signal:controller.signal});
     if(!result.ok)return reply(502,{error:'Local model unavailable'});
     if(stream){
       if(!result.body)return reply(502,{error:'Local model stream unavailable'});
@@ -71,24 +69,11 @@ export function createAirModelGateway({secret,model,agentModel=undefined,fetcher
         if(res.destroyed||controller.signal.aborted)throw Error('Disconnected');
         if(!res.write('data: '+raw+'\n\n'))await once(res,'drain',{signal:controller.signal});
       };
-      let total=0,finished=false;
-      for await(const line of readAirLines(result.body,{signal:controller.signal})){
-        if(!line)continue;
-        const part=JSON.parse(line);
-        if(part.error)throw Error('Model stream error');
-        const content=part.message?.content;
-        if(content!==undefined&&content!==null&&content!==''){
-          if(typeof content!=='string'||content.length>2048||(total+=content.length)>1800)throw Error('Invalid stream text');
-          await write(JSON.stringify({id,object:'chat.completion.chunk',model,choices:[{index:0,delta:{content},finish_reason:null}]}));
-        }
-        // Only expose ordinary response text. Never send the thinking field.
-        if(part.done===true){finished=true;break;}
-      }
-      if(!finished||!total)throw Error('Incomplete model reply');
+      for await(const content of streamLocalText(result,{backend,signal:controller.signal}))
+        await write(JSON.stringify({id,object:'chat.completion.chunk',model,choices:[{index:0,delta:{content},finish_reason:null}]}));
       await write('[DONE]');res.end();return;
     }
-    const data=await result.json(),content=data.message?.content;
-    if(typeof content!=='string'||!content.trim()||content.length>8000)return reply(502,{error:'Invalid local model reply'});
+    const content=await localReplyText(result,{backend,structured,signal:controller.signal});
     return reply(200,{id:'air-'+randomUUID(),object:'chat.completion',model,choices:[{index:0,message:{role:'assistant',content},finish_reason:'stop'}]});
   }catch{
     if(res.headersSent){if(!res.destroyed&&!res.writableEnded)res.end('data: {"error":"Model stream interrupted"}\n\n');return;}
@@ -103,7 +88,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   try{const {createPythonSandbox}=await import('./python-sandbox.mjs');pythonSandbox=await createPythonSandbox();console.log('AIR Python execution enabled after isolation probe.');}
   catch{console.error('AIR Python execution unavailable: isolation probe failed. Execution stays disabled.');}
  }
- const server=createAirModelGateway({secret:process.env.VEYLQON_AIR_API_KEY,model:process.env.VEYLQON_AIR_MODEL,agentModel:process.env.VEYLQON_AIR_AGENT_MODEL,pythonSandbox});
+ const server=createAirModelGateway({secret:process.env.VEYLQON_AIR_API_KEY,model:process.env.VEYLQON_AIR_MODEL,agentModel:process.env.VEYLQON_AIR_AGENT_MODEL,backend:process.env.VEYLQON_AIR_LOCAL_BACKEND||'ollama',llamaKey:process.env.VEYLQON_AIR_LLAMA_API_KEY,pythonSandbox});
  const port=Number(process.env.PORT||8788);
  if(!Number.isInteger(port)||port<1024||port>65535)throw Error('Set a valid PORT');
  server.requestTimeout=12000;server.headersTimeout=10000;

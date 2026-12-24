@@ -8,11 +8,15 @@ import {localAirConversation} from '../health-mobile/src/air-conversation.mjs';
 import {streamAirAnswer} from '../health-mobile/src/air-stream.mjs';
 import {rememberAirAnswer} from '../health-mobile/src/air-context.mjs';
 import {parsePhoneCommand,phoneCommandPreview,executePhoneCommand} from './src/phone-controls.mjs';
+import {buildActionPlan,buildSuggestedActionPlan,actionPlanPreview,checkActionPlan,executeActionPlan,PLAN_EXAMPLE} from './src/air-action-plan.mjs';
+import {modelPlanRequest} from './src/air-plan-schema.mjs';
+import {requestWorkflowDraft} from './src/air-plan-client.mjs';
 import {airSignIn,airDisconnect,airRestoreSession,airSendVerification,airVerifyCode,origin} from './src/api';
 import {activeAccount,validSession} from './src/auth-session.mjs';
 import {useAirUpdate} from './src/use-air-update';
 import {createVeylqonMessenger,isVeylqonMessageIntent,parseVeylqonMessage} from './src/veylqon-message.mjs';
 import Silk from './src/Silk';
+import AirDocumentWorkspace from './src/air-document-workspace';
 import OwnerVoiceSettings,{setOwnerVoiceAccount,ownerVoiceModule} from '../health-mobile/src/owner-voice-settings';
 import {preferenceStorageKey,nonceFromUrl,validNonce,healthReview,spokenText} from './src/standalone-model.mjs';
 import {naturalRequest,offlineClarification} from './src/air-natural.mjs';
@@ -26,7 +30,7 @@ const defaultLocal=()=>({language:'en',setupComplete:false,health:false,cloud:fa
 const inboxMessenger=createVeylqonMessenger({origin,fetcher:streamingFetch});
 const KEY='veylqon-air-local-v1';
 const LOGIN='veylqon-air-login-v1';
-const scopes=[['alarm','Alarms and timers','Create alarms and timers on your phone.'],['launch','Open named apps','Open explicitly requested supported apps.'],['media','Music controls','Play, pause or skip media.'],['message','Message drafts','Review exact recipient and text; AIR only opens a composer. You send it.']];
+const scopes=[['alarm','Alarms and timers','Create alarms and timers on your phone.'],['launch','Open named apps','Open explicitly requested supported apps and Android settings screens; AIR does not modify settings.'],['media','Music controls','Play, pause or skip media.'],['message','Message drafts','Review exact recipient and text; AIR only opens a composer. You send it.']];
 const styles=StyleSheet.create({root:{flex:1,backgroundColor:'#101916'},body:{padding:18,gap:14},title:{color:'#eef1e8',fontSize:24,fontWeight:'700'},muted:{color:'#c2cfc0',fontSize:13,lineHeight:19},text:{color:'#e6ece2',fontSize:16,lineHeight:22},panel:{backgroundColor:'#1C2925',padding:15,borderRadius:22,gap:10,borderColor:'#34463D',borderWidth:1},button:{borderRadius:14,padding:13,minHeight:44,justifyContent:'center',backgroundColor:'#D0E7C7'},buttonLabel:{color:'#17241B',fontSize:15,fontWeight:'700',textAlign:'center'},row:{flexDirection:'row',gap:12,alignItems:'center',justifyContent:'space-between'},input:{minHeight:44,backgroundColor:'#263129',padding:12,borderRadius:14,borderWidth:1,borderColor:'#718477',color:'#fff',fontSize:16},warning:{color:'#f5d9b5',fontSize:14,lineHeight:20}});
 const Glyph=({symbol,size=19})=><Text accessible={false} style={{color:'#B9D8B8',fontSize:size,fontWeight:'700'}}>{symbol}</Text>;
 const Card=({label,detail,status,icon,onPress,selected=false})=><Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{selected}} onPress={onPress} style={[styles.panel,{flexDirection:'row',alignItems:'center',padding:14,borderColor:selected?'#78977A':'#34463D',backgroundColor:selected?'#263D2F':'#1C2925'}]}>
@@ -57,6 +61,7 @@ function AIR(){
  const account=loaded?activeAccount(origin,login):'', ownerAccount=account;
  const localKey=account?preferenceStorageKey(origin,login.user.id):'';
  const [busy,setBusy]=useState(false),[speaking,setSpeaking]=useState(false),[draft,setDraft]=useState(''),[answer,setAnswer]=useState(''),[heard,setHeard]=useState('');
+ const [planProgress,setPlanProgress]=useState(null),planVisible=useRef(false);
  const [artifact,setArtifact]=useState(null),[agentState,setAgentState]=useState('not-checked'),[executionResult,setExecutionResult]=useState(null);
  const [assistantStatus,setAssistantStatus]=useState({});
  const [voices,setVoices]=useState([]),[username,setUsername]=useState(''),[password,setPassword]=useState('');
@@ -111,7 +116,7 @@ function AIR(){
  async function overlay(){
   try{
    if(diag.overlay){await bridge.setOverlayPreference(account,false)}
-   else if(!diag.overlayGranted){await bridge.openOverlaySettings();setError('Enable Display over other apps for VEYLQON AIR, then return and tap Enable Floating AIR.')}
+   else if(!diag.overlayGranted){await bridge.openOverlaySettings();setError('Enable Display over other apps for VEYLQON AIR, then return and tap Enable Floating AIR. Halo is hidden while asleep.')}
    else await bridge.setOverlayPreference(account,true);
    await refresh();
   }catch(e){fail(e)}
@@ -139,6 +144,7 @@ function AIR(){
    const build=await bridge?.diagnostics(account).catch(()=>null);
    if(!build||build.ownerTest!==false){setError("OwnerTest accepts only verified spoken commands. Enroll your voice in settings.");return}
   }
+  if(busyRef.current||!mounted.current||context.current.account!==account||!context.current.loaded||AppState.currentState!=='active')return;
   modelVoiceConversation.current=voiceTurn;
   const fullRaw=raw.trim();
   const natural=naturalRequest(fullRaw);
@@ -147,7 +153,7 @@ function AIR(){
   const inboxIntent=isVeylqonMessageIntent(fullRaw);
   raw=(natural.text||fullRaw).slice(0,1200);
   setTab('Session');
-  busyRef.current=true;setBusy(true);setHeard(inboxIntent?'VEYLQON inbox message (private draft)':raw);setAnswer('');setArtifact(null);setExecutionResult(null);setError('');
+  busyRef.current=true;setBusy(true);setHeard(inboxIntent?'VEYLQON inbox message (private draft)':raw);setAnswer('');setArtifact(null);setExecutionResult(null);setError('');setPlanProgress(null);planVisible.current=false;
   const controller=new AbortController();abort.current=controller;
   let didSuspend=false;
   let keepListening=voiceTurn;
@@ -159,6 +165,73 @@ function AIR(){
     didSuspend=voiceTurn?await bridge.holdVoiceTurn(account):await bridge.suspendWake(account);if(!didSuspend)throw Error('Wake microphone could not pause safely. Try again.');
    }
    if(!live())return;
+   // Build a finite workflow from an explicit human request. A separate
+   // model draft path may propose typed data, never executable text. Both
+   // preflight every granted scope and require exact review before actions.
+   const requestedModel=!inboxIntent?modelPlanRequest(fullRaw):null;
+   let proposed=!inboxIntent&&!requestedModel?buildActionPlan(fullRaw):null;
+   if(requestedModel){
+    keepListening=false;modelHistory.current=[];
+    if(!requestedModel.goal){await reply('Sir, tell me the goal after “plan a workflow to”. No request was sent.');return;}
+    const token=context.current.login?.token;
+    const draftLive=()=>live()&&!!token&&context.current.login?.token===token&&activeAccount(origin,context.current.login)===account&&context.current.local.cloud===true&&context.current.local.agent===true;
+    if(!draftLive()){await reply('Sir, enable online model answers and AIR Agent in settings before requesting a model workflow suggestion. Direct reviewed workflows still work without the model.');return;}
+    const draftApproved=await ask('Draft a workflow online?','Send only your current request to the configured VEYLQON model?\n\nGoal: '+requestedModel.goal+'\n\nNo conversation history, tasks, files, screen or permissions are sent. A suggestion does not run until you review and separately approve every exact step.');
+    if(!draftApproved||!draftLive()){if(live())await reply('Workflow draft cancelled, sir. No actions were taken.');return;}
+    planVisible.current=true;setAnswer('Preparing a model-suggested workflow…');
+    let suggestion;
+    try{suggestion=await requestWorkflowDraft({origin,token,text:fullRaw,language:replyLanguage,confirmed:true,signal:controller.signal,fetcher:streamingFetch})}
+    catch(e){planVisible.current=false;if(draftLive())await reply(e?.message||'AIR could not prepare a supported workflow suggestion. No action was taken.');return;}
+    if(!draftLive()){planVisible.current=false;return;}
+    if(suggestion.kind==='clarify'){planVisible.current=false;await reply('Workflow needs clarification: '+suggestion.question);return;}
+    proposed=buildSuggestedActionPlan(suggestion,{modelConsent:draftApproved});
+   }
+   if(proposed){
+    keepListening=false;modelHistory.current=[];
+    if(proposed.error){planVisible.current=false;await reply(proposed.error);return;}
+    const plan=proposed.plan,session=context.current.login,token=session?.token,isSuggestion=plan.source==='model-suggestion';
+    const planOutputAllowed=()=>planVisible.current&&mounted.current&&context.current.loaded&&context.current.account===account&&AppState.currentState==='active'&&!!token&&context.current.login?.token===token&&activeAccount(origin,context.current.login)===account;
+    const planLive=()=>planOutputAllowed()&&!controller.signal.aborted&&(!isSuggestion||context.current.local.cloud===true&&context.current.local.agent===true);
+    const hasScope=async scope=>{
+     if(!planLive())return false;
+     if(['lifeRead','lifeWrite','health'].includes(scope))return context.current.local[scope]===true;
+     const enabled=await phone?.getPermissions();
+     return planLive()&&enabled?.[scope]===true;
+    };
+    const progress=value=>{if(planOutputAllowed()){setPlanProgress({...value,source:isSuggestion?'Model suggestion':'Direct request'});setAnswer(value.message)}};
+    planVisible.current=true;
+    progress({status:'review',message:isSuggestion?'Review the model suggestion carefully. No steps have run.':'Review the requested workflow. No steps have run.',entries:plan.steps.map(s=>({label:s.label,detail:s.detail,status:'pending'}))});
+    const ready=await checkActionPlan(plan,{live:planLive,hasScope});
+    if(!ready.ok){progress({status:'blocked',message:ready.message,entries:plan.steps.map(s=>({label:s.label,detail:s.detail,status:'skipped'}))});if(planLive())await speech(ready.message,replyLanguage);return;}
+    const approved=await ask((isSuggestion?'Review model suggestion · ':'Review ')+plan.steps.length+' steps',(isSuggestion?'This is a model suggestion, not an executed or verified plan. Compare every detail to your request.\n\n':'')+actionPlanPreview(plan)+'\n\nRun these exact steps now? AIR stops on a failure, permission change, leaving the app or cancellation. Completed steps are not reversed.');
+    if(!approved||!planLive()){
+     if(planOutputAllowed()){progress({status:'cancelled',message:'Workflow cancelled. No steps were executed.',entries:plan.steps.map(s=>({label:s.label,detail:s.detail,status:'skipped'}))});if(planLive())await speech('Workflow cancelled, sir.',replyLanguage)}
+     return;
+    }
+    const perform=async step=>{
+     if(!planLive())throw Object.assign(Error('Cancelled before step'),{notSent:true});
+     if(step.kind==='time')return {ok:true,detail:airTime(replyLanguage)};
+     if(step.kind==='calculation')return {ok:true,detail:step.answer};
+     if(step.kind==='task-list'){
+      const result=await readPendingLifeTasks({origin,token,fetcher:streamingFetch,signal:controller.signal});
+      return {ok:true,detail:(result.tasks.map(t=>t.title+(t.due?' · due '+t.due:'')+' · '+t.status).join('\n')||'No pending tasks in the checked list.')+(result.more?'\nMore tasks may be available in Life OS.':'')};
+     }
+     if(step.kind==='task-create'){
+      const created=await createReviewedLifeTask({origin,token,title:step.title,confirmed:true,fetcher:streamingFetch,signal:controller.signal});
+      return {ok:true,detail:'Task created: '+created.title};
+     }
+     if(step.kind==='health')return await bridge.openHealthReviewForAccount(account,step.review)===true?{ok:true,detail:'Health review requested. Confirm any workout change in Health.'}:{ok:false,detail:'Health review could not open.'};
+     if(step.kind==='device'){
+      const result=String(await executePhoneCommand(phone,step.command,{confirmed:true,expectedAccount:account}));
+      // Native returns clear request/failure text, not proof of execution.
+      return {ok:/^Requested /.test(result),detail:result};
+     }
+     throw Object.assign(Error('Unsupported plan step'),{notSent:true});
+    };
+    const result=await executeActionPlan(plan,{confirmed:approved,live:planLive,hasScope,perform,onProgress:progress});
+    if(planLive())await speech(result.status==='complete'?'Workflow finished, sir. Review the results on screen.':'Workflow stopped, sir. Review the completed and skipped steps on screen.',replyLanguage);
+    return;
+   }
    if(!inboxIntent&&natural.kind==='clarify'){await reply(natural.reply);return}
    if(natural.kind==='sleep'){keepListening=false;modelHistory.current=[];setSessionTurns([]);await speech('Going to sleep, sir.',replyLanguage);return}
    // Own-account inbox messaging is a separate explicit command, never a model
@@ -228,7 +301,7 @@ function AIR(){
    const localAnswer=localAirConversation(raw,replyLanguage);
    if(localAnswer?.reply){
     if(/^(?:(?:hello|hi|hey|wake up)(?: air)?|air(?: wake up)?)[.!]?$/i.test(raw)&&replyLanguage==='en')await reply("Hello, sir. How can I help?");
-    else await reply(/^(what can you do|what can air do|help|how can you help me|show me your commands)$/i.test(raw)?'I can answer simple questions, calculate, open approved apps, set timers, and open Health activity reviews. With separate permissions I can help with Life OS and use the configured model for complex requests.':localAnswer.reply);
+    else await reply(/^(what can you do|what can air do|help|how can you help me|show me your commands)$/i.test(raw)?'I can answer simple questions, calculate, open approved apps, set timers, and open Health activity reviews. Say explicit steps joined by then for a reviewed workflow. With separate permissions I can help with Life OS and use the configured model for complex requests.':localAnswer.reply);
     return;
    }
    const task=lifeTaskCommand(raw);
@@ -386,7 +459,7 @@ function AIR(){
    ev?.addListener('AirWakeError',fail),
    ev?.addListener('AirWakeCommandReady',raw=>{try{const data=JSON.parse(raw);if(data.account===account)consumeRef.current(data.nonce)}catch{}}),
    Linking.addEventListener('url',({url})=>{const n=nonceFromUrl(url);if(n)consumeRef.current(n)}),
-   AppState.addEventListener('change',state=>{if(state==='active'){refresh();arm();if(pending.current){const n=pending.current;pending.current=null;consumeRef.current(n)}}else{modelHistory.current=[];setSessionTurns([]);setArtifact(null);setExecutionResult(null);abort.current?.abort();bridge?.stopReply().catch(()=>{})}})
+   AppState.addEventListener('change',state=>{if(state==='active'){refresh();arm();if(pending.current){const n=pending.current;pending.current=null;consumeRef.current(n)}}else{modelHistory.current=[];setSessionTurns([]);setArtifact(null);setExecutionResult(null);setPlanProgress(null);if(planVisible.current){planVisible.current=false;setHeard('Reviewed workflow');setAnswer('Workflow left AIR. No further steps will run. Check any Android handoff or saved task before repeating.')}abort.current?.abort();bridge?.stopReply().catch(()=>{})}})
   ];
   Linking.getInitialURL().then(url=>{const n=nonceFromUrl(url);if(n)consumeRef.current(n)}).catch(()=>{});
   const timer=setInterval(()=>{if(AppState.currentState==='active'){refresh();arm()}},2500);
@@ -396,6 +469,7 @@ function AIR(){
  async function stopForAccountSwitch(){
   // Fail closed before clearing UI or starting an authentication network request.
   const previous=context.current.account;
+  setPlanProgress(null);planVisible.current=false;
   context.current.loaded=false;context.current.account='';setLoaded(false);abort.current?.abort();
   await bridge?.setAuthenticatedAccount('',0);
   await setOwnerVoiceAccount('');
@@ -462,8 +536,8 @@ function AIR(){
    <Text style={[styles.muted,{textAlign:'center'}]}>Your account opens AIR. Voice, background wake and phone actions still require your own permission.</Text>
   </ScrollView>
  </SafeAreaView>;
- const openSettings=(section='Permissions')=>{setSettingsSection(section);bridge?.sleepConversation(account).catch(()=>{});setSettings(true)};
- const switchTab=t=>{setTab(t);if(t==='Settings')openSettings('Permissions')};
+ const openSettings=(section='Permissions')=>{if(busyRef.current){setError('Stop the active request before changing settings.');return;}setSettingsSection(section);bridge?.sleepConversation(account).catch(()=>{});setSettings(true)};
+ const switchTab=t=>{if(busyRef.current&&(t==='Settings'||planVisible.current&&t!=='Session')){setError('Stop the active request before leaving this screen.');return;}setTab(t);if(t==='Settings')openSettings('Permissions')};
  const sectionStyle=section=>[styles.panel,settingsSection!==section&&{display:'none'}];
  const openSection=async section=>{if(settingsSection==='Voice'&&ownerAccount)await ownerVoiceModule?.cancelCapture(ownerAccount).catch(()=>{});setSettingsSection(section)};
  const ready=diag.assets&&diag.microphone&&diag.notifications&&mode!=='off'&&diag.phase==='wake';
@@ -476,23 +550,26 @@ function AIR(){
    <Text style={[styles.title,{fontSize:29}]}>{setupStep===1?'Meet your assistant.':setupStep===2?'Make AIR yours.':'You are ready.'}</Text>
    <Text style={styles.muted}>{setupStep===1?'A little more help, with a little less effort.':setupStep===2?'A private voice profile, when available.':'Make AIR work the way you want.'}</Text>
    <View style={{alignItems:'center',paddingVertical:8}}><Silk phase="listening" size={205}/></View>
-   {setupStep===1?<><Card label="Inside AIR only" icon="◉" detail="Respond while this app is open." selected={setupMode==='in_app'} onPress={()=>setSetupMode('in_app')}/><Card label="Background wake" icon="▣" detail="Wake while using other apps with a visible microphone notification." selected={setupMode==='background'} onPress={()=>setSetupMode('background')}/><Card label="Not now" icon="○" detail="Use typed commands; enable voice later." selected={setupMode==='off'} onPress={()=>setSetupMode('off')}/><Button label="Continue" onPress={async()=>{if(setupMode==='off'||await wakeMode(setupMode))setSetupStep(2)}}/><Text style={styles.muted}>Android asks for microphone access only when you choose voice.</Text></>:setupStep===2?<><Card label="Owner voice setup" detail="Local profile, available only in a configured OwnerTest build. Not secure authentication." icon="◈" status={diag.ownerTest?'OWNERTEST':'STANDARD RELEASE · OPTIONAL'} onPress={()=>openSettings("Voice")}/><Button label="Continue without profile" onPress={()=>setSetupStep(3)}/><Button label="Back" secondary onPress={()=>setSetupStep(1)}/></>:<><View style={styles.panel}><Text style={styles.text}>Response language</Text><View style={styles.row}>{[['en','English'],['kn','Kannada'],['hi','Hindi']].map(([k,l])=><Button key={k} secondary={local.language!==k} label={l} onPress={()=>chooseLanguage(k)}/>)}</View></View>{mode==='background'&&<Card label={diag.overlay?'Floating AIR enabled':'Enable floating AIR'} icon="▣" detail="Optional, uses the Android display-over-apps setting." onPress={overlay}/>}<Button label="Finish setup" onPress={()=>{setTab('AIR');setLocalField('setupComplete',true).catch(fail)}}/><Button label="Back" secondary onPress={()=>setSetupStep(2)}/></>}
+   {setupStep===1?<><Card label="Inside AIR only" icon="◉" detail="Respond while this app is open." selected={setupMode==='in_app'} onPress={()=>setSetupMode('in_app')}/><Card label="Background wake" icon="▣" detail="Wake while using other apps with a visible microphone notification." selected={setupMode==='background'} onPress={()=>setSetupMode('background')}/><Card label="Not now" icon="○" detail="Use typed commands; enable voice later." selected={setupMode==='off'} onPress={()=>setSetupMode('off')}/><Button label="Continue" onPress={async()=>{if(setupMode==='off'||await wakeMode(setupMode))setSetupStep(2)}}/><Text style={styles.muted}>Android asks for microphone access only when you choose voice.</Text></>:setupStep===2?<><Card label="Owner voice setup" detail="Local profile, available only in a configured OwnerTest build. Not secure authentication." icon="◈" status={diag.ownerTest?'OWNERTEST':'STANDARD RELEASE · OPTIONAL'} onPress={()=>openSettings("Voice")}/><Button label="Continue without profile" onPress={()=>setSetupStep(3)}/><Button label="Back" secondary onPress={()=>setSetupStep(1)}/></>:<><View style={styles.panel}><Text style={styles.text}>Response language</Text><View style={styles.row}>{[['en','English'],['kn','Kannada'],['hi','Hindi']].map(([k,l])=><Button key={k} secondary={local.language!==k} label={l} onPress={()=>chooseLanguage(k)}/>)}</View></View>{mode==='background'&&<Card label={diag.overlay?'Floating AIR enabled':'Enable floating AIR'} icon="▣" detail="Optional, uses Android display-over-apps. Halo is hidden while asleep." onPress={overlay}/>}<Button label="Finish setup" onPress={()=>{setTab('AIR');setLocalField('setupComplete',true).catch(fail)}}/><Button label="Back" secondary onPress={()=>setSetupStep(2)}/></>}
    {!!error&&<Text accessibilityLiveRegion="polite" style={styles.warning}>{error}</Text>}
   </View>:<View style={{gap:14}}>
   {tab==='Tools'?<>
    <Text style={[styles.title,{fontSize:29}]}>AIR can help.</Text><Text style={styles.muted}>Choose which abilities you want. Nothing broad is granted automatically.</Text>
    <Text style={styles.muted}>LOCAL & DEVICE</Text>
    <Card label="Everyday answers" detail="Time, quick maths and unit conversions" icon="✧" status="ALWAYS READY" onPress={()=>{setTab('Session');setTyped(true)}}/>
-   <Card label="Phone controls" detail="Alarms, timers, media and supported apps" icon="▣" status={prefs.alarm||prefs.launch||prefs.media?'SOME ACCESS ENABLED':'CHOOSE ACCESS'} onPress={()=>openSettings('Permissions')}/>
+   <Card label="Reviewed workflows" detail="Combine two to five supported actions with then; preview all steps, cancel or run once." icon="▤" status="LOCAL PLANNER" onPress={()=>{setTab('Session');setTyped(true);if(!diag.ownerTest)setDraft(PLAN_EXAMPLE)}}/>
+   <Card label="Model workflow draft" detail="Ask “plan a workflow to …”. Requires optional online Agent, separate request consent and exact approval before running." icon="✧" status={local.cloud&&local.agent?'MODEL CONSENT NEEDED PER REQUEST':'OPTIONAL ONLINE MODEL'} onPress={()=>{setTab('Session');setTyped(true);if(!diag.ownerTest)setDraft('Plan a workflow to list my tasks and focus for 25 minutes')}}/>
+   <Card label="Phone controls" detail="Alarms, timers, media, named apps and settings screens" icon="▣" status={prefs.alarm||prefs.launch||prefs.media?'SOME ACCESS ENABLED':'CHOOSE ACCESS'} onPress={()=>openSettings('Permissions')}/>
    <Card label="Life OS" detail="Pending tasks and reviewed task creation" icon="▤" status={local.lifeRead||local.lifeWrite?'CONNECTED':'OFF'} onPress={()=>openSettings('Tools')}/>
    <Card label="Health" detail="Open reviewed workout requests" icon="♡" status={local.health?'CONNECTED':'OFF'} onPress={()=>openSettings('Permissions')}/>
+   <AirDocumentWorkspace key={account} account={account} disabled={busy||speaking||diag.ownerTest!==false} suggestedDraft={artifact}/>
    <Text style={styles.muted}>WORK & REASONING</Text>
    <Card label="AIR Agent" detail="Complex questions, code drafts and reviewed isolated Python runs" icon="⌘" status={agentState==='configured'?'CONFIGURED · RUNTIME NOT TESTED':'REQUIRES CONFIGURED MODEL/HOST'} onPress={()=>openSettings('Tools')}/>
   </>:<View style={{alignItems:'center',gap:8,paddingTop:14}}>
-   <Pressable accessibilityRole="button" accessibilityLabel="Silk, open AIR or manage wake" disabled={busy} onPress={async()=>{if(mode==='off')openSettings('Permissions');else if(!await bridge?.requestTurn(account)){openSettings('Permissions');setError('Wake microphone is not ready. Check diagnostics.')}}}><Silk phase={phase} size={tab==='AIR'?244:142}/></Pressable>
+   <Pressable accessibilityRole="button" accessibilityLabel="Halo, open AIR or manage wake" disabled={busy} onPress={async()=>{if(mode==='off')openSettings('Permissions');else if(!await bridge?.requestTurn(account)){openSettings('Permissions');setError('Wake microphone is not ready. Check diagnostics.')}}}><Silk phase={phase} size={tab==='AIR'?244:142}/></Pressable>
    <Text style={[styles.title,{fontSize:tab==='AIR'?30:24}]}>{phase==="rest"?"Hello, sir.":phase==="listening"?"Listening…":phase==="thinking"?"Working, sir.":"Speaking…"}</Text>
    <Text style={[styles.muted,{textAlign:"center"}]}>{mode==='off'?'Wake disabled – configure in settings':ready?'Say “Hey AIR”':diag.phase==='followup'?'Ask again without the wake phrase':diag.phase==='command'?'Listening – speak now':busy?'Processing your request':diag.phase==='greeting'?'Hello, sir…':'Wake engine: '+(diag.phase||'off')}</Text>
-   {mode!=='off'&&diag.phase!=='wake'&&<Button secondary label="Go to sleep" onPress={()=>{modelHistory.current=[];setSessionTurns([]);setHeard('');setAnswer('');abort.current?.abort();bridge?.stopReply().catch(()=>{});bridge?.sleepConversation(account).catch(()=>{})}}/>}
+   {mode!=='off'&&diag.phase!=='wake'&&<Button secondary label="Go to sleep" onPress={()=>{modelHistory.current=[];setSessionTurns([]);setHeard('');setAnswer('');setPlanProgress(null);planVisible.current=false;abort.current?.abort();bridge?.stopReply().catch(()=>{});bridge?.sleepConversation(account).catch(()=>{})}}/>}
   </View>}
   <UpdateNotice release={release} fail={fail} disabled={busy||speaking}/>
   {tab==="AIR"&&<>
@@ -508,7 +585,13 @@ function AIR(){
    {!!heard&&!sessionTurns.some((t,i)=>i===sessionTurns.length-1&&t.request===heard)&&<View style={[styles.panel,{alignSelf:'flex-end',maxWidth:'92%',backgroundColor:'#2D4635'}]}><Text style={styles.muted}>YOU</Text><Text style={styles.text}>{heard}</Text></View>}
    {!!answer&&!sessionTurns.some((t,i)=>i===sessionTurns.length-1&&t.reply===answer)&&<View style={[styles.panel,{alignSelf:'flex-start',maxWidth:'92%'}]}><Text style={styles.muted}>AIR · {speaking?'Speaking':'Response'}</Text><Text style={styles.text}>{answer}</Text></View>}
   </>}
-  {tab==='Session'&&artifact&&<View style={styles.panel}><Text style={styles.text}>Code draft · {artifact.filename}</Text><Text style={styles.muted}>{executionResult?'Generated code; see the isolated run result below. Review before using.':'Generated by the model, not executed or tested. Review before using.'}</Text><Text selectable style={[styles.text,{fontFamily:'monospace',fontSize:13}]}>{artifact.content}</Text><Button label="Share code text" disabled={busy||speaking} onPress={()=>{if(context.current.account===account&&context.current.local.agent&&context.current.local.cloud)Share.share({message:artifact.filename+'\n\n'+artifact.content}).catch(fail)}}/>{artifact.language==='python'&&local.pythonExecution&&local.agent&&local.cloud&&<Button label="Review and run Python once" disabled={busy||speaking} onPress={executeDraft}/>}<Button label="Refine this draft" disabled={busy||speaking} onPress={()=>{setTyped(true);setDraft('agent: refine this draft: ')}}/><Button label="Discard code draft" disabled={busy} onPress={()=>{setArtifact(null);setExecutionResult(null)}}/></View>}
+  {tab==='Session'&&planProgress&&<View style={styles.panel} accessibilityLiveRegion="polite">
+   <Text style={styles.text}>Reviewed workflow · {planProgress.source} · {planProgress.status}</Text>
+   {planProgress.entries.map((step,i)=><View key={i} style={{gap:4,borderBottomWidth:1,borderBottomColor:'#34463D',paddingBottom:9}}><Text style={{color:'#B9D8B8',fontWeight:'700'}}>{i+1}. {step.label} · {step.status}</Text><Text style={styles.muted}>{step.detail}</Text>{!!step.result&&<Text selectable style={styles.text}>{step.result}</Text>}</View>)}
+   <Text style={styles.muted}>No retry or rollback. Android handoffs must be verified in the target app. Workflow results are not saved or uploaded to a model.</Text>
+   {busy&&<Button secondary label="Stop workflow" onPress={()=>{abort.current?.abort();bridge?.stopReply().catch(()=>{});setPlanProgress(old=>old?{...old,status:'stopping',message:'Stopping remaining steps…'}:old);setAnswer('Stopping remaining steps…')}}/>}
+  </View>}
+  {tab==='Session'&&artifact&&<View style={styles.panel}><Text style={styles.text}>Code draft · {artifact.filename}</Text><Text style={styles.muted}>{executionResult?'Generated code; see the isolated run result below. Review before using.':'Generated by the model, not executed or tested. Review before using.'}</Text><Text selectable style={[styles.text,{fontFamily:'monospace',fontSize:13}]}>{artifact.content}</Text><Button label="Share code text" disabled={busy||speaking} onPress={()=>{if(context.current.account===account&&context.current.local.agent&&context.current.local.cloud)Share.share({message:artifact.filename+'\n\n'+artifact.content}).catch(fail)}}/>{artifact.language==='python'&&local.pythonExecution&&local.agent&&local.cloud&&<Button label="Review and run Python once" disabled={busy||speaking} onPress={executeDraft}/>}{diag.ownerTest===false&&<Button label="Open document workspace" disabled={busy||speaking} onPress={()=>setTab('Tools')}/>}<Button label="Refine this draft" disabled={busy||speaking} onPress={()=>{setTyped(true);setDraft('agent: refine this draft: ')}}/><Button label="Discard code draft" disabled={busy} onPress={()=>{setArtifact(null);setExecutionResult(null)}}/></View>}
   {tab==='Session'&&executionResult&&<View style={styles.panel}><Text style={styles.text}>Isolated Python run · {executionResult.status}</Text><Text style={styles.muted}>Exit code: {executionResult.exitCode??'—'}. Captured output is not model-verified.</Text>{!!executionResult.stdout&&<Text selectable style={[styles.text,{fontFamily:'monospace'}]}>{executionResult.stdout}</Text>}{!!executionResult.stderr&&<Text selectable style={[styles.warning,{fontFamily:'monospace'}]}>{executionResult.stderr}</Text>}</View>}
   {!!error&&<Text accessibilityLiveRegion="polite" style={styles.warning}>{error}</Text>}
   {tab==='Session'&&<View style={styles.panel}>
@@ -516,7 +599,7 @@ function AIR(){
    <Button secondary label={typed?'Hide typing':'Type instead'} onPress={()=>setTyped(!typed)}/>{typed&&<>
    <TextInput style={styles.input} placeholder="Type a command, question or code request" placeholderTextColor="#9cab9e" value={draft} onChangeText={setDraft} maxLength={1200} editable={!busy}/>
    <Button disabled={busy||!draft.trim()} label="Send to AIR" onPress={()=>{const raw=draft;setDraft('');run(raw)}}/></>}</>}
-   {busy&&<Button label="Stop answer" onPress={()=>{abort.current?.abort();bridge?.stopReply().catch(()=>{})}}/>}
+   {busy&&!planProgress&&<Button label="Stop answer" onPress={()=>{if(planVisible.current){planVisible.current=false;setAnswer('Workflow draft cancelled. No actions were taken.')}abort.current?.abort();bridge?.stopReply().catch(()=>{})}}/>}
   </View>}
  </View>}
  </ScrollView>
@@ -526,7 +609,7 @@ function AIR(){
     <View style={styles.row}><Text style={styles.title}>AIR settings</Text><Button label="Done" onPress={closeSettings}/></View><View style={{flexDirection:"row",flexWrap:"wrap",gap:8}}>{["Permissions","Voice","Tools","Account"].map(section=><Pressable key={section} accessibilityRole="tab" accessibilityState={{selected:settingsSection===section}} onPress={()=>openSection(section)} style={{padding:12,borderRadius:12,backgroundColor:settingsSection===section?"#304735":"#1C2925"}}><Text style={{color:"#B9D8B8",fontWeight:"700"}}>{section}</Text></Pressable>)}</View>
     <View style={sectionStyle("Account")}><Text style={styles.text}>App updates</Text><Text style={styles.muted}>Installed version {release.installed} · {release.status==='checking'?'Checking for updates…':release.status==='offline'?'Release service unavailable':release.update?'Update available':'Up to date'}</Text><Button label="Check for updates" disabled={release.status==='checking'} onPress={()=>release.refresh(true)}/><UpdateNotice release={release} fail={fail} disabled={busy||speaking}/></View>
     <View style={sectionStyle("Permissions")}>
-      <Text style={styles.text}>Wake and floating assistant</Text><Text style={styles.muted}>Voice is off by default. Background wake requires a visible microphone notification. AIR never restarts a new microphone service from the background or at reboot.</Text>
+      <Text style={styles.text}>Wake and floating assistant</Text><Text style={styles.muted}>Voice is off by default. Background wake requires a visible microphone notification. Halo appears only while AIR is awake; wake monitoring stays armed while Halo is hidden. AIR never restarts a new microphone service from the background or at reboot.</Text>
       {[['off','Off'],['in_app','Inside AIR only'],['background','Background wake']].map(([k,l])=><Button key={k} label={(mode===k?'✓ ':'')+l} disabled={busy} onPress={()=>wakeMode(k)}/>)}
       <Button disabled={mode!=='background'||busy} label={diag.overlay?'Disable floating AIR':diag.overlayGranted?'Enable floating AIR':'Open display-over-apps permission'} onPress={overlay}/>
       <View style={styles.row}><Text style={[styles.muted,{flex:1}]}>Optional “AIR” / “wake up” (may false-trigger)</Text><Switch value={!!diag.bareWake} onValueChange={v=>policy('bareWake',v)}/></View>
@@ -556,7 +639,7 @@ function AIR(){
        abort.current?.abort();await bridge?.stopReply();await bridge?.sleepConversation(account);
        if(await bridge?.status()!=='off'&&!await bridge?.suspendWake(account))throw Error('Wake microphone could not pause safely.');
       }} resumeWake={async()=>{await bridge?.resumeWake(account).catch(()=>false);await refresh();await arm()}}/></View>}
-    <View style={sectionStyle("Permissions")}><Text style={styles.text}>Android actions</Text><Text style={styles.muted}>All scopes default off. Only explicit locally recognized commands can act; model replies never control the phone. Scrolling other apps is not available in this version.</Text>
+    <View style={sectionStyle("Permissions")}><Text style={styles.text}>Android actions</Text><Text style={styles.muted}>All scopes default off. Explicit direct commands and separately reviewed workflows use only enabled scopes. Model-suggested workflows need separate draft consent and exact approval; free-form model replies never control the phone. App, alarm, timer and Health handoffs must be last. Scrolling other apps is not available.</Text>
       {scopes.map(([k,l,d])=><View key={k} style={{gap:4}}><View style={styles.row}><Text style={[styles.text,{flex:1}]}>{l}</Text><Switch value={!!prefs[k]} onValueChange={async v=>{try{if(v&&!await ask(l,d+' Enable this separately?'))return;await phone.setPermission(k,v);await refresh()}catch(e){fail(e)}}}/></View><Text style={styles.muted}>{d}</Text></View>)}
       <View style={styles.row}><Text style={[styles.muted,{flex:1}]}>Connect Health (open a signed-in Health review, not automatic workout changes)</Text><Switch value={local.health} onValueChange={async v=>{if(!v||await ask('Health connection','Allow AIR to open the separate Health app for review?'))setLocalField('health',v).catch(fail)}}/></View>
     </View>
@@ -575,7 +658,7 @@ function AIR(){
     </View>
     {!!error&&<Text style={styles.warning}>{error}</Text>}
     <Button label="Turn off microphone and floating AIR" onPress={()=>wakeMode('off')}/>
-    <Button label="Clear latest command and response" onPress={()=>{modelHistory.current=[];abort.current?.abort();bridge?.stopReply();setHeard('');setAnswer('');setSessionTurns([]);setArtifact(null);setExecutionResult(null);setDraft('')}}/>
+    <Button label="Clear latest command and response" onPress={()=>{modelHistory.current=[];abort.current?.abort();bridge?.stopReply();setHeard('');setAnswer('');setSessionTurns([]);setArtifact(null);setExecutionResult(null);setPlanProgress(null);planVisible.current=false;setDraft('')}}/>
   </ScrollView></SafeAreaView>
  </Modal>
  </SafeAreaView>

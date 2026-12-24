@@ -2,14 +2,14 @@
   "expo": {
     "name": "VEYLQON AIR",
     "slug": "veylqon-air",
-    "version": "1.33.4",
+    "version": "1.33.5",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "scheme": "veylqonair",
     "android": {
       "package": "com.veylqon.air",
-      "versionCode": 13304,
+      "versionCode": 13305,
       "allowBackup": false,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive.png",
@@ -50,7 +50,8 @@
       ],
       "./with-air-wake.js",
       "./with-phone-controls.js",
-      "./with-assistant-role.js"
+      "./with-assistant-role.js",
+      "./with-document-workspace.js"
     ]
   }
 }

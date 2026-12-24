@@ -3,15 +3,15 @@
 export const PHONE_SCOPES=Object.freeze(['alarm','launch','media','message']);
 export const PHONE_SCOPE_COPY=Object.freeze({
   alarm:'Ask Android Clock to set alarms and timers you specify.',
-  launch:'Open only listed installed apps when you name one.',
+  launch:'Open only listed installed apps or Android settings screens when you name one.',
   media:'Request play, pause, next or previous from Android’s active media player.',
   message:'Review recipient and message, then open Android’s SMS composer. You choose whether to send.'
 });
 export const PHONE_APPS=Object.freeze({
   spotify:'Spotify',instagram:'Instagram',youtube:'YouTube','youtube music':'YouTube Music',
-  whatsapp:'WhatsApp',chrome:'Chrome','veylqon health':'VEYLQON Health',clock:'Clock',settings:'Settings'
+  whatsapp:'WhatsApp',chrome:'Chrome','veylqon health':'VEYLQON Health','veylqon life os':'VEYLQON Life OS','veylqon learn':'VEYLQON Learn','veylqon shop':'VEYLQON Shop',clock:'Clock',settings:'Settings','wifi settings':'Wi-Fi settings','bluetooth settings':'Bluetooth settings','display settings':'Display settings','sound settings':'Sound settings','battery saver settings':'Battery saver settings'
 });
-const APP_ALIAS=Object.freeze({'health':'veylqon health','veylqon':'veylqon health','you tube':'youtube','you tube music':'youtube music','google chrome':'chrome','android settings':'settings'});
+const APP_ALIAS=Object.freeze({'health':'veylqon health','veylqon':'veylqon health','life os':'veylqon life os','learn':'veylqon learn','shop':'veylqon shop','you tube':'youtube','you tube music':'youtube music','google chrome':'chrome','android settings':'settings','wi-fi settings':'wifi settings','wi fi settings':'wifi settings','battery settings':'battery saver settings'});
 const NUM=Object.freeze({zero:0,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15,sixteen:16,seventeen:17,eighteen:18,nineteen:19,twenty:20,thirty:30,forty:40,fifty:50,sixty:60,ninety:90});
 function asNumber(value){
   if(/^\d{1,4}$/.test(value))return Number(value);
@@ -75,7 +75,7 @@ export function parsePhoneCommand(raw){
     const seconds=amount*(unit.startsWith('h')?3600:unit.startsWith('m')?60:1);
     return Number.isInteger(seconds)&&seconds>=1&&seconds<=86400?{type:'timer',seconds}:{type:'clarify',scope:'alarm',message:'Please tell me a timer duration between one second and 24 hours.'};
   }
-  const app=text.match(/^(?:open|launch|start)\s+([a-z][a-z ]{1,39})$/);
+  const app=text.match(/^(?:open|launch|start)\s+([a-z][a-z -]{1,39})$/);
   if(app){const id=APP_ALIAS[app[1]]||app[1];return Object.hasOwn(PHONE_APPS,id)?{type:'launch',app:id}:null;}
   if(/^(?:pause (?:the )?music|pause playback)$/.test(text))return {type:'media',action:'pause'};
   if(/^(?:play (?:the )?music|resume (?:the )?music|resume playback)$/.test(text))return {type:'media',action:'play'};
@@ -104,9 +104,10 @@ export function phoneCommandPreview(c){
   if(c.type==='launch')return {title:'Open app',detail:PHONE_APPS[c.app],requiresConfirmation:false};
   return {title:'Phone command',detail:c.type==='clarify'?c.message:c.action||c.direction||'',requiresConfirmation:false};
 }
-export async function executePhoneCommand(module,command,{confirmed=false}={}){
+export async function executePhoneCommand(module,command,{confirmed=false,expectedAccount=null}={}){
   const scope=scopeForPhoneCommand(command);
   if(!scope)throw new Error('Unsupported or invalid phone command.');
+  if(expectedAccount!==null&&(typeof expectedAccount!=='string'||!/^https:\/\/[a-z0-9.-]+(?::\d+)?\|[A-Za-z0-9_-]{1,160}$/i.test(expectedAccount)))throw new Error('Invalid workflow account.');
   if(command.type==='clarify')return command.message;
   if(!module?.getPermissions||!module?.execute)throw new Error('Phone controls are not available in this build.');
   if(!(await module.getPermissions())[scope])throw new Error(`Enable ${scope} permission in AIR first.`);
@@ -114,7 +115,7 @@ export async function executePhoneCommand(module,command,{confirmed=false}={}){
     if(!confirmed)throw new Error('Review and confirm the recipient and message first.');
     const number=normalizePhoneNumber(command.number||'');
     if(!number)throw new Error('Choose the recipient in Android Contacts before confirming.');
-    return module.execute({...command,number,confirmed:true});
+    return module.execute({...command,number,confirmed:true,...(expectedAccount?{expectedAccount}:{})});
   }
-  return module.execute(command);
+  return module.execute({...command,...(expectedAccount?{expectedAccount}:{})});
 }

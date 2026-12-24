@@ -1,6 +1,6 @@
 {
   "name": "veylqon-air-mobile",
-  "version": "1.33.4",
+  "version": "1.33.5",
   "private": true,
   "main": "index.js",
   "scripts": {

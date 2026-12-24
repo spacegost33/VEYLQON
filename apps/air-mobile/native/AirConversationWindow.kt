@@ -13,6 +13,9 @@ internal class AirConversationWindow {
     fun recordTurn(now:Long){if(active(now))deadline=now+90000L}
     fun close(){deadline=0L}
     companion object {
+        // The wake detector is independent of the visible HUD. Idle and
+        // retry states never create an overlay; active turns reveal it.
+        fun showHud(phase:String):Boolean=phase in setOf("release","greeting","command","followup","reply","handoff")
         // Exact local phrase; never let model output issue a sleep/control action.
         fun isSleepCommand(text:String):Boolean {
             val normalized=text.lowercase(Locale.ROOT).trim().replace(Regex("[.!?]+$"),"").replace(Regex("\\s+")," ")

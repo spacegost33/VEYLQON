@@ -1,13 +1,13 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {View,Image,AccessibilityInfo} from 'react-native';
 const frames=[
- require('../../health-mobile/assets/lumen/lumen_00.png'),require('../../health-mobile/assets/lumen/lumen_01.png'),
- require('../../health-mobile/assets/lumen/lumen_02.png'),require('../../health-mobile/assets/lumen/lumen_03.png'),
- require('../../health-mobile/assets/lumen/lumen_04.png'),require('../../health-mobile/assets/lumen/lumen_05.png'),
- require('../../health-mobile/assets/lumen/lumen_06.png'),require('../../health-mobile/assets/lumen/lumen_07.png'),
- require('../../health-mobile/assets/lumen/lumen_08.png')
+ require('../assets/halo/halo_00.png'),require('../assets/halo/halo_01.png'),
+ require('../assets/halo/halo_02.png'),require('../assets/halo/halo_03.png'),
+ require('../assets/halo/halo_04.png'),require('../assets/halo/halo_05.png'),
+ require('../assets/halo/halo_06.png'),require('../assets/halo/halo_07.png'),
+ require('../assets/halo/halo_08.png')
 ];
-export default function Silk({phase='rest',size=112}){
+export default function Halo({phase='rest',size=112}){
  const [frame,setFrame]=useState(0),[talk,setTalk]=useState(false),[reduced,setReduced]=useState(false);
  const current=useRef(0);
  useEffect(()=>{let live=true;AccessibilityInfo.isReduceMotionEnabled().then(v=>{if(live)setReduced(v)}).catch(()=>{});const sub=AccessibilityInfo.addEventListener('reduceMotionChanged',setReduced);return()=>{live=false;sub.remove()}},[]);

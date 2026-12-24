@@ -68,3 +68,22 @@ test('scrolling is explicitly unavailable and cannot call native controls',async
  assert.match(await executePhoneCommand(module,parsePhoneCommand('next reel')), /not available/);
  await assert.rejects(executePhoneCommand(module,{type:'scroll',direction:'forward'}),/Unsupported/);
 });
+test('sibling VEYLQON apps are explicitly allowlisted and workflows bind native dispatch to original account',async()=>{
+ assert.deepEqual(parsePhoneCommand('open Life OS'),{type:'launch',app:'veylqon life os'});
+ assert.deepEqual(parsePhoneCommand('open Shop'),{type:'launch',app:'veylqon shop'});
+ assert.deepEqual(parsePhoneCommand('open VEYLQON Learn'),{type:'launch',app:'veylqon learn'});
+ const calls=[],module={getPermissions:async()=>({launch:true}),execute:async c=>{calls.push(c);return 'Requested to open VEYLQON Learn.'}};
+ const cmd=parsePhoneCommand('open Learn');
+ await assert.rejects(executePhoneCommand(module,cmd,{expectedAccount:'wrong'}),/account/);
+ const account='https://veylqon.example|owner-1';
+ await executePhoneCommand(module,cmd,{confirmed:true,expectedAccount:account});
+ assert.deepEqual(calls,[{type:'launch',app:'veylqon learn',expectedAccount:account}]);
+});
+test('Android settings panel launches are finite and never toggle device state',()=>{
+ for(const [raw,id] of [['open Wi-Fi settings','wifi settings'],['open Bluetooth settings','bluetooth settings'],['open display settings','display settings'],['open sound settings','sound settings'],['open battery settings','battery saver settings']]){
+  assert.deepEqual(parsePhoneCommand(raw),{type:'launch',app:id});
+ }
+ for(const raw of ['turn off bluetooth','enable wifi','open developer options','open banking settings']){
+  assert.equal(parsePhoneCommand(raw),null);
+ }
+});

@@ -178,8 +178,9 @@ class AirWakeModule(private val ctx:ReactApplicationContext):ReactContextBaseJav
         val service=WakeSession.service
         promise.resolve(WakeSession.visible&&service!=null&&WakeSession.account==account&&service.manualTurn())
     }}
-    @ReactMethod fun openHealthReview(review:String,promise:Promise){ui.post{
-        if(AirAccountGate.account().isEmpty()||!WakeSession.visible||ctx.currentActivity==null||(ctx.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager).isKeyguardLocked||review !in setOf("","run.start","run.pause","run.resume","run.finish","walk.start","walk.pause","walk.resume","walk.finish","cycle.start","cycle.pause","cycle.resume","cycle.finish","hike.start","hike.pause","hike.resume","hike.finish")){promise.reject("ACTION","Open AIR to review this Health request");return@post}
+    @ReactMethod fun openHealthReview(review:String,promise:Promise)=openHealthReviewForAccount(AirAccountGate.account(),review,promise)
+    @ReactMethod fun openHealthReviewForAccount(account:String,review:String,promise:Promise){ui.post{
+        if(!AirAccountGate.allows(account)||!WakeSession.visible||ctx.currentActivity==null||(ctx.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager).isKeyguardLocked||review !in setOf("","run.start","run.pause","run.resume","run.finish","walk.start","walk.pause","walk.resume","walk.finish","cycle.start","cycle.pause","cycle.resume","cycle.finish","hike.start","hike.pause","hike.resume","hike.finish")){promise.reject("ACTION","Open AIR to review this Health request");return@post}
         val url=if(review.isEmpty())"novahealth://air" else "novahealth://air?review=$review"
         try{ctx.currentActivity!!.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)).setPackage("com.novax.health"));promise.resolve(true)}
         catch(_:Exception){promise.reject("HEALTH","Install or update VEYLQON Health first")}
@@ -370,7 +371,7 @@ class AirWakeService:Service(){
     override fun onBind(intent:Intent?)=null
     override fun onCreate(){
         super.onCreate();WakeSession.serviceBusy=true;WakeSession.service=this
-        bubble=AirWakeOverlay(this,{bubbleTap()},{turnOff()})
+        bubble=AirWakeOverlay(this,{bubbleTap()},{dismissHud()})
         speech=AirWakeSpeech(this);localVoice=AirWakeLocalVoice(this);localVoice.prepare()
         try{
             val filter=IntentFilter("com.veylqon.air.HEALTH_ACTIVE")
@@ -428,7 +429,7 @@ class AirWakeService:Service(){
             // Deep link also carries nonce; only first consumer can use it.
             return
         }
-        if(valid()&&overlayEnabled()&&!WakeSession.visible)bubble.show(statusLabel,WakeSession.phase) else bubble.hide()
+        if(valid()&&overlayEnabled()&&!WakeSession.visible&&AirConversationWindow.showHud(WakeSession.phase))bubble.show(statusLabel,WakeSession.phase) else bubble.hide()
         // Health cancels its own microphone turn when it loses visibility.
         // Resume the existing foreground service even if React timers are
         // suspended, never use this path to start a new microphone service.
@@ -569,6 +570,13 @@ class AirWakeService:Service(){
         startDetector()
         return true
     }
+    private fun dismissHud(){
+        if(!valid()||!AirConversationWindow.showHud(WakeSession.phase))return
+        cancelCommandCapture();localVoice.stop();releaseTone()
+        pendingNonce?.let{WakeSession.clearIfCurrent(it)};pendingNonce=null
+        notificationManager().cancel(4522)
+        resumeAfterCommand(150L)
+    }
     private fun bubbleTap(){
         if(!valid()||!overlayEnabled()||!bubble.visible()||WakeSession.visible)return
         when(WakeSession.phase){
@@ -642,6 +650,13 @@ class AirWakeService:Service(){
         }catch(_:Exception){releaseTone()}
     }
     private fun hearingAllowed()=valid()&&unlocked()&&!healthForeground&&(WakeSession.visible||(overlayEnabled()&&bubble.visible()))
+    // WindowManager attaches a newly revealed overlay asynchronously.
+    // Never open command speech until its visible indicator exists.
+    private fun revealThenCommand(seq:Long,attempt:Int=0){
+        if(!valid()||paused.get()||seq!=detectorSeq||WakeSession.phase!="release")return
+        if(WakeSession.visible||!overlayEnabled()||bubble.visible()||attempt>=16){commandTurn();return}
+        main.postDelayed({revealThenCommand(seq,attempt+1)},25L)
+    }
     private fun commandTurn(){
         if(!valid())return
         if(!hearingAllowed()){fallback(null,"Open AIR to continue");return}
@@ -722,7 +737,7 @@ class AirWakeService:Service(){
         setStatus("command","AIR · preparing speech")
         speech.listen(locale,WakeSession.onlineSpeech(this,sessionAccount),{
             if(valid()){setStatus("command","AIR · Listening — speak now")}
-        }){text,reason->
+        },{rms->if(valid()&&WakeSession.phase=="command")bubble.level(rms)}){text,reason->
             if(!valid()||WakeSession.phase!="command")return@listen
             if(!hearingAllowed()||!conversation.active(SystemClock.elapsedRealtime())){resumeAfterCommand(300L);return@listen}
             if(text.isNullOrBlank()){
@@ -818,7 +833,8 @@ class AirWakeService:Service(){
                 if(valid()&&!paused.get()&&seq==detectorSeq){
                     if(heard||tapped){
                         if(heard){WakeSession.lastWake=System.currentTimeMillis();WakeSession.event("AirWakeDiagnostic","detected")}
-                        commandTurn()
+                        setStatus("release","AIR · waking up")
+                        revealThenCommand(seq)
                     }else if(failed){
                         WakeSession.problem(failure)
                         // Retry a briefly silenced/disconnected microphone from

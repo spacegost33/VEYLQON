@@ -6,7 +6,7 @@ export function naturalRequest(raw){
  const actionWords='(?:open|launch|send|set|start|stop|record|create|add|delete|pay|buy|pause|resume|finish)';
  const actionLike=new RegExp('^(?:(?:no|do not|don[\x27]?t|never|not|maybe|if|unless)\\b[^.?!]{0,100}\\b)?'+actionWords+'\\b').test(v)||/^i have .*set (?:a )?timer/.test(v);
  if(actionLike&&/^(?:no|don'?t|do not|never|not|maybe|if|unless)\b/.test(v))return {kind:'clarify',reply:'Understood. I will not act on that request. What would you like me to do instead?'};
- if(actionLike&&!/^(?:create|add|make) (?:a )?(?:life os )?task (?:titled|called|named)\b/.test(v)&&/\b(?:and|then|also)\b.*\b(?:open|launch|send|set|start|stop|record|create|add|delete|pay|buy)\b/.test(v))return {kind:'clarify',reply:'Which action should I handle first? I can take one explicit action at a time.'};
+ if(actionLike&&!/^(?:create|add|make) (?:a )?(?:life os )?task (?:titled|called|named)\b/.test(v)&&/\b(?:and|then|also)\b.*\b(?:open|launch|send|set|start|stop|record|create|add|delete|pay|buy)\b/.test(v))return {kind:'clarify',reply:'Which action should I handle first? For a workflow, join supported explicit commands with “then”; I will review them before running.'};
  if(/^(?:stop talking|stop listening|go to sleep|sleep|that is all|that's all)$/.test(v))return {kind:'sleep'};
  if(/^(?:no,? )?not a run$/.test(v))return {kind:'clarify',reply:'Okay, no run. Which activity did you mean, sir?'};
  if(/^record marun$/.test(v))return {kind:'clarify',reply:'Did you mean record a run, sir? Please say “start tracking my run” if so.'};
@@ -21,7 +21,7 @@ export function naturalRequest(raw){
  if(/^what are my tasks for today$/.test(v))return {kind:'clarify',reply:'I can show recent pending Life OS tasks, but not a date-filtered list yet. Say “show my Life OS tasks” to see them.'};
  const conv=v.match(/^how many (\w+) (?:is|are) (\d+(?:\.\d+)?) (\w+)$/);if(conv)return {kind:'command',text:'convert '+conv[2]+' '+conv[3]+' to '+conv[1]};
  // Preserve message bodies, code, text, and task titles. Only narrow phone action wrappers normalize.
- if(/^(?:open|launch) (?:spotify|instagram|youtube|youtube music|whatsapp|chrome|clock|settings|health|veylqon health)$/.test(v))return {kind:'command',text:v};
+ if(/^(?:open|launch) (?:spotify|instagram|youtube|youtube music|whatsapp|chrome|clock|settings|wi-fi settings|wifi settings|wi fi settings|bluetooth settings|display settings|sound settings|battery settings|battery saver settings|health|veylqon health|life os|veylqon life os|learn|veylqon learn|shop|veylqon shop)$/.test(v))return {kind:'command',text:v};
  return {kind:'command',text};
 }
 export function offlineClarification(raw,previous,language='en'){

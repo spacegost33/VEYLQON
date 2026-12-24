@@ -7,6 +7,8 @@ COPY --chown=node:node cloudflare/origins.js ./cloudflare/origins.js
 COPY --chown=node:node web ./web
 COPY --chown=node:node apps/health-mobile/src ./apps/health-mobile/src
 COPY --chown=node:node apps/air-mobile/src/agent-tools.mjs ./apps/air-mobile/src/agent-tools.mjs
+COPY --chown=node:node apps/air-mobile/src/air-plan-schema.mjs ./apps/air-mobile/src/air-plan-schema.mjs
+COPY --chown=node:node apps/air-mobile/src/phone-controls.mjs ./apps/air-mobile/src/phone-controls.mjs
 USER node
 ENV NODE_ENV=production PORT=3000
 EXPOSE 3000

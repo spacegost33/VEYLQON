@@ -25,7 +25,7 @@ test('standalone plugin registers bounded phone controls with no accessibility s
    plugin({android:{package:'com.veylqon.air'}});
    assert.deepEqual([...new Set(permissions)],['com.android.alarm.permission.SET_ALARM']);
    assert.doesNotMatch(JSON.stringify(manifest),/BIND_ACCESSIBILITY_SERVICE|android.accessibilityservice.AccessibilityService|AirExplicitScrollService/);
-   assert.equal(manifest.manifest.queries[0].package.length,7);
+   assert.equal(manifest.manifest.queries[0].package.length,10);
    assert.equal((main.contents.match(/add\(AirPhoneControlsPackage\(\)\)/g)||[]).length,1);
    const base=join(dir,'app/src/main');
    await assert.rejects(readFile(join(base,'res/xml/air_explicit_scroll_service.xml'),'utf8'),{code:'ENOENT'});

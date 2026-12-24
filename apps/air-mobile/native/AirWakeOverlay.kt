@@ -29,7 +29,7 @@ import android.widget.TextView
 import java.util.Locale
 
 // Non-focusable, bounded overlay. Never examines other apps' content.
-internal class AirWakeOverlay(private val context:Context,private val onTap:()->Unit,private val onOff:()->Unit){
+internal class AirWakeOverlay(private val context:Context,private val onTap:()->Unit,private val onSleep:()->Unit){
     private val manager=context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
     private var root:LinearLayout?=null
     private var caption:TextView?=null
@@ -38,12 +38,12 @@ internal class AirWakeOverlay(private val context:Context,private val onTap:()->
     private var bitmaps:List<Bitmap?>?=null
     private var frame=0
     private var visualPhase="rest"
-    private var compactMode:Boolean?=null
+    private var strongVoice=false
     private var animator:Runnable?=null
     private fun animate(phase:String){
         if(visualPhase==phase&&animator!=null)return
         animator?.let{main.removeCallbacks(it)};animator=null
-        visualPhase=phase
+        visualPhase=phase;strongVoice=false
         val image=lumen?:return
         val images=bitmaps?:return
         val target=if(phase=="rest")0 else 6
@@ -56,7 +56,7 @@ internal class AirWakeOverlay(private val context:Context,private val onTap:()->
             override fun run(){
                 if(lumen!==image||visualPhase!=phase)return
                 if(frame!=target)frame+=if(target>frame)1 else -1
-                val index=if(frame==6&&phase=="speaking"&&mouth)7 else if(frame==6&&phase=="thinking")8 else frame
+                val index=if(frame==6&&(phase=="speaking"&&mouth||phase=="listening"&&strongVoice))7 else if(frame==6&&phase=="thinking")8 else frame
                 image.setImageBitmap(images.getOrNull(index))
                 mouth=!mouth
                 if(frame!=target||phase=="speaking")main.postDelayed(this,if(frame==target)160L else 44L)
@@ -64,6 +64,13 @@ internal class AirWakeOverlay(private val context:Context,private val onTap:()->
             }
         }
         animator=step;step.run()
+    }
+    fun level(rms:Float){
+        val strong=rms.isFinite()&&rms>2f
+        if(visualPhase!="listening"||frame!=6||strong==strongVoice)return
+        strongVoice=strong
+        if(Build.VERSION.SDK_INT>=26&&!ValueAnimator.areAnimatorsEnabled())return
+        lumen?.setImageBitmap(bitmaps?.getOrNull(if(strong)7 else 6))
     }
     private fun phaseOf(phase:String)=when(phase){
         "greeting","reply"->"speaking"
@@ -73,24 +80,27 @@ internal class AirWakeOverlay(private val context:Context,private val onTap:()->
     }
     private var savedX:Int?=null
     private var savedY:Int?=null
+    private var userPlaced=false
     private fun dp(n:Int)=(n*context.resources.displayMetrics.density).toInt()
     private fun chip(color:Int)=GradientDrawable().apply{setColor(color);cornerRadius=dp(22).toFloat();setStroke(dp(1),Color.rgb(137,171,174))}
     fun visible():Boolean=root?.let{it.isAttachedToWindow&&it.isShown&&it.windowVisibility==View.VISIBLE}==true
     fun show(label:String,phase:String):Boolean{
-        if(Build.VERSION.SDK_INT<26||!Settings.canDrawOverlays(context)){hide();return false}
+        if(Build.VERSION.SDK_INT<26||!Settings.canDrawOverlays(context)||!AirConversationWindow.showHud(phase)){hide();return false}
         if(root==null)try{
-            val row=LinearLayout(context).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL;background=chip(Color.rgb(25,43,45));setPadding(dp(7),dp(4),dp(7),dp(4))}
+            val row=LinearLayout(context).apply{orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER_HORIZONTAL;setPadding(dp(4),dp(2),dp(4),dp(2))}
             val text=TextView(context).apply{
-                setTextColor(Color.rgb(231,239,240));textSize=12f;gravity=Gravity.CENTER_VERTICAL;setPadding(dp(9),0,dp(7),0);maxWidth=dp(180);minHeight=dp(44);contentDescription="AIR, open or dismiss";isClickable=true;setOnClickListener{onTap()}
+                setTextColor(Color.rgb(231,239,240));textSize=12f;gravity=Gravity.CENTER_VERTICAL;setPadding(dp(9),0,dp(7),0);maxWidth=dp(180);minHeight=dp(44);background=chip(Color.argb(222,25,43,45));contentDescription="AIR, open or dismiss";isClickable=true;setOnClickListener{onTap()}
             }
             if(bitmaps==null)bitmaps=(0..8).map{index->
-                try{context.assets.open("air-lumen/lumen_%02d.png".format(Locale.ROOT,index)).use{BitmapFactory.decodeStream(it)}}catch(_:Exception){null}
+                try{context.assets.open("air-halo/halo_%02d.png".format(Locale.ROOT,index)).use{BitmapFactory.decodeStream(it)}}catch(_:Exception){null}
             }
-            val mascot=ImageView(context).apply{scaleType=ImageView.ScaleType.FIT_CENTER;importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_YES;contentDescription="AIR floating companion";setImageBitmap(bitmaps?.getOrNull(0))}
-            if(bitmaps?.getOrNull(0)!=null)row.addView(mascot,LinearLayout.LayoutParams(dp(76),dp(76)))
-            row.addView(text)
-            val off=TextView(context).apply{this.text="×";setTextColor(Color.rgb(231,239,240));textSize=24f;gravity=Gravity.CENTER;minWidth=dp(44);minHeight=dp(44);contentDescription="Turn off AIR wake";isClickable=true;background=chip(Color.rgb(25,43,45));setOnClickListener{onOff()}}
-            row.addView(off)
+            val mascot=ImageView(context).apply{scaleType=ImageView.ScaleType.FIT_CENTER;importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_YES;contentDescription="AIR Halo, active voice interface";setImageBitmap(bitmaps?.getOrNull(0))}
+            if(bitmaps?.getOrNull(0)==null)return false
+            row.addView(mascot,LinearLayout.LayoutParams(dp(108),dp(108)))
+            val controls=LinearLayout(context).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL}
+            controls.addView(text)
+            val off=TextView(context).apply{this.text="×";setTextColor(Color.rgb(231,239,240));textSize=24f;gravity=Gravity.CENTER;minWidth=dp(44);minHeight=dp(44);contentDescription="Put AIR to sleep; wake remains enabled";isClickable=true;background=chip(Color.argb(222,25,43,45));setOnClickListener{onSleep()}}
+            controls.addView(off);row.addView(controls)
             val params=WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT,WindowManager.LayoutParams.WRAP_CONTENT,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,PixelFormat.TRANSLUCENT)
             params.gravity=Gravity.TOP or Gravity.START
             val metrics=context.resources.displayMetrics
@@ -98,10 +108,13 @@ internal class AirWakeOverlay(private val context:Context,private val onTap:()->
             params.y=savedY?:dp(42)
             fun relocate(x:Int,y:Int){
                 val dm=context.resources.displayMetrics
-                params.x=x.coerceIn(dp(4),maxOf(dp(4),dm.widthPixels-row.width-dp(4)))
-                params.y=y.coerceIn(dp(24),maxOf(dp(24),dm.heightPixels-row.height-dp(24)))
-                savedX=params.x;savedY=params.y
-                try{manager.updateViewLayout(row,params)}catch(_:Exception){}
+                val nx=x.coerceIn(dp(4),maxOf(dp(4),dm.widthPixels-row.width-dp(4)))
+                val ny=y.coerceIn(dp(24),maxOf(dp(24),dm.heightPixels-row.height-dp(24)))
+                savedX=nx;savedY=ny
+                if(params.x!=nx||params.y!=ny){
+                    params.x=nx;params.y=ny
+                    try{manager.updateViewLayout(row,params)}catch(_:Exception){}
+                }
             }
             var initialX=0;var initialY=0;var downX=0f;var downY=0f;var dragging=false
             val slop=ViewConfiguration.get(context).scaledTouchSlop
@@ -111,7 +124,7 @@ internal class AirWakeOverlay(private val context:Context,private val onTap:()->
                     MotionEvent.ACTION_MOVE->{
                         val dx=event.rawX-downX;val dy=event.rawY-downY
                         if(!dragging&&(kotlin.math.abs(dx)>slop||kotlin.math.abs(dy)>slop))dragging=true
-                        if(dragging)relocate(initialX+dx.toInt(),initialY+dy.toInt())
+                        if(dragging){userPlaced=true;relocate(initialX+dx.toInt(),initialY+dy.toInt())}
                         true
                     }
                     MotionEvent.ACTION_UP->{if(!dragging)view.performClick();true}
@@ -123,15 +136,21 @@ internal class AirWakeOverlay(private val context:Context,private val onTap:()->
             mascot.isClickable=true;mascot.setOnClickListener{onTap()};mascot.setOnTouchListener(dragListener)
             manager.addView(row,params)
             root=row;caption=text;lumen=mascot;frame=0;visualPhase="rest"
-            row.post{if(root===row)relocate(savedX?:maxOf(dp(4),(metrics.widthPixels-row.width)/2),savedY?:params.y)}
+            // Labels can change width during an active turn. Keep Halo
+            // centred unless the user explicitly dragged it elsewhere.
+            fun place(){
+                if(root!==row||row.width<=0)return
+                val dm=context.resources.displayMetrics
+                val x=if(userPlaced)savedX?:params.x else maxOf(dp(4),(dm.widthPixels-row.width)/2)
+                relocate(x,savedY?:params.y)
+            }
+            row.addOnLayoutChangeListener{_,l,_,r,_,oldL,_,oldR,_->if(r-l!=oldR-oldL)place()}
+            row.post{place()}
         }catch(_:Exception){hide();return false}
         caption?.text=label.take(90)
-        // At rest show the character itself instead of a wide text pill.
-        // Keep the explicit stop affordance and accessible status available.
-        val compact=phase=="wake"&&bitmaps?.getOrNull(0)!=null
-        caption?.visibility=if(compact)View.GONE else View.VISIBLE
+        // The scene itself is transparent; only the readable status and
+        // explicit stop control have small translucent contrast chips.
         lumen?.contentDescription=label.take(90)+", drag or open"
-        if(compactMode!=compact){compactMode=compact;root?.background=if(compact)null else chip(Color.rgb(25,43,45))}
         animate(phaseOf(phase))
         root?.let{row->
             val params=row.layoutParams as? WindowManager.LayoutParams
@@ -144,7 +163,7 @@ internal class AirWakeOverlay(private val context:Context,private val onTap:()->
         }
         return visible()
     }
-    fun hide(){animator?.let{main.removeCallbacks(it)};animator=null;lumen=null;compactMode=null;val old=root;root=null;caption=null;if(old!=null)try{manager.removeViewImmediate(old)}catch(_:Exception){}}
+    fun hide(){animator?.let{main.removeCallbacks(it)};animator=null;lumen=null;strongVoice=false;val old=root;root=null;caption=null;if(old!=null)try{manager.removeViewImmediate(old)}catch(_:Exception){}}
 }
 
 internal class AirWakeSpeech(private val context:Context){
@@ -157,7 +176,7 @@ internal class AirWakeSpeech(private val context:Context){
     fun available(allowPlatform:Boolean=false):Boolean=try{
         (Build.VERSION.SDK_INT>=31&&SpeechRecognizer.isOnDeviceRecognitionAvailable(context))||(allowPlatform&&SpeechRecognizer.isRecognitionAvailable(context))
     }catch(_:Exception){false}
-    fun listen(locale:String,allowPlatform:Boolean,onReady:()->Unit,done:(String?,String?)->Unit){
+    fun listen(locale:String,allowPlatform:Boolean,onReady:()->Unit,onLevel:(Float)->Unit,done:(String?,String?)->Unit){
         cancel()
         val offline=Build.VERSION.SDK_INT>=31&&try{SpeechRecognizer.isOnDeviceRecognitionAvailable(context)}catch(_:Exception){false}
         if(!offline&&!allowPlatform){done(null,"Offline speech unavailable. Download Android speech data or explicitly allow Android speech service.");return}
@@ -179,7 +198,7 @@ internal class AirWakeSpeech(private val context:Context){
                 speech.setRecognitionListener(object:RecognitionListener{
                     override fun onReadyForSpeech(params:Bundle?){if(recognizer===speech)onReady()}
                     override fun onBeginningOfSpeech(){}
-                    override fun onRmsChanged(rmsdB:Float){}
+                    override fun onRmsChanged(rmsdB:Float){if(recognizer===speech)onLevel(rmsdB)}
                     override fun onBufferReceived(buffer:ByteArray?){}
                     override fun onEndOfSpeech(){}
                     override fun onError(error:Int){if(recognizer===speech){

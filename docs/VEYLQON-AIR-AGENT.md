@@ -1,11 +1,12 @@
-# VEYLQON AIR Agent — 1.33.4 candidate
+# VEYLQON AIR Agent — 1.33.5 candidate
 
 The standalone Android app now chooses the least complex available path:
 
 1. Existing guarded wake, identity, time/date, supported phone actions and
    Health review remain local and retain their permissions. Existing wake
-   service, native speaker-research policy, foreground microphone notification
-   and Silk animation are unchanged.
+   service, native speaker-research policy and foreground microphone notification
+   retain their consent gates; standalone AIR uses active-only transparent Halo.
+   Health keeps its own assistant.
 2. Arithmetic and fixed distance/mass/time/volume conversion run locally on
    both device and server, with a bounded parser and no executable expression
    evaluation. Neither needs an inference host.
@@ -30,12 +31,28 @@ The standalone Android app now chooses the least complex available path:
    before sending that existing draft again. Optional separately approved
    Python execution is described below; generation alone never tests code.
 
+In 1.33.5, a separate explicit "plan a workflow to ..." request may ask
+the configured model to suggest one to five finite typed actions. The model
+has no account, screen, private history, or executor. The response passes a
+strict server/client schema and is shown as a suggestion; separate explicit
+review and scoped live checks precede each fixed native or service action.
+Ordinary free-text answers and code artifacts still cannot trigger actions.
+See [reviewed workflows](VEYLQON-AIR-REVIEWED-WORKFLOWS.md). The local document
+workspace uses Android's picker and never uploads the chosen document to AI.
+The company code proposal workflow is separate from the public app:
+[Company Dev](VEYLQON-AIR-COMPANY-DEV.md).
+
 The code follows the local-first routing and bounded tools pattern described
 in Stanford's OpenJarvis architecture and the OpenUltron demo. It is an
 independent implementation, not a port of their Windows/Android screen-control
 code; no third-party source or model weights are copied here.
 
 ## Real hosted models (not preconfigured or deployed)
+
+For the newer checksum-pinned Qwen3.5-4B candidate and optional private llama.cpp
+host, see [AIR local model host](VEYLQON-AIR-LOCAL-MODEL.md). Existing Ollama
+configuration remains supported; the Android app still needs an operator-owned
+always-on HTTPS gateway to use hosted reasoning.
 
 The new endpoint requires the same first-party authenticated gateway already
 described in docs/VEYLQON-AIR-MODELS.md. If no models are configured, offline
@@ -89,7 +106,7 @@ chooses an inference host or receives the gateway secret.
 
 1. Verify CI and build the signed AIR APK candidate from the exact source,
    using the existing AIR Android signing identity. Public regular build with
-   air_owner_experimental=false. The combined update also prepares 1.33.4 Health and Life OS identity-only candidates; public 1.33.3 remains available until each release is tested.
+   air_owner_experimental=false. Other Android products remain at 1.33.4 source versions; existing public downloads remain available until each candidate is tested.
 2. Deploy the server API candidate before testing new Android tools. Test
    local quick arithmetic when cellular and Wi-Fi are disabled, ordinary
    hosted streaming, a real model multi-step arithmetic query and code artifact
@@ -109,7 +126,7 @@ chooses an inference host or receives the gateway secret.
    thinking or human-equivalent reasoning based on these tests.
 4. Public rollout only after signed artifact install, wake, offline and
    hosted model tests. Use the unchanged package com.veylqon.air, versionCode
-   13304 and asset VEYLQON-AIR-1.33.4.apk. Release tag air-android-v1.33.4 only
+   13305 and asset VEYLQON-AIR-1.33.5.apk. Release tag air-android-v1.33.5 only
    when ready; the existing website catalog recognizes trusted signed-release
    metadata, so the currently published v1.33.3 is not overwritten prematurely.
 

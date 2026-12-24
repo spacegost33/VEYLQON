@@ -20,11 +20,19 @@ internal object AirPhoneGrammar {
         "whatsapp" to "com.whatsapp",
         "chrome" to "com.android.chrome",
         "veylqon health" to "com.novax.health",
+        "veylqon life os" to "com.novax.lifeos",
+        "veylqon learn" to "com.veylqon.learn",
+        "veylqon shop" to "com.veylqon.shop",
         "clock" to "",
-        "settings" to ""
+        "settings" to "",
+        "wifi settings" to "",
+        "bluetooth settings" to "",
+        "display settings" to "",
+        "sound settings" to "",
+        "battery saver settings" to ""
     )
-    val displayNames=mapOf("spotify" to "Spotify","instagram" to "Instagram","youtube" to "YouTube","youtube music" to "YouTube Music","whatsapp" to "WhatsApp","chrome" to "Chrome","veylqon health" to "VEYLQON Health","clock" to "Clock","settings" to "Settings")
-    private val aliases=mapOf("health" to "veylqon health","veylqon" to "veylqon health","you tube" to "youtube","you tube music" to "youtube music","google chrome" to "chrome","android settings" to "settings")
+    val displayNames=mapOf("spotify" to "Spotify","instagram" to "Instagram","youtube" to "YouTube","youtube music" to "YouTube Music","whatsapp" to "WhatsApp","chrome" to "Chrome","veylqon health" to "VEYLQON Health","veylqon life os" to "VEYLQON Life OS","veylqon learn" to "VEYLQON Learn","veylqon shop" to "VEYLQON Shop","clock" to "Clock","settings" to "Settings","wifi settings" to "Wi-Fi settings","bluetooth settings" to "Bluetooth settings","display settings" to "Display settings","sound settings" to "Sound settings","battery saver settings" to "Battery saver settings")
+    private val aliases=mapOf("health" to "veylqon health","veylqon" to "veylqon health","life os" to "veylqon life os","learn" to "veylqon learn","shop" to "veylqon shop","you tube" to "youtube","you tube music" to "youtube music","google chrome" to "chrome","android settings" to "settings","wi-fi settings" to "wifi settings","wi fi settings" to "wifi settings","battery settings" to "battery saver settings")
     private val nums=mapOf("zero" to 0,"one" to 1,"two" to 2,"three" to 3,"four" to 4,"five" to 5,"six" to 6,"seven" to 7,"eight" to 8,"nine" to 9,"ten" to 10,"eleven" to 11,"twelve" to 12,"thirteen" to 13,"fourteen" to 14,"fifteen" to 15,"sixteen" to 16,"seventeen" to 17,"eighteen" to 18,"nineteen" to 19,"twenty" to 20,"thirty" to 30,"forty" to 40,"fifty" to 50,"sixty" to 60,"ninety" to 90)
     private fun number(raw:String):Int? {
         if(Regex("[0-9]{1,4}").matches(raw))return raw.toIntOrNull()
@@ -61,6 +69,9 @@ internal object AirPhoneGrammar {
             .replace(Regex("^(?:(?:hey|hello|hi)\\s+air|wake\\s+up\\s+air)\\b[,\\s:]+"),"")
             .replace(Regex("^please\\s+"),"").replace(Regex("\\s+")," ")
             .replace(Regex("\\s+please$"),"").replace(Regex("[.?!]+$"),"").trim()
+        // Compound commands must reach the visible app for its explicit
+        // workflow review; no background execution of a partial step.
+        if(Regex("\\b(?:and|then)\\b|;").containsMatchIn(text))return null
         Regex("(?:set\\s+(?:an?\\s+)?alarm\\s+(?:for|at)|alarm\\s+(?:for|at)|wake\\s+me\\s+at)\\s+(.+)").matchEntire(text)?.let{
             return alarmTime(it.groupValues[1])?:AirDeviceCommand.Clarify("alarm","Please tell me the exact alarm time, including AM or PM, or use a 24-hour time.")
         }
@@ -69,7 +80,7 @@ internal object AirPhoneGrammar {
             val seconds=value?.times(if(unit.startsWith("h"))3600 else if(unit.startsWith("m"))60 else 1)
             return if(seconds!=null&&seconds in 1..86400)AirDeviceCommand.Timer(seconds) else AirDeviceCommand.Clarify("alarm","Please tell me a timer duration between one second and 24 hours.")
         }
-        Regex("(?:open|launch|start)\\s+([a-z][a-z ]{1,39})").matchEntire(text)?.let{
+        Regex("(?:open|launch|start)\\s+([a-z][a-z -]{1,39})").matchEntire(text)?.let{
             val app=aliases[it.groupValues[1]]?:it.groupValues[1]
             return if(apps.containsKey(app))AirDeviceCommand.Launch(app) else null
         }
