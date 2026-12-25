@@ -26,6 +26,9 @@ module.exports=config=>{
    const wakeAttributes={'android:name':'.AirWakeService','android:exported':'false','android:foregroundServiceType':'microphone','android:stopWithTask':'false'};
    if(existingWake)existingWake.$={...existingWake.$,...wakeAttributes};
    else app.service.push({$:wakeAttributes});
+   // A native TTS fault must never terminate the React UI or wake process.
+   app.service=app.service.filter(s=>!['.AirNeuralVoiceService','com.veylqon.air.AirNeuralVoiceService'].includes(s.$?.['android:name']));
+   if(neural)app.service.push({$:{'android:name':'.AirNeuralVoiceService','android:exported':'false','android:process':':airvoice'}});
    return c;
  });
  config=withAppBuildGradle(config,c=>{
@@ -50,8 +53,15 @@ android { packagingOptions { jniLibs { excludes += ['**/libsherpa-onnx-c-api.so'
    const key='PackageList(this).packages.apply {';
    if(!c.modResults.contents.includes(key))throw Error('Unexpected Expo MainApplication');
    if(!c.modResults.contents.includes('add(AirWakePackage())'))c.modResults.contents=c.modResults.contents.replace(key,key+'\n          add(AirWakePackage())');
+   if(neural&&!c.modResults.contents.includes('AirNeuralVoiceService.inVoiceProcess()')){
+     const create='super.onCreate()';
+     const changed='super.onConfigurationChanged(newConfig)';
+     if(!c.modResults.contents.includes(create)||!c.modResults.contents.includes(changed))throw Error('Unexpected Expo MainApplication for isolated AIR voice');
+     c.modResults.contents=c.modResults.contents.replace(create,create+'\n    if (AirNeuralVoiceService.inVoiceProcess()) return');
+     c.modResults.contents=c.modResults.contents.replace(changed,changed+'\n    if (AirNeuralVoiceService.inVoiceProcess()) return');
+   }
    const dir=path.join(c.modRequest.platformProjectRoot,'app/src/main/java/com/veylqon/air');fs.mkdirSync(dir,{recursive:true});
-   for(const f of ['AirWake.kt','AirWakeOverlay.kt','AirFixedVoiceProfile.kt','AirNeuralVoice.kt','AirConversationWindow.kt'])fs.copyFileSync(path.join(__dirname,'native',f),path.join(dir,f));
+   for(const f of ['AirWake.kt','AirWakeOverlay.kt','AirFixedVoiceProfile.kt','AirNeuralVoice.kt','AirNeuralVoiceService.kt','AirSpeechChunks.kt','AirConversationWindow.kt'])fs.copyFileSync(path.join(__dirname,'native',f),path.join(dir,f));
    const ownerSrc=path.join(__dirname,'../shared/android/owner-voice');
    const ownerDst=path.join(c.modRequest.platformProjectRoot,'app/src/main/java/com/veylqon/ownervoice');fs.mkdirSync(ownerDst,{recursive:true});
    for(const f of fs.readdirSync(ownerSrc).filter(x=>x.endsWith('.kt'))){

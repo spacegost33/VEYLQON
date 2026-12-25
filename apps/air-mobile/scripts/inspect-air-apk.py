@@ -1,11 +1,11 @@
 """Validate standalone signed payload; actual Android behavior still requires device testing."""
 import hashlib, os, pathlib, re, sys, zipfile
-def require_retained_wake_manifest(tree):
-    """Validate the actual aapt xmltree service attributes, not source config."""
+def service_blocks(tree, name):
+    """Collect the service's own attributes from the signed aapt xmltree."""
     services=[]
     lines=tree.splitlines()
     for i,line in enumerate(lines):
-        if not re.match(r'^\s*E: service(?:\s|$)',line):
+        if not re.match(r'^\s*E: service(?:\s|$)', line):
             continue
         indent=len(line)-len(line.lstrip())
         own=[]
@@ -16,14 +16,28 @@ def require_retained_wake_manifest(tree):
                 break
             own.append(child)
         block='\n'.join(own)
-        if re.search(r'android:name(?:\([^)]*\))?="(?:com\.veylqon\.air)?\.AirWakeService"',block):
+        if re.search(r'android:name(?:\([^)]*\))?="(?:com\.veylqon\.air)?\.'+re.escape(name)+r'"',block):
             services.append(block)
+    return services
+def private_service(block):
+    return re.search(r'android:exported(?:\([^)]*\))?=(?:\(type 0x12\)0x0+(?:\s|$)|false(?:\s|$))',block)
+def require_retained_wake_manifest(tree):
+    """Validate the actual signed service attributes, not source config."""
+    services=service_blocks(tree,'AirWakeService')
     if len(services)!=1:
         raise SystemExit('Expected exactly one AIR wake microphone service in signed manifest')
     if not re.search(r'android:stopWithTask(?:\([^)]*\))?=(?:\(type 0x12\)0x0+(?:\s|$)|false(?:\s|$))',services[0]):
         raise SystemExit('AIR wake signed manifest must explicitly retain the opted-in service on Recents removal')
-    if not re.search(r'android:exported(?:\([^)]*\))?=(?:\(type 0x12\)0x0+(?:\s|$)|false(?:\s|$))',services[0]):
+    if not private_service(services[0]):
         raise SystemExit('AIR wake signed manifest must remain non-exported')
+    voices=service_blocks(tree,'AirNeuralVoiceService')
+    if os.environ.get('AIR_NEURAL_VOICE')=='1':
+        if len(voices)!=1 or not private_service(voices[0]) or not re.search(r'android:process(?:\([^)]*\))?=":airvoice"',voices[0]):
+            raise SystemExit('AIR neural voice must be non-exported in the separate :airvoice process')
+        if re.search(r'android:foregroundServiceType',voices[0]):
+            raise SystemExit('AIR neural voice process must not declare a foreground/microphone service')
+    elif voices:
+        raise SystemExit('Unexpected separate voice service in lightweight AIR APK')
 
 p=pathlib.Path(sys.argv[1])
 if len(sys.argv)>2:

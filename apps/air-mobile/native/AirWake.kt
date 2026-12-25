@@ -47,6 +47,7 @@ private object WakeSession {
     private var nonceAccount=""
     private var nonceExpiry=0L
     private var transcript:String?=null
+    private var verifiedHandoffOwner=false
     @Volatile var phase="off"
     @Volatile var issue=""
     @Volatile var lastWake=0L
@@ -112,12 +113,13 @@ private object WakeSession {
         clearHandoff()
         state("off")
     }
-    @Synchronized fun clearHandoff(){nonce="";nonceAccount="";nonceExpiry=0L;transcript=null}
+    @Synchronized fun clearHandoff(){nonce="";nonceAccount="";nonceExpiry=0L;transcript=null;verifiedHandoffOwner=false}
     @Synchronized fun clearIfCurrent(value:String){if(value==nonce)clearHandoff()}
-    @Synchronized fun makeHandoff(key:String,text:String?=null):String {
+    @Synchronized fun makeHandoff(key:String,text:String?=null,verifiedOwner:Boolean=false):String {
         clearHandoff()
         nonce=java.util.UUID.randomUUID().toString()
         nonceAccount=key;transcript=text?.trim()?.take(1200)?.takeIf{it.isNotEmpty()}
+        verifiedHandoffOwner=transcript!=null&&verifiedOwner
         nonceExpiry=SystemClock.elapsedRealtime()+120000L
         val value=nonce
         Handler(Looper.getMainLooper()).postDelayed({clearIfCurrent(value)},120000L)
@@ -127,6 +129,7 @@ private object WakeSession {
         if((ctx.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager).isKeyguardLocked||nonce.isEmpty()||key!=nonceAccount||supplied!=nonce||SystemClock.elapsedRealtime()>=nonceExpiry||preference(ctx,key)=="off"||!visible)return null
         val result=Arguments.createMap()
         if(transcript==null)result.putNull("transcript") else result.putString("transcript",transcript)
+        result.putBoolean("verifiedOwner",verifiedHandoffOwner)
         clearHandoff()
         return result
     }
@@ -192,7 +195,7 @@ class AirWakeModule(private val ctx:ReactApplicationContext):ReactContextBaseJav
     }}
     @ReactMethod fun openHealthReview(review:String,promise:Promise)=openHealthReviewForAccount(AirAccountGate.account(),review,promise)
     @ReactMethod fun openHealthReviewForAccount(account:String,review:String,promise:Promise){ui.post{
-        if(!AirAccountGate.allows(account)||!WakeSession.visible||ctx.currentActivity==null||(ctx.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager).isKeyguardLocked||review !in setOf("","run.start","run.pause","run.resume","run.finish","walk.start","walk.pause","walk.resume","walk.finish","cycle.start","cycle.pause","cycle.resume","cycle.finish","hike.start","hike.pause","hike.resume","hike.finish")){promise.reject("ACTION","Open AIR to review this Health request");return@post}
+        if(!AirAccountGate.allows(account)||!AirPhoneConsent.controlAllowed(ctx)||!WakeSession.visible||ctx.currentActivity==null||(ctx.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager).isKeyguardLocked||review !in setOf("","run.start","run.pause","run.resume","run.finish","walk.start","walk.pause","walk.resume","walk.finish","cycle.start","cycle.pause","cycle.resume","cycle.finish","hike.start","hike.pause","hike.resume","hike.finish")){promise.reject("ACTION","Open AIR to review this Health request");return@post}
         val url=if(review.isEmpty())"novahealth://air" else "novahealth://air?review=$review"
         try{ctx.currentActivity!!.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)).setPackage("com.novax.health"));promise.resolve(true)}
         catch(_:Exception){promise.reject("HEALTH","Install or update VEYLQON Health first")}
@@ -273,7 +276,10 @@ class AirWakeModule(private val ctx:ReactApplicationContext):ReactContextBaseJav
         }
         synchronized(WakeSession){
             if(WakeSession.account==account&&WakeSession.mode!=mode)stopService()
-            if(mode=="off"&&WakeSession.mode=="off")WakeSession.invalidateSession()
+            if(mode=="off"){
+                if(!OwnerVoiceRuntime.setCommandMode(ctx,account,false))WakeSession.problem("Command Mode could not be disarmed. Wake is disabled.")
+                if(WakeSession.mode=="off")WakeSession.invalidateSession()
+            }
             if(mode!="background")WakeSession.saveOverlay(ctx,account,false)
             if(WakeSession.save(ctx,account,mode,allowTaskSurvival=mode=="background"))promise.resolve(true) else promise.reject("SAVE","Could not save wake preference")
         }
@@ -523,6 +529,7 @@ class AirWakeService:Service(){
     private fun turnOff(){
         if(!running.get()||!WakeSession.matches(sessionGeneration,sessionAccount,sessionMode))return
         WakeSession.invalidateSession()
+        if(!OwnerVoiceRuntime.setCommandMode(this,sessionAccount,false))WakeSession.problem("Command Mode could not be disarmed. Wake is disabled.")
         if(!WakeSession.save(this,sessionAccount,"off"))WakeSession.problem("Wake stopped, but the preference could not be saved. Turn it off in AIR settings.")
         WakeSession.saveOverlay(this,sessionAccount,false)
         notificationManager().cancel(4522)
@@ -685,12 +692,12 @@ class AirWakeService:Service(){
             }
         },delay)
     }
-    private fun fallback(text:String?,label:String){
+    private fun fallback(text:String?,label:String,verifiedOwner:Boolean=false){
         if(!valid())return
         cancelCommandCapture();localVoice.stop();paused.set(true)
         val safeText=text?.takeIf{hearingAllowed()}
         if(safeText.isNullOrBlank()){conversation.close();pendingAlarm=null}
-        val nonce=WakeSession.makeHandoff(sessionAccount,safeText)
+        val nonce=WakeSession.makeHandoff(sessionAccount,safeText,verifiedOwner)
         pendingNonce=nonce
         if(WakeSession.visible){
             setStatus("suspended","AIR · command in AIR")
@@ -757,7 +764,7 @@ class AirWakeService:Service(){
         paused.set(true)
         val locale=WakeSession.language(this,sessionAccount)
         conversation.open(SystemClock.elapsedRealtime())
-        val greeting=if(ownerRequired())"Listening. Please say your full command." else when(locale){"kn-IN"->"ನಮಸ್ಕಾರ, ಸರ್.";"hi-IN"->"नमस्ते, सर।";else->"Ready, sir."}
+        val greeting=if(ownerRequired())when(locale){"kn-IN"->"ಕೇಳುತ್ತಿದ್ದೇನೆ.";"hi-IN"->"सुन रहा हूँ।";else->"Listening."} else when(locale){"kn-IN"->"ನಮಸ್ಕಾರ, ಸರ್.";"hi-IN"->"नमस्ते, सर।";else->"Ready, sir."}
         setStatus("greeting","AIR · Listening soon")
         // Native TTS must release before opening the microphone.
         // Bound the spoken acknowledgment so a slow TTS engine cannot
@@ -882,7 +889,10 @@ class AirWakeService:Service(){
             val now=SystemClock.elapsedRealtime()
             val resolved=AirPhoneGrammar.resolveAlarmFollowUp(text,prior,now)
             if(resolved==null)pendingAlarm=AirPhoneGrammar.pendingAlarm(text,now)
-            airLocalClockAnswer(text)?:try{AirPhoneControlEngine.executeBackground(this,text,true,resolved)}catch(_:Exception){null}
+            airLocalClockAnswer(text)?:if(resolved!=null||AirPhoneGrammar.parse(text)!=null){
+                if(!verifiedOwner||!OwnerVoiceRuntime.commandModeActive(this,sessionAccount))"Negative, sir. Enable Command Mode and verify your owner voice first."
+                else try{AirPhoneControlEngine.executeBackground(this,text,true,resolved)}catch(_:Exception){null}
+            }else null
         }else null
         if(answer!=null){
             setStatus("reply","AIR · Responding")
@@ -894,7 +904,7 @@ class AirWakeService:Service(){
             },locale,8000L){if(valid()&&WakeSession.phase=="reply")followupAfterReply()}
             return
         }
-        fallback(text,"Open AIR to continue")
+        fallback(text,"Open AIR to continue",verifiedOwner)
         if(!WakeSession.visible&&overlayEnabled()&&bubble.visible())launchPending()
     }
     private fun listen(mode:String,account:String,epoch:Long,seq:Long){

@@ -26,6 +26,8 @@ import com.facebook.react.ReactPackage
 import com.facebook.react.bridge.*
 import com.facebook.react.uimanager.ViewManager
 import java.util.Locale
+import com.veylqon.ownervoice.OwnerVoiceRuntime
+import com.veylqon.ownervoice.OwnerVoiceBuildPolicy
 
 internal object AirPhoneConsent{
     val scopes=listOf("alarm","launch","media","message","deviceStatus","browser","volume")
@@ -40,6 +42,19 @@ internal object AirPhoneConsent{
         val lock=ctx.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager ?:return false
         val power=ctx.getSystemService(Context.POWER_SERVICE) as? PowerManager ?:return false
         return !lock.isKeyguardLocked&&power.isInteractive
+    }
+    // Standard typed actions keep their individually granted scopes. In an
+    // owner-research build (or if an owner profile is required), device actions
+    // also require a currently enabled Command Mode. The spoken turn is verified
+    // by the wake service and passed via the single-use nonce to the app.
+    fun controlAllowed(ctx:Context):Boolean {
+        val account=AirAccountGate.account()
+        if(account.isEmpty())return false
+        return try{
+            if(OwnerVoiceBuildPolicy.EXPERIMENTAL||OwnerVoiceRuntime.enabled(ctx,account))
+                OwnerVoiceRuntime.commandModeActive(ctx,account)
+            else true
+        }catch(_:Exception){false}
     }
     fun snapshot(ctx:Context):WritableMap=Arguments.createMap().apply{
         for(scope in scopes)putBoolean(scope,enabled(ctx,scope))
@@ -113,6 +128,7 @@ internal object AirPhoneControlEngine{
     }
     fun execute(ctx:Context,c:AirDeviceCommand):String{
         if(AirAccountGate.account().isEmpty())return "Sign in to AIR first."
+        if(!AirPhoneConsent.controlAllowed(ctx))return "Enable Command Mode before using that action."
         if(c is AirDeviceCommand.Clarify)return c.message
         val name=scope(c)
         if(!AirPhoneConsent.enabled(ctx,name))return "Enable the $name permission in AIR first."
@@ -201,7 +217,7 @@ class AirPhoneControlsModule(private val ctx:ReactApplicationContext):ReactConte
             if(requestCode!=requestContact)return
             val reply=contactPromise?:return;contactPromise=null
             if(resultCode!=Activity.RESULT_OK||data?.data==null){reply.resolve(null);return}
-            if(!AirAccountGate.allows(contactAccount)||!AirPhoneConsent.enabled(ctx,"message")){reply.reject("CONSENT","Message permission was revoked.");return}
+            if(!AirAccountGate.allows(contactAccount)||!AirPhoneConsent.controlAllowed(ctx)||!AirPhoneConsent.enabled(ctx,"message")){reply.reject("CONSENT","Message permission was revoked.");return}
             try{
                 // Only query the selected phone record URI from the Contacts
                 // picker, never request or enumerate the contacts database.
@@ -237,7 +253,7 @@ class AirPhoneControlsModule(private val ctx:ReactApplicationContext):ReactConte
     // network, settings mutation or additional Android permission is needed.
     @ReactMethod fun getDeviceStatus(expectedAccount:String,kind:String,promise:Promise){
         main.post{
-            if(visibleActivity()==null||!AirAccountGate.allows(expectedAccount)||!AirPhoneConsent.enabled(ctx,"deviceStatus")||!AirPhoneConsent.unlocked(ctx)){
+            if(visibleActivity()==null||!AirAccountGate.allows(expectedAccount)||!AirPhoneConsent.enabled(ctx,"deviceStatus")||!AirPhoneConsent.unlocked(ctx)||!AirPhoneConsent.controlAllowed(ctx)){
                 promise.reject("CONSENT","Open AIR, unlock your phone and enable device status access.");return@post
             }
             try{
@@ -279,7 +295,7 @@ class AirPhoneControlsModule(private val ctx:ReactApplicationContext):ReactConte
     @ReactMethod fun pickRecipient(promise:Promise){
         main.post{
             val activity=visibleActivity()
-            if(activity==null||!AirPhoneConsent.enabled(ctx,"message")){promise.reject("CONSENT","Open AIR and enable message drafts first.");return@post}
+            if(activity==null||!AirPhoneConsent.controlAllowed(ctx)||!AirPhoneConsent.enabled(ctx,"message")){promise.reject("CONSENT","Open AIR and enable message drafts first.");return@post}
             if(contactPromise!=null){promise.reject("PICKER","A contact picker is already open.");return@post}
             contactPromise=promise;contactAccount=AirAccountGate.account()
             try {activity.startActivityForResult(Intent(Intent.ACTION_PICK,Phone.CONTENT_URI),requestContact)}
@@ -304,6 +320,7 @@ class AirPhoneControlsModule(private val ctx:ReactApplicationContext):ReactConte
                 if(expected==null||!AirAccountGate.allows(expected)){promise.reject("SESSION","Workflow account changed.");return@post}
             }
             if(!AirPhoneConsent.unlocked(ctx)){promise.reject("LOCKED","Unlock your phone first.");return@post}
+            if(!AirPhoneConsent.controlAllowed(ctx)){promise.reject("CONSENT","Enable Command Mode before using that action.");return@post}
             try{
                 val type=str(c,"type")
                 if(type=="message"){

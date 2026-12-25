@@ -1,5 +1,5 @@
-# Current 1.36.2 private voice audition
-See [voice audition and test instructions](../../docs/AIR-1.36.2-VOICE-AUDITION.md). All non-voice features remain as in [1.36.1](../../docs/AIR-1.36.1-RELEASE-CANDIDATE.md). The following is historical architecture documentation; version references below do not specify the current artifact.
+# Current 1.37.0 private Command Mode and speech research
+See [candidate setup and device acceptance](../../docs/AIR-1.37.0-COMMAND-RESEARCH.md). All non-voice features remain as in [1.36.1](../../docs/AIR-1.36.1-RELEASE-CANDIDATE.md). The following is historical architecture documentation; version references below do not specify the current artifact.
 
 # VEYLQON AIR 1.33.5 — standalone Halo candidate
 Separate package `com.veylqon.air` and launcher icon. Health remains `com.novax.health`. Both may be installed side by side, using the team's existing signing secrets. AIR does not install Health's map, exercise recorder, location permission or Llama runtime. Initial build targets ARM64 Android devices supported by Expo 55; tested older/lower-memory device behavior and 32-bit support are not yet established.

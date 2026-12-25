@@ -62,6 +62,7 @@ class AirOwnerVoiceModule(private val ctx: ReactApplicationContext):ReactContext
                             if(action==null){finish("unavailable");return@post}
                             action();return@post
                         }
+                        if(!OwnerVoiceRuntime.setCommandMode(ctx,subject,false)){finish("unavailable");return@post}
                         operation="enrollment"
                         val stamp=epoch.get();val account=subject
                         val work=session?:run{finish("unavailable");return@post}
@@ -151,21 +152,27 @@ class AirOwnerVoiceModule(private val ctx: ReactApplicationContext):ReactContext
     }}
     @ReactMethod fun status(account:String,promise:Promise){
         val valid=validSubject(account)&&subject==account
-        if(!valid){promise.resolve(Arguments.createMap().apply{putBoolean("available",false);putBoolean("enabled",false);putString("status","unavailable")});return}
+        if(!valid){promise.resolve(Arguments.createMap().apply{putBoolean("available",false);putBoolean("enabled",false);putBoolean("commandMode",false);putString("status","unavailable")});return}
         val stamp=epoch.get()
         Thread({
             val s=try{OwnerVoiceRuntime.status(ctx,account){current(account,stamp)}}catch(_:Exception){OwnerVoiceStatus.UNAVAILABLE}
             val enabled=try{OwnerVoiceRuntime.enabled(ctx,account)}catch(_:Exception){true}
+            if(!current(account,stamp)){promise.resolve(Arguments.createMap().apply{
+                putBoolean("available",false);putBoolean("enabled",false);putBoolean("commandMode",false);putString("status","unavailable")
+            });return@Thread}
             promise.resolve(Arguments.createMap().apply{
+                putString("account",account)
                 putBoolean("available",OwnerVoiceRuntime.reviewedModels()!=null)
                 putBoolean("enabled",enabled)
                 putBoolean("packReady",OwnerVoiceRuntime.packReady(ctx))
+                putBoolean("commandMode",s==OwnerVoiceStatus.ENROLLED&&OwnerVoiceRuntime.commandModeActive(ctx,account))
                 putString("status",s.name.lowercase(java.util.Locale.ROOT))
             })
         },"AIR owner status").start()
     }
     @ReactMethod fun selectModelPack(account:String,promise:Promise){ui.post{
         if(!begin(account,"import",promise))return@post
+        if(!OwnerVoiceRuntime.setCommandMode(ctx,account,false)){finish("unavailable");return@post}
         if(OwnerVoiceRuntime.reviewedModels()==null){finish("unavailable");return@post}
         try{visible()!!.startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT)
             .addCategory(Intent.CATEGORY_OPENABLE).setType("application/zip"),importCode)}
@@ -216,6 +223,32 @@ class AirOwnerVoiceModule(private val ctx: ReactApplicationContext):ReactContext
             },"AIR owner check").start()
         }
     }}
+    /** Enter protected control only after the device's own credential screen and
+     * a currently enrolled, enabled account. Exit is always a direct safe disarm. */
+    @ReactMethod fun setCommandMode(account:String,active:Boolean,promise:Promise){ui.post{
+        if(!validSubject(account)||subject!=account||visible()==null||!unlocked()){
+            promise.resolve(Arguments.createMap().apply{putString("status","unavailable")});return@post
+        }
+        if(!active){
+            if(operation.isNotEmpty())cancel()
+            val ok=OwnerVoiceRuntime.setCommandMode(ctx,account,false)
+            promise.resolve(Arguments.createMap().apply{putString("status",if(ok)"saved" else "unavailable")});return@post
+        }
+        requireCredentialChange(account,promise){
+            val stamp=epoch.get()
+            Thread({
+                val ready=OwnerVoiceRuntime.reviewedModels()!=null&&
+                    OwnerVoiceRuntime.enabled(ctx,account)&&
+                    OwnerVoiceRuntime.status(ctx,account){current(account,stamp)}==OwnerVoiceStatus.ENROLLED
+                ui.post{
+                    if(current(account,stamp)){
+                        val saved=ready&&visible()!=null&&unlocked()&&OwnerVoiceRuntime.setCommandMode(ctx,account,true)
+                        finish(if(saved)"saved" else "unavailable")
+                    }
+                }
+            },"AIR command mode check").start()
+        }
+    }}
     @ReactMethod fun captureCommand(account:String,language:String,promise:Promise){ui.post{
         if(!begin(account,"command",promise))return@post
         if(!OwnerVoiceRuntime.enabled(ctx,account)){finish("not_enrolled");return@post}
@@ -231,7 +264,7 @@ class AirOwnerVoiceModule(private val ctx: ReactApplicationContext):ReactContext
         requireCredentialChange(account,promise){
             val stamp=epoch.get()
             Thread({
-                val removed=OwnerVoiceRuntime.session(ctx,account){current(account,stamp)}.revoke()
+                val removed=OwnerVoiceRuntime.setCommandMode(ctx,account,false)&&OwnerVoiceRuntime.session(ctx,account){current(account,stamp)}.revoke()
                 ui.post{if(current(account,stamp))finish(if(removed)"revoked" else "unavailable")}
             },"AIR revoke owner template").start()
         }

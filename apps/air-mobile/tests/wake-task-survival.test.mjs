@@ -23,9 +23,14 @@ test('standalone wake plugin upgrades old manifest and remains private, micropho
   assert.throws(()=>plugin({}),/AIR neural voice missing verified asset voice.onnx/);
   voiceAssets=true;
   plugin({});
+  const voices=before.manifest.application[0].service.filter(s=>s.$['android:name']==='.AirNeuralVoiceService');
+  assert.deepEqual(voices,[{$:{'android:name':'.AirNeuralVoiceService','android:exported':'false','android:process':':airvoice'}}]);
+  plugin({});
+  assert.equal(before.manifest.application[0].service.filter(s=>s.$['android:name']==='.AirNeuralVoiceService').length,1);
   process.env.AIR_NEURAL_VOICE='0';
   plugin({});
   const services=before.manifest.application[0].service;
+  assert.equal(services.some(s=>s.$['android:name']==='.AirNeuralVoiceService'),false);
   const wake=services.filter(s=>s.$['android:name']==='.AirWakeService');
   assert.equal(wake.length,1);
   assert.equal(wake[0].$['android:stopWithTask'],'false');

@@ -67,7 +67,7 @@ test('Crimson HALO palette replaces old green in all standalone views',()=>{
  for(const name of ['App.js','src/air-document-workspace.js','src/air-notifications.js']){
   const text=readFileSync(new URL('../'+name,import.meta.url),'utf8');
   assert.doesNotMatch(text,/#(?:101916|1c2925|34463d|d0e7c7|b9d8b8|304735|17241b|526a58|263129|78977a|8fbf95)/i);
-  assert.match(text,/#F06B80/);
+  assert.match(text,/#BA2C3D/);
  }
 });
 

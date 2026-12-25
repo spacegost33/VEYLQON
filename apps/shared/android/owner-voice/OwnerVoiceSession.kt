@@ -62,7 +62,7 @@ internal class OwnerVoiceSession(
      */
     fun enroll(credential: OwnerEnrollmentCredential, guided: Boolean = false, prompt: (Int) -> Boolean): OwnerVoiceResult {
         val config = models ?: return OwnerVoiceResult.Unavailable
-        if (!busy.compareAndSet(false,true)) return OwnerVoiceResult.Unavailable
+        if (!OwnerVoiceAdmission.permits(appContext) || !busy.compareAndSet(false,true)) return OwnerVoiceResult.Unavailable
         val epoch = generation.lease()
         val until = SystemClock.elapsedRealtime()+120000
         fun cancelled() = generation.cancelled(epoch) || SystemClock.elapsedRealtime() >= until
@@ -120,7 +120,7 @@ internal class OwnerVoiceSession(
     fun verifyCommand(language: String,onReady: () -> Unit = {}): OwnerVoiceResult {
         val config = models ?: return OwnerVoiceResult.Unavailable
         if (language !in listOf("auto","en","kn","hi") || !OwnerVoiceRuntime.packReady(appContext)) return OwnerVoiceResult.Unavailable
-        if (!busy.compareAndSet(false,true)) return OwnerVoiceResult.Unavailable
+        if (!OwnerVoiceAdmission.permits(appContext) || !busy.compareAndSet(false,true)) return OwnerVoiceResult.Unavailable
         val epoch = generation.lease()
         val until = SystemClock.elapsedRealtime()+30000
         fun cancelled() = generation.cancelled(epoch) || SystemClock.elapsedRealtime() >= until

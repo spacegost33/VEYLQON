@@ -1,7 +1,7 @@
 // Standalone AIR's original Crimson HALO palette, including native dialogs
-// and splash. Keep the existing layout and no changes to other products.
+// and splash. Match parent graphite surfaces and AIR crimson; no changes to other products.
 const {withAndroidColors,withAndroidColorsNight,withAndroidStyles}=require('expo/config-plugins');
-const colors={colorPrimary:'#F06B80',colorAccent:'#FFA4B1',splashscreen_background:'#130C12',iconBackground:'#110C11'};
+const colors={colorPrimary:'#BA2C3D',colorAccent:'#FF8992',splashscreen_background:'#151B20',iconBackground:'#151B20'};
 function applyColors(c){
  const r=c.modResults.resources;
  r.color??=[];

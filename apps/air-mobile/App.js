@@ -20,6 +20,7 @@ import AirDocumentWorkspace from './src/air-document-workspace';
 import AirNotifications from './src/air-notifications';
 import {notificationIntent} from './src/air-notification-intent.mjs';
 import OwnerVoiceSettings,{setOwnerVoiceAccount,ownerVoiceModule} from '../health-mobile/src/owner-voice-settings';
+import {COMMAND_MODE_LABEL,COMMAND_MODE_DISCLOSURE,commandModeState,commandActionGate} from './src/command-mode.mjs';
 import {preferenceStorageKey,nonceFromUrl,serviceFromUrl,validNonce,healthReview,spokenText,tacticalActionReply} from './src/standalone-model.mjs';
 import {naturalRequest} from './src/air-natural.mjs';
 import {boundedCloudAnswer,offlineFallback,offlineHelp} from './src/air-offline-model.mjs';
@@ -41,11 +42,63 @@ const inboxMessenger=createVeylqonMessenger({origin,fetcher:streamingFetch});
 const KEY='veylqon-air-local-v1';
 const LOGIN='veylqon-air-login-v1';
 const scopes=[['browser','Web and Maps handoffs','Open an explicitly requested HTTPS website, search words in your browser, or a Maps search. AIR does not read pages, tabs or your location.'],['volume','Media volume','Set your media volume only when you explicitly request a percentage.'],['alarm','Alarms and timers','Create alarms and timers on your phone.'],['launch','Open named apps','Open explicitly requested supported apps and Android settings screens; AIR does not modify settings.'],['media','Music controls','Search by song name in a compatible installed music app, or request play, pause or skip. AIR does not access the music library itself.'],['message','Message drafts','Review exact recipient and text; AIR only opens a composer. You send it.'],['deviceStatus','Read phone status','Read battery charge, media volume, available RAM and internal storage when you ask. No model upload.']];
-const styles=StyleSheet.create({root:{flex:1,backgroundColor:'#130C12'},body:{padding:18,gap:14},title:{color:'#FFF2F5',fontSize:24,fontWeight:'700'},muted:{color:'#D6BEC5',fontSize:13,lineHeight:19},text:{color:'#F6E9ED',fontSize:16,lineHeight:22},panel:{backgroundColor:'#21141C',padding:15,borderRadius:22,gap:10,borderColor:'#57303C',borderWidth:1},button:{borderRadius:14,padding:13,minHeight:44,justifyContent:'center',backgroundColor:'#F06B80'},buttonLabel:{color:'#200B12',fontSize:15,fontWeight:'700',textAlign:'center'},row:{flexDirection:'row',gap:12,alignItems:'center',justifyContent:'space-between'},input:{minHeight:44,backgroundColor:'#2B1923',padding:12,borderRadius:14,borderWidth:1,borderColor:'#A65A6A',color:'#fff',fontSize:16},warning:{color:'#f5d9b5',fontSize:14,lineHeight:20}});
-const Glyph=({symbol,size=19})=><Text accessible={false} style={{color:'#FFA4B1',fontSize:size,fontWeight:'700'}}>{symbol}</Text>;
-const Card=({label,detail,status,icon,onPress,selected=false})=><Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{selected}} onPress={onPress} style={[styles.panel,{flexDirection:'row',alignItems:'center',padding:14,borderColor:selected?'#E9798D':'#57303C',backgroundColor:selected?'#391C29':'#21141C'}]}>
- <View style={{width:42,height:42,borderRadius:13,backgroundColor:'#47212F',alignItems:'center',justifyContent:'center'}}><Glyph symbol={icon}/></View><View style={{flex:1,gap:5}}><Text style={[styles.text,{fontWeight:'700'}]}>{label}</Text><Text style={styles.muted}>{detail}</Text>{!!status&&<Text style={{color:'#FFA4B1',fontSize:11,fontWeight:'700'}}>{status}</Text>}</View><Glyph symbol={selected?'✓':'›'}/></Pressable>;
-const Button=({label,onPress,disabled=false,secondary=false})=><Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={[styles.button,secondary&&{backgroundColor:'#21141C',borderWidth:1,borderColor:'#57303C'},disabled&&{opacity:.55}]}><Text style={[styles.buttonLabel,secondary&&{color:'#FFF2F4'}]}>{label}</Text></Pressable>;
+// Parent VEYLQON neutral surfaces; crimson is reserved for primary actions and live status.
+const AIR_THEME=Object.freeze({bg:'#151B20',card:'#1E272D',line:'#35434B',text:'#F5F7FF',muted:'#A8B5BB',accent:'#FF8992',primary:'#BA2C3D',selected:'#33262B',icon:'#41282E',warning:'#F3C5A2'});
+const styles=StyleSheet.create({
+ root:{flex:1,backgroundColor:AIR_THEME.bg},
+ body:{padding:18,gap:14,paddingBottom:36},
+ header:{paddingHorizontal:18,paddingVertical:12,borderBottomWidth:1,borderColor:AIR_THEME.line,flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:10},
+ brand:{flexDirection:'row',alignItems:'center',gap:10,flexShrink:1},
+ brandMark:{width:42,height:42,borderRadius:13,borderWidth:1,borderColor:AIR_THEME.line,backgroundColor:AIR_THEME.card,alignItems:'center',justifyContent:'center'},
+ brandName:{fontSize:24,letterSpacing:1,fontWeight:'800',color:AIR_THEME.text},
+ brandByline:{fontSize:10,letterSpacing:1.4,fontWeight:'700',color:AIR_THEME.muted},
+ status:{flexShrink:1,borderWidth:1,borderColor:AIR_THEME.line,borderRadius:14,paddingHorizontal:10,paddingVertical:8,flexDirection:'row',alignItems:'center',gap:7},
+ statusDot:{width:8,height:8,borderRadius:4,backgroundColor:AIR_THEME.accent},
+ statusText:{fontSize:10,fontWeight:'800',letterSpacing:.2,color:AIR_THEME.muted,flexShrink:1},
+ title:{color:AIR_THEME.text,fontSize:24,fontWeight:'800',letterSpacing:-.3},
+ heroTitle:{fontSize:30,fontWeight:'800',letterSpacing:-.65,color:AIR_THEME.text},
+ eyebrow:{color:AIR_THEME.accent,fontSize:11,fontWeight:'800',letterSpacing:1.55},
+ muted:{color:AIR_THEME.muted,fontSize:13,lineHeight:19},
+ text:{color:'#E9EDF1',fontSize:16,lineHeight:22},
+ panel:{backgroundColor:AIR_THEME.card,padding:16,borderRadius:20,gap:10,borderColor:AIR_THEME.line,borderWidth:1},
+ hero:{backgroundColor:AIR_THEME.card,borderColor:AIR_THEME.line,borderWidth:1,borderRadius:24,padding:17,alignItems:'center',gap:10},
+ button:{borderRadius:12,paddingVertical:13,paddingHorizontal:15,minHeight:46,justifyContent:'center',backgroundColor:AIR_THEME.primary},
+ buttonLabel:{color:'#FFFFFF',fontSize:15,fontWeight:'700',textAlign:'center'},
+ row:{flexDirection:'row',gap:12,alignItems:'center',justifyContent:'space-between'},
+ input:{minHeight:48,backgroundColor:AIR_THEME.bg,padding:12,borderRadius:12,borderWidth:1,borderColor:'#52616A',color:AIR_THEME.text,fontSize:16},
+ warning:{color:AIR_THEME.warning,fontSize:14,lineHeight:20},
+ nav:{flexDirection:'row',borderTopWidth:1,borderColor:AIR_THEME.line,backgroundColor:AIR_THEME.card,paddingVertical:8,paddingHorizontal:5},
+ navItem:{flex:1,alignItems:'center',minHeight:50,justifyContent:'center',gap:3,padding:4},
+ modeCard:{flexDirection:'row',alignItems:'center',padding:12,borderRadius:15,gap:11,borderWidth:1,borderColor:AIR_THEME.line,backgroundColor:AIR_THEME.bg,minHeight:72},
+ chip:{minHeight:42,paddingHorizontal:12,paddingVertical:10,borderRadius:12,borderWidth:1,borderColor:AIR_THEME.line,justifyContent:'center'}
+});
+const Glyph=({symbol,size=19})=><Text accessible={false} style={{color:AIR_THEME.accent,fontSize:size,fontWeight:'700'}}>{symbol}</Text>;
+const Card=({label,detail,status,icon,onPress,selected=false})=><Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{selected}} onPress={onPress} style={[styles.panel,{flexDirection:'row',alignItems:'center',padding:14,borderColor:selected?AIR_THEME.accent:AIR_THEME.line,backgroundColor:selected?AIR_THEME.selected:AIR_THEME.card}]}>
+ <View style={{width:42,height:42,borderRadius:13,backgroundColor:AIR_THEME.icon,alignItems:'center',justifyContent:'center'}}><Glyph symbol={icon}/></View><View style={{flex:1,gap:5}}><Text style={[styles.text,{fontWeight:'700'}]}>{label}</Text><Text style={styles.muted}>{detail}</Text>{!!status&&<Text style={{color:AIR_THEME.accent,fontSize:10,fontWeight:'800',letterSpacing:.35}}>{status}</Text>}</View><Glyph symbol={selected?'✓':'›'}/></Pressable>;
+const Button=({label,onPress,disabled=false,secondary=false})=><Pressable accessibilityRole="button" accessibilityState={{disabled}} disabled={disabled} onPress={onPress} style={[styles.button,secondary&&{backgroundColor:AIR_THEME.bg,borderWidth:1,borderColor:AIR_THEME.line},disabled&&{opacity:.55}]}><Text style={[styles.buttonLabel,secondary&&{color:AIR_THEME.text}]}>{label}</Text></Pressable>;
+// No platform permissions are granted by this component. The parent owns each mode transition.
+function AirOperatingModes({selected,commandModeInfo,busy,onStandby,onCompanion,onCommand}){
+ const commandActive=commandModeInfo?.active===true;
+ const commandReady=commandModeInfo?.canActivate===true;
+ const commandBadge=commandActive?'ACTIVE':commandReady?'READY':'SETUP REQUIRED';
+ const options=[
+  ['standby','○','Standby','Microphone off; use typed questions if available.',onStandby],
+  ['companion','◉','Companion','Talk with AIR and choose foreground or background wake.',onCompanion],
+  ['command','⌘','Command Mode',commandActive?'Active. Tap to exit Command Mode.':commandReady?'Tap to activate the separately allowed Android actions after the required reviews.':commandModeInfo?.reason||'Set up your owner voice and choose individual Android permissions.',onCommand]
+ ];
+ return <View style={styles.panel}><Text style={styles.eyebrow}>OPERATING MODES</Text>
+  {options.map(([key,icon,label,detail,action])=><Pressable key={key} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{selected:selected===key,disabled:busy}} disabled={busy} onPress={action} style={[styles.modeCard,selected===key&&{backgroundColor:AIR_THEME.selected,borderColor:AIR_THEME.accent},busy&&{opacity:.65}]}>
+    <View style={{height:38,width:38,borderRadius:11,backgroundColor:AIR_THEME.icon,alignItems:'center',justifyContent:'center'}}><Glyph symbol={icon}/></View>
+    <View style={{flex:1,gap:3}}><View style={{flexDirection:'row',alignItems:'center',gap:6,flexWrap:'wrap'}}><Text style={[styles.text,{fontWeight:'700'}]}>{label}</Text>{key==='command'&&<Text style={{color:AIR_THEME.accent,fontSize:10,fontWeight:'800'}}>{commandBadge}</Text>}</View><Text style={styles.muted}>{detail}</Text></View>
+    <Glyph symbol={selected===key?'✓':'›'}/>
+  </Pressable>)}
+  <Text style={styles.muted}>AIR acts only through controls you explicitly allow. Command Mode is not unrestricted screen control.</Text>
+ </View>;
+}
+function AirHeader({status,active=false}){
+ return <View style={styles.header}><View style={styles.brand}><View style={styles.brandMark}><Glyph symbol="◉" size={25}/></View><View><Text style={styles.brandName}>AIR</Text><Text style={styles.brandByline}>VEYLQON</Text></View></View>
+ <View style={styles.status} accessibilityLiveRegion="polite"><View style={[styles.statusDot,!active&&{backgroundColor:AIR_THEME.muted}]}/><Text style={styles.statusText}>{status}</Text></View></View>;
+}
 function UpdateNotice({release,fail,disabled=false}){
  if(!release.update)return null;
  return <View style={styles.panel}>
@@ -72,12 +125,16 @@ function AIR(){
  const [diag,setDiag]=useState({}),[prefs,setPrefs]=useState({}),[mode,setMode]=useState('off'),[settings,setSettings]=useState(false);
  const [local,setLocal]=useState(defaultLocal),[login,setLogin]=useState(null),[loaded,setLoaded]=useState(false),[error,setError]=useState('');
  const account=loaded?activeAccount(origin,login):'', ownerAccount=account;
+ const [ownerStatus,setOwnerStatus]=useState(null),[modeChanging,setModeChanging]=useState(false);
+ const modeChangeLock=useRef(false);
+ const commandModeInfo=commandModeState(account,ownerStatus);
  const localKey=account?preferenceStorageKey(origin,login.user.id):'';
  const [busy,setBusy]=useState(false),[speaking,setSpeaking]=useState(false),[draft,setDraft]=useState(''),[answer,setAnswer]=useState(''),[heard,setHeard]=useState('');
  const [planProgress,setPlanProgress]=useState(null),planVisible=useRef(false);
  const [artifact,setArtifact]=useState(null),[agentState,setAgentState]=useState('not-checked'),[executionResult,setExecutionResult]=useState(null);
  const [assistantStatus,setAssistantStatus]=useState({});
  const [ownerPracticeToken,setOwnerPracticeToken]=useState(null),[username,setUsername]=useState(''),[password,setPassword]=useState('');
+ const [voicePreviewNotice,setVoicePreviewNotice]=useState('');
  const [authBusy,setAuthBusy]=useState(false),[code,setCode]=useState(''),[authNotice,setAuthNotice]=useState('');
  const authLock=useRef(false),cachedSession=useRef(null);
  const autoInstall=useRef(null),recheckAt=useRef(0),[modelPreparation,setModelPreparation]=useState('');
@@ -86,12 +143,13 @@ function AIR(){
  const modelHistory=useRef([]),modelVoiceConversation=useRef(false),lastPhase=useRef('off');
  const mounted=useRef(true),busyRef=useRef(false),context=useRef(null),seen=useRef(new Set()),abort=useRef(null);
  context.current={local,login,loaded,account,localKey};
- useEffect(()=>{if(loaded)setOwnerVoiceAccount(ownerAccount).catch(()=>{});return()=>{if(ownerAccount)ownerVoiceModule?.cancelCapture(ownerAccount).catch(()=>{});}},[ownerAccount,loaded]);
+ useEffect(()=>{setOwnerStatus(null);if(loaded)setOwnerVoiceAccount(ownerAccount).catch(()=>{});return()=>{if(ownerAccount)ownerVoiceModule?.cancelCapture(ownerAccount).catch(()=>{});}},[ownerAccount,loaded]);
  const fail=e=>{if(mounted.current)setError(e?.message||String(e||'AIR could not complete the request'))};
  const refresh=useCallback(async()=>{
   if(!mounted.current||!bridge||!account||context.current.account!==account)return;
   try{const d=await bridge.diagnostics(account);if(mounted.current&&context.current.account===account){setDiag(d);setMode(d.mode||'off');if(['greeting','command','followup'].includes(d.phase))setTab('Session');if(modelVoiceConversation.current&&lastPhase.current!==d.phase&&(d.phase==='wake'||d.phase==='off')){modelHistory.current=[];localModelHistory.current=[];localNumber.current=null;alarmContext.current=null;setPublicReferences(null);setSessionTurns([])};lastPhase.current=d.phase||'off'}}catch(e){fail(e)}
-  try{const p=await phone?.getPermissions();if(mounted.current&&p)setPrefs(p)}catch{}
+  try{const p=await phone?.getPermissions();if(mounted.current&&p&&context.current.account===account)setPrefs(p)}catch{}
+  try{const o=await ownerVoiceModule?.status(account);if(mounted.current&&context.current.account===account)setOwnerStatus(o||null)}catch{if(mounted.current&&context.current.account===account)setOwnerStatus(null)}
   try{if(assistantRole){const v=await assistantRole.getStatus();if(mounted.current)setAssistantStatus(v)}}catch{}
  },[account]);
  const arm=useCallback(async()=>{
@@ -113,6 +171,30 @@ function AIR(){
   if(v===false){context.current.local=next;if(mounted.current)setLocal(next)}
   const key=context.current.localKey;if(!key)throw Error('Invalid account preferences');await saveSecure(key,next);if(context.current.localKey===key){context.current.local=next;if(mounted.current)setLocal(next);}
  }
+ async function changeCommandMode(active){
+  if(!account||busyRef.current||modeChangeLock.current||!ownerVoiceModule||!bridge||AppState.currentState!=='active')return false;
+  modeChangeLock.current=true;setModeChanging(true);
+  const wanted=active===true;
+  let paused=false;
+  try{
+   if(wanted){
+    const current=commandModeState(account,await ownerVoiceModule.status(account));
+    if(!current.canActivate){setError(current.reason);openSettings('Voice');return;}
+    if(!await ask(COMMAND_MODE_LABEL,COMMAND_MODE_DISCLOSURE))return;
+   }
+   if(context.current.account!==account||AppState.currentState!=='active')return;
+   abort.current?.abort();await bridge.stopReply();await bridge.sleepConversation(account);
+   if(await bridge.status()!=='off'){paused=await bridge.suspendWake(account);if(!paused&&wanted)throw Error('Pause the wake microphone before entering Command Mode.')}
+   const result=await ownerVoiceModule.setCommandMode(account,wanted);
+   if(context.current.account!==account)return;
+   const status=await ownerVoiceModule.status(account);
+   if(context.current.account!==account)return;
+   setOwnerStatus(status);
+   if(result?.status!=='saved'||commandModeState(account,status).active!==wanted)throw Error(wanted?'Command Mode could not activate; verify profile and device credential.':'Command Mode could not disarm. Turn wake off and try again.');
+   setError('');return true;
+  }catch(e){fail(e);return false}
+  finally{modeChangeLock.current=false;if(mounted.current)setModeChanging(false);if(paused&&context.current.account===account)await bridge.resumeWake(account).catch(()=>false);await refresh();await arm()}
+ }
  async function wakeMode(next){
   setError('');
   if(!bridge){fail('Native AIR wake engine missing');return false}
@@ -124,7 +206,7 @@ function AIR(){
    }
    if(context.current.account!==account||!context.current.loaded)return false;
    await bridge.setPreference(account,next);
-   if(next==='off'){modelHistory.current=[];localModelHistory.current=[];localNumber.current=null;alarmContext.current=null;setPublicReferences(null);abort.current?.abort();await bridge.stopReply();await bridge.stop()}
+   if(next==='off'){modelHistory.current=[];localModelHistory.current=[];localNumber.current=null;alarmContext.current=null;setPublicReferences(null);abort.current?.abort();await bridge.stopReply();await bridge.stop();if(ownerVoiceModule)await ownerVoiceModule.setCommandMode(account,false).catch(()=>null)}
    await refresh();
    if(next!=='off')await arm();
    return true;
@@ -155,11 +237,13 @@ function AIR(){
   setSpeaking(true);
   try{return await bridge.speakReply(account,spokenText(text),airLanguages[language]||'en-IN')}finally{if(mounted.current)setSpeaking(false)}
  }
- async function run(raw,voiceTurn=false){
-  if(authLock.current||!raw||!account||context.current.account!==account||!context.current.loaded||busyRef.current||!mounted.current||AppState.currentState!=='active')return;
-  if(!voiceTurn){
-   const build=await bridge?.diagnostics(account).catch(()=>null);
-   if(!build||build.ownerTest!==false){setError("OwnerTest accepts only verified spoken commands. Enroll your voice in settings.");return}
+ async function run(raw,voiceTurn=false,verifiedOwner=false){
+  if(authLock.current||modeChangeLock.current||!raw||!account||context.current.account!==account||!context.current.loaded||busyRef.current||!mounted.current||AppState.currentState!=='active')return;
+  const build=await bridge?.diagnostics(account).catch(()=>null);
+  if(!build||build.ownerTest!==false&&(!voiceTurn||verifiedOwner!==true)){
+   setError("OwnerTest accepts only verified spoken commands. Enroll your voice in settings.");
+   if(voiceTurn)await bridge?.completeVoiceTurn(account,false).catch(()=>false);
+   return;
   }
   if(busyRef.current||!mounted.current||context.current.account!==account||!context.current.loaded||AppState.currentState!=='active')return;
   modelVoiceConversation.current=voiceTurn;
@@ -184,6 +268,13 @@ function AIR(){
   const onlineModel=async()=>{await networkReady();return live()&&cloudAvailable({consent:context.current.local.cloud,token:context.current.login?.token,network:routeNetwork,backoff:cloudRetryAt.current})};
   let replyLanguage=detectAirLanguage(raw,context.current.local.language==='en'?'auto':context.current.local.language);
   async function reply(text){if(live()){setAnswer(text);if(!privateNote&&!notificationRequest&&!inboxIntent&&!researchIntent&&localAgentTool(raw))setSessionTurns(old=>[...old,{request:fullRaw,reply:text}].slice(-8));await speech(text,replyLanguage)}}
+  async function protectedAction({speak=true}={}){
+   if(!live())return false;
+   const status=await ownerVoiceModule?.status(account).catch(()=>null);
+   const gate=commandActionGate({account,expectedAccount:context.current.account,status,voiceTurn,verifiedOwner,foreground:live(),ownerTest:build.ownerTest});
+   if(!gate.allowed&&speak&&live())await reply(gate.reason);
+   return live()&&gate.allowed;
+  }
   async function fallback({onlineFailed=false,partial=false}={}){
    if(!live())return;
    const known=offlineHelp(fullRaw,replyLanguage);
@@ -210,6 +301,7 @@ function AIR(){
    }
    if(!live())return;
    if(privateNote){
+    if(!await protectedAction())return;
     // Explicit local note commands never fall through to a cloud/model route.
     setDraft(''); modelHistory.current=[]; localModelHistory.current=[];
     if(privateNote.kind==='invalid'){await reply('Say “remember travel as bring my ticket”, “recall travel” or “show my saved notes”. Do not store passwords or other secrets.');return;}
@@ -232,13 +324,14 @@ function AIR(){
     if(privateNote.kind==='delete'&&!previous){await reply('No note saved with that name.');return;}
     const removing=privateNote.kind==='delete';
     if(!await ask(removing?'Delete local note?':previous?'Replace local note?':'Save local note?',removing?'Delete “'+privateNote.label+'” from this device?':'Name: '+privateNote.label+'\nNote: '+privateNote.value+'\n\nPrivate to your signed-in account on this device. Do not store secrets. No model upload.')){if(live())await reply('Cancelled, sir.');return;}
-    if(!live()||context.current.localKey!==localKey)return;
+    if(!live()||context.current.localKey!==localKey||!await protectedAction())return;
     const next=changeNotes(notes,privateNote,{confirmed:true});
     await saveSecure(key,next);
     if(live())await reply(removing?'Deleted that note, sir.':'Saved that note locally, sir.');
     return;
    }
    if(notificationRequest){
+    if(!await protectedAction())return;
     // Notification text and draft stay local, never enter model planning.
     keepListening=false;setDraft('');
     if(!NativeModules.AirNotifications){await reply('Notification access is not included in this standard AIR build, sir. Open your messaging app to respond.');return;}
@@ -317,10 +410,12 @@ function AIR(){
     keepListening=false;modelHistory.current=[];
     if(proposed.error){planVisible.current=false;await reply(proposed.error);return;}
     const plan=proposed.plan,session=context.current.login,token=session?.token,isSuggestion=plan.source==='model-suggestion';
+    const protectedPlan=plan.steps.some(step=>step.scope!=null);
+    if(protectedPlan&&!await protectedAction()){planVisible.current=false;return;}
     const planOutputAllowed=()=>planVisible.current&&mounted.current&&context.current.loaded&&context.current.account===account&&AppState.currentState==='active'&&context.current.login?.token===token&&activeAccount(origin,context.current.login)===account;
     const planLive=()=>planOutputAllowed()&&!controller.signal.aborted&&(!isSuggestion||(localDraftUsed?context.current.local.offlineModel===true:context.current.local.cloud===true&&context.current.local.agent===true));
     const hasScope=async scope=>{
-     if(!planLive())return false;
+     if(!planLive()||!await protectedAction({speak:false}))return false;
      if(['lifeRead','lifeWrite','health'].includes(scope))return context.current.local[scope]===true&&(scope==='health'||!!token&&await networkReady());
      const enabled=await phone?.getPermissions();
      return planLive()&&enabled?.[scope]===true;
@@ -336,7 +431,7 @@ function AIR(){
      return;
     }
     const perform=async step=>{
-     if(!planLive())throw Object.assign(Error('Cancelled before step'),{notSent:true});
+     if(!planLive()||step.scope!=null&&!await protectedAction({speak:false}))throw Object.assign(Error('Cancelled before step; command mode, owner voice or session changed'),{notSent:true});
      if(step.kind==='time')return {ok:true,detail:airTime(replyLanguage)};
      if(step.kind==='calculation')return {ok:true,detail:step.answer};
      if(step.kind==='task-list'){
@@ -364,6 +459,7 @@ function AIR(){
    // Own-account inbox messaging is a separate explicit command, never a model
    // fallback. Do not retain the draft in conversation history or share it with AI.
    if(inboxIntent){
+    if(!await protectedAction())return;
     keepListening=false;modelHistory.current=[];
     const command=parseVeylqonMessage(fullRaw);
     if(!command){await reply('Sir, say “send VEYLQON message to @username saying” followed by the exact message.');return}
@@ -381,7 +477,7 @@ function AIR(){
       await speech('Sir, I could not uniquely verify the recipient. Please use their exact username.',replyLanguage);
       return;
      }
-     if(!await confirmInboxMessage(prepared.draft)||!live()){if(live())await reply('Cancelled, sir.');return}
+     if(!await confirmInboxMessage(prepared.draft)||!live()||!await protectedAction({speak:false})){if(live())await reply('Cancelled, sir.');return}
      const latest=context.current.login;
      const latestAllowed=!!latest?.user?.id&&context.current.local.veylqonMessageUser===latest.user.id;
      setAnswer('Sending this message once…');
@@ -398,14 +494,16 @@ function AIR(){
    }
    const namedHealth=healthReview(raw);
    if(namedHealth){
+    if(!await protectedAction())return;
     keepListening=false;
     if(!context.current.local.health){await reply('Sir, allow the Health connection in permissions first.');return}
     if(namedHealth.review&&!await ask('Health review',namedHealth.label+'? Health will still ask you to review the requested action.')){await reply('Cancelled, sir.');return}
-    if(live()&&context.current.local.health){await bridge.openHealthReview(namedHealth.review);if(live())setAnswer('Opening VEYLQON Health for review.')}
+    if(live()&&context.current.local.health&&await protectedAction()){await bridge.openHealthReview(namedHealth.review);if(live())setAnswer('Opening VEYLQON Health for review.')}
     return;
    }
    const command=resolveAlarmFollowUp(fullRaw,priorAlarm,{account})||parsePhoneCommand(raw);
    if(command){
+    if(!await protectedAction())return;
     let action=command;
     if(command.type==='clarify'&&command.scope==='alarm')alarmContext.current=pendingAlarm(raw,{account});
     // Phone controls module validates all permissions, inputs and destination.
@@ -420,13 +518,14 @@ function AIR(){
       }
       const preview=phoneCommandPreview(action);
       if(!await ask(preview.title,preview.detail)) {await reply('Cancelled, sir.');return}
-      if(!live())return;
+      if(!live()||!await protectedAction())return;
       await reply(tacticalActionReply(await executePhoneCommand(phone,action,{confirmed:true,expectedAccount:account})));
     }else await reply(tacticalActionReply(await executePhoneCommand(phone,action,{confirmed:false,expectedAccount:account})));
     return;
    }
    const statusKind=deviceStatusRequest(fullRaw);
    if(statusKind){
+    if(!await protectedAction())return;
     try{
      const value=await readDeviceStatus(phone,statusKind,account);
      if(live())await reply(value);
@@ -444,6 +543,7 @@ function AIR(){
    }
    const task=lifeTaskCommand(raw);
    if(task){
+    if(!await protectedAction())return;
     // Direct user request only, not generated text. A task draft is never sent
     // to the model. Task actions use their own account-scoped permissions.
     const taskToken=context.current.login?.token;
@@ -462,7 +562,7 @@ function AIR(){
     keepListening=false;
     if(!context.current.local.lifeWrite||!taskToken||!await networkReady()){await reply('Sir, enable the separate Life OS task creation permission in settings first.');return}
     if(!await ask('Create Life OS task?','Title: '+task.title+'\nPriority: Medium\nStatus: Planned\nNo due date.')){if(live())await reply('Cancelled, sir.');return}
-    if(!live()||!context.current.local.lifeWrite||context.current.login?.token!==taskToken)return;
+    if(!live()||!context.current.local.lifeWrite||context.current.login?.token!==taskToken||!await protectedAction())return;
     try{const created=await createReviewedLifeTask({origin,token:taskToken,title:task.title,confirmed:true,fetcher:streamingFetch,signal:controller.signal});if(live())await reply('Task created, sir: '+created.title)}
     catch(e){if(live())await reply(e.notSent?'Task not created, sir.':'The task status is uncertain. Check Life OS before retrying, sir.')}
     return;
@@ -549,7 +649,7 @@ function AIR(){
   if(!context.current?.loaded){pending.current=nonce;return}
   // Deduplicate the native event and the deep link. Native consumes once.
   seen.current.add(nonce);if(seen.current.size>40)seen.current.delete(seen.current.values().next().value);
-  try{const data=await bridge.consumeHandoff(account,nonce);if(typeof data?.transcript==='string'&&data.transcript.trim())await runRef.current(data.transcript,true);else if(data){setSettings(true);await bridge.resumeWake(account);await refresh()}}catch(e){fail(e)}
+  try{const data=await bridge.consumeHandoff(account,nonce);if(typeof data?.transcript==='string'&&data.transcript.trim())await runRef.current(data.transcript,true,data.verifiedOwner===true);else if(data){setSettings(true);await bridge.resumeWake(account);await refresh()}}catch(e){fail(e)}
  }
  const pending=useRef(null),consumeRef=useRef(consume);consumeRef.current=consume;
  async function activateSession(session){
@@ -676,7 +776,7 @@ function AIR(){
  async function stopForAccountSwitch(){
   // Fail closed before clearing UI or starting an authentication network request.
   const previous=context.current.account;
-  setPlanProgress(null);planVisible.current=false;cloudRetryAt.current=0;recheckAt.current=0;setOwnerPracticeToken(null);autoInstall.current?.abort();setModelPreparation('');setOfflineMode(null);
+  setPlanProgress(null);planVisible.current=false;cloudRetryAt.current=0;recheckAt.current=0;setOwnerPracticeToken(null);setOwnerStatus(null);autoInstall.current?.abort();setModelPreparation('');setOfflineMode(null);
   context.current.loaded=false;context.current.account='';setLoaded(false);abort.current?.abort();
   await bridge?.setAuthenticatedAccount('',0);
   await setOwnerVoiceAccount('');
@@ -726,14 +826,14 @@ function AIR(){
  }
  if(!loaded||!account)return <SafeAreaView style={styles.root}>
   <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.body,{flexGrow:1,justifyContent:'center'}]}>
-   <View style={{alignItems:'center',gap:8}}><Silk phase="rest"/><Text style={styles.title}>VEYLQON AIR</Text><Text style={[styles.muted,{textAlign:'center'}]}>Your personal AI assistant. One VEYLQON account.</Text></View>
+   <View style={[styles.hero,{paddingVertical:24}]}><Text style={styles.eyebrow}>VEYLQON INTELLIGENCE</Text><Silk phase="rest" size={172}/><Text style={[styles.heroTitle,{textAlign:'center'}]}>AIR</Text><Text style={[styles.text,{textAlign:'center'}]}>Your day. Your device. Your assistant.</Text><Text style={[styles.muted,{textAlign:'center'}]}>Connect with your VEYLQON account to start.</Text></View>
    <UpdateNotice release={release} fail={fail} disabled={authBusy}/>
    {offlineMode?<OfflineTextPanel styles={styles} Button={Button} language={offlineMode.language} modelEnabled={offlineMode.modelEnabled} onReconnect={restoreSession} onExit={()=>setOfflineMode(null)}/>:<>
    <View style={styles.panel}>
-   {!loaded?<Text style={styles.text}>Checking your account…</Text>:login?.token&&login.user?.emailRequired&&!login.user?.emailVerified?<><Text style={styles.title}>Verify your email</Text><Text style={styles.muted}>Check {login.user.email} for your verification code. AIR stays off until verification is complete.</Text><Button label="Send verification code" disabled={authBusy} onPress={()=>verifyEmail(true)}/><TextInput style={styles.input} placeholder="6-digit code" placeholderTextColor="#BB8D96" keyboardType="number-pad" maxLength={6} value={code} onChangeText={setCode}/><Button label="Verify and continue" disabled={authBusy||!/^\d{6}$/.test(code)} onPress={()=>verifyEmail(false)}/><Button label="Use another account" disabled={authBusy} onPress={signOut}/></>:<>
+   {!loaded?<Text style={styles.text}>Checking your account…</Text>:login?.token&&login.user?.emailRequired&&!login.user?.emailVerified?<><Text style={styles.title}>Verify your email</Text><Text style={styles.muted}>Check {login.user.email} for your verification code. AIR stays off until verification is complete.</Text><Button label="Send verification code" disabled={authBusy} onPress={()=>verifyEmail(true)}/><TextInput style={styles.input} placeholder="6-digit code" placeholderTextColor="#9BAAB2" keyboardType="number-pad" maxLength={6} value={code} onChangeText={setCode}/><Button label="Verify and continue" disabled={authBusy||!/^\d{6}$/.test(code)} onPress={()=>verifyEmail(false)}/><Button label="Use another account" disabled={authBusy} onPress={signOut}/></>:<>
     <Text style={styles.title}>Sign in</Text><Text style={styles.muted}>Sign in to your existing VEYLQON account to enable AIR. No microphone or floating assistant is active while signed out.</Text>
-    <TextInput accessibilityLabel="Email or username" style={styles.input} autoCapitalize="none" autoCorrect={false} placeholder="Email or username" placeholderTextColor="#BB8D96" autoComplete="username" value={username} onChangeText={setUsername} editable={!authBusy}/>
-    <TextInput accessibilityLabel="Password" style={styles.input} secureTextEntry placeholder="Password" placeholderTextColor="#BB8D96" autoComplete="current-password" value={password} onChangeText={setPassword} editable={!authBusy} onSubmitEditing={()=>{if(username.trim()&&password)signIn()}}/>
+    <TextInput accessibilityLabel="Email or username" style={styles.input} autoCapitalize="none" autoCorrect={false} placeholder="Email or username" placeholderTextColor="#9BAAB2" autoComplete="username" value={username} onChangeText={setUsername} editable={!authBusy}/>
+    <TextInput accessibilityLabel="Password" style={styles.input} secureTextEntry placeholder="Password" placeholderTextColor="#9BAAB2" autoComplete="current-password" value={password} onChangeText={setPassword} editable={!authBusy} onSubmitEditing={()=>{if(username.trim()&&password)signIn()}}/>
     <Button label={authBusy?'Signing in…':'Sign in to AIR'} disabled={authBusy||!username.trim()||!password} onPress={signIn}/>
     {!!cachedSession.current&&<Button label="Retry saved session" disabled={authBusy} onPress={restoreSession}/>}
     <Pressable accessibilityRole="link" onPress={()=>Linking.openURL('https://veylqon.pages.dev/').catch(fail)}><Text style={[styles.muted,{textAlign:'center',textDecorationLine:'underline'}]}>Create an account or recover your password on VEYLQON</Text></Pressable>
@@ -750,23 +850,37 @@ function AIR(){
  const openSection=async section=>{if(settingsSection==='Voice'&&ownerAccount)await ownerVoiceModule?.cancelCapture(ownerAccount).catch(()=>{});setSettingsSection(section)};
  const ready=diag.assets&&diag.microphone&&diag.notifications&&mode!=='off'&&diag.phase==='wake';
  const phase=speaking?'speaking':busy?'thinking':diag.phase==='command'||diag.phase==='release'||diag.phase==='followup'?'listening':diag.phase==='greeting'||diag.phase==='reply'?'speaking':'rest';
+ // COMMAND_MODE_INTEGRATION: transitions and owner verification belong to the runtime, not the view.
+ const operatingMode=mode==='off'?'standby':commandModeInfo.active?'command':'companion';
+ const openCommandMode=async()=>{
+  if(commandModeInfo.active){await changeCommandMode(false);return}
+  if(!commandModeInfo.canActivate){openSettings('Voice');return}
+  if(mode==='off'&&!await wakeMode('in_app'))return;
+  await changeCommandMode(true);
+ };
+ const openCompanionMode=async()=>{
+  if(commandModeInfo.active&&!await changeCommandMode(false))return;
+  if(mode==='off')await wakeMode('in_app');
+  else openSettings('Permissions');
+ };
+ const openStandbyMode=async()=>{if(commandModeInfo.active)await changeCommandMode(false);await wakeMode('off')};
+ const headerStatus=mode==='off'?'VOICE OFF':phase==='listening'?'LISTENING':phase==='thinking'?'WORKING':phase==='speaking'?'RESPONDING':ready?'LOCAL READY':'CHECK WAKE';
  return <SafeAreaView style={styles.root}>
- <View style={[styles.row,{paddingHorizontal:20,paddingTop:12}]}><Text style={{color:'#FFA4B1',fontWeight:'700',fontSize:13}}>VEYLQON / AIR</Text><Text style={styles.muted}>{ready?'● LOCAL READY':phase==='listening'?'● LISTENING':mode==='off'?'VOICE OFF':'VOICE / CHECK'}</Text></View>
+ <AirHeader status={headerStatus} active={mode!=='off'&&(ready||phase!=='rest')}/>
  <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
   {login?.deviceOnly&&<View style={styles.panel}><Text style={styles.text}>Device-only AIR</Text><Text style={styles.muted}>Recently verified local session. Wake and permitted device actions remain available; online account data stays disabled until reverified.</Text></View>}
-  {local.setupComplete&&!local.autoPrepare&&!local.cloud&&<Card label="Enable automatic intelligence" icon="✧" detail="Set up cloud answers and automatic Wi-Fi model preparation once." onPress={()=>enableAutomaticIntelligence().catch(fail)}/>}
   {!!modelPreparation&&<View style={styles.panel}><Text accessibilityLiveRegion="polite" style={styles.muted}>{modelPreparation}</Text>{local.autoPrepare&&!modelPreparation.startsWith('Offline model present')&&modelPreparation!=='Offline model ready.'&&<Button secondary label="Cancel automatic preparation" onPress={()=>cancelAutomaticModel().catch(fail)}/>}</View>}
   {!local.setupComplete?<View style={{gap:16,paddingTop:8}}>
-   <Text style={{color:'#FFA4B1',fontSize:11,fontWeight:'700'}}>STEP {setupStep} OF 3 · {setupStep===1?'WAKE MODE':setupStep===2?'OPTIONAL VOICE PROFILE':'READY'}</Text>
-   <Text style={[styles.title,{fontSize:29}]}>{setupStep===1?'Meet your assistant.':setupStep===2?'Make AIR yours.':'You are ready.'}</Text>
-   <Text style={styles.muted}>{setupStep===1?'A little more help, with a little less effort.':setupStep===2?'A private voice profile, when available.':'Make AIR work the way you want.'}</Text>
-   <View style={{alignItems:'center',paddingVertical:8}}><Silk phase="listening" size={205}/></View>
-   {setupStep===1?<><Card label="Inside AIR only" icon="◉" detail="Respond while this app is open." selected={setupMode==='in_app'} onPress={()=>setSetupMode('in_app')}/><Card label="Background wake" icon="▣" detail="Wake while using other apps, including after swiping AIR from Recent apps when Android permits; visible microphone notification." selected={setupMode==='background'} onPress={()=>setSetupMode('background')}/><Card label="Not now" icon="○" detail="Use typed commands; enable voice later." selected={setupMode==='off'} onPress={()=>setSetupMode('off')}/><Button label="Continue" onPress={async()=>{if(setupMode==='off'||await wakeMode(setupMode))setSetupStep(2)}}/><Text style={styles.muted}>Android asks for microphone access only when you choose voice.</Text></>:setupStep===2?<><Card label="Learn from my first commands" detail="Four consented practice commands, no actions run during enrollment. Local owner filter is experimental and requires a configured OwnerTest build." icon="◈" status={diag.ownerTest?'OWNERTEST':'STANDARD RELEASE · OPTIONAL'} onPress={()=>{setOwnerPracticeToken(Date.now());openSettings("Voice")}}/><Button label="Continue without profile" onPress={()=>setSetupStep(3)}/><Button label="Back" secondary onPress={()=>setSetupStep(1)}/></>:<><View style={styles.panel}><Text style={styles.text}>Response language</Text><View style={styles.row}>{[['en','English'],['kn','Kannada'],['hi','Hindi']].map(([k,l])=><Button key={k} secondary={local.language!==k} label={l} onPress={()=>chooseLanguage(k)}/>)}</View></View>{mode==='background'&&<Card label={diag.overlay?'Floating AIR enabled':'Enable floating AIR'} icon="▣" detail="Optional, uses Android display-over-apps. Halo is hidden while asleep." onPress={overlay}/>}<Card label="Automatic intelligence" icon="✧" detail="Cloud reasoning when connected, optional on-device model when offline. One-time approval and Wi-Fi preparation." status="491 MB OPTIONAL MODEL" onPress={()=>enableAutomaticIntelligence().catch(fail)}/><Button label="Finish setup" onPress={async()=>{try{if(!context.current.local.autoPrepare)await enableAutomaticIntelligence();setTab('AIR');await setLocalField('setupComplete',true)}catch(e){fail(e)}}}/><Button label="Back" secondary onPress={()=>setSetupStep(2)}/></>}
+   <View style={{flexDirection:'row',gap:6}}>{[1,2,3].map(step=><View key={step} accessibilityElementsHidden style={{height:4,borderRadius:2,flex:1,backgroundColor:step<=setupStep?AIR_THEME.accent:AIR_THEME.line}}/>)}</View>
+   <Text style={styles.eyebrow}>STEP {setupStep} OF 3 · {setupStep===1?'WAKE MODE':setupStep===2?'OPTIONAL VOICE PROFILE':'READY'}</Text>
+   <View style={styles.hero}><Silk phase="rest" size={170}/><Text style={[styles.heroTitle,{textAlign:'center'}]}>{setupStep===1?'Meet your assistant.':setupStep===2?'Make AIR yours.':'You are ready.'}</Text>
+   <Text style={[styles.muted,{textAlign:'center'}]}>{setupStep===1?'Choose when AIR should listen.':setupStep===2?'Set up a private voice profile, when available.':'Choose a language and intelligence options.'}</Text></View>
+   {setupStep===1?<><Card label="Inside AIR only" icon="◉" detail="Respond while this app is open." selected={setupMode==='in_app'} onPress={()=>setSetupMode('in_app')}/><Card label="Background wake" icon="▣" detail="Wake while using other apps, including after swiping AIR from Recent apps when Android permits; visible microphone notification." selected={setupMode==='background'} onPress={()=>setSetupMode('background')}/><Card label="Not now" icon="○" detail={diag.ownerTest?'Voice setup is required for commands in this private research build.':'Use typed commands; enable voice later.'} selected={setupMode==='off'} onPress={()=>setSetupMode('off')}/><Button label="Continue" onPress={async()=>{if(setupMode==='off'||await wakeMode(setupMode))setSetupStep(2)}}/><Text style={styles.muted}>Android asks for microphone access only when you choose voice.</Text></>:setupStep===2?<><Card label="Learn from my first commands" detail="Four consented practice commands, no actions run during enrollment. Local owner filter is experimental and requires a configured OwnerTest build." icon="◈" status={diag.ownerTest?'REQUIRED FOR SPOKEN COMMANDS':'STANDARD RELEASE · OPTIONAL'} onPress={()=>{setOwnerPracticeToken(Date.now());openSettings("Voice")}}/><Button label="Continue without profile" onPress={()=>setSetupStep(3)}/><Button label="Back" secondary onPress={()=>setSetupStep(1)}/></>:<><View style={styles.panel}><Text style={styles.text}>Response language</Text><View style={[styles.row,{flexWrap:'wrap'}]}>{[['en','English'],['kn','Kannada'],['hi','Hindi']].map(([k,l])=><Button key={k} secondary={local.language!==k} label={l} onPress={()=>chooseLanguage(k)}/>)}</View></View>{mode==='background'&&<Card label={diag.overlay?'Floating AIR enabled':'Enable floating AIR'} icon="▣" detail="Optional, uses Android display-over-apps. Halo is hidden while asleep." onPress={overlay}/>}<Card label="Automatic intelligence" icon="✧" detail="Cloud reasoning when connected, optional on-device model when offline. One-time approval and Wi-Fi preparation." status="491 MB OPTIONAL MODEL" onPress={()=>enableAutomaticIntelligence().catch(fail)}/><Button label="Finish setup" onPress={async()=>{try{if(!context.current.local.autoPrepare)await enableAutomaticIntelligence();setTab('AIR');await setLocalField('setupComplete',true)}catch(e){fail(e)}}}/><Button label="Back" secondary onPress={()=>setSetupStep(2)}/></>}
    {!!error&&<Text accessibilityLiveRegion="polite" style={styles.warning}>{error}</Text>}
   </View>:<View style={{gap:14}}>
   {tab==='Tools'?<>
-   <Text style={[styles.title,{fontSize:29}]}>AIR can help.</Text><Text style={styles.muted}>Choose which abilities you want. Nothing broad is granted automatically.</Text>
-   <Text style={styles.muted}>LOCAL & DEVICE</Text>
+   <Text style={styles.eyebrow}>VEYLQON CAPABILITIES</Text><Text style={styles.heroTitle}>Your tools.</Text><Text style={styles.muted}>Choose which abilities you want. Nothing broad is granted automatically.</Text>
+   <Text style={styles.eyebrow}>LOCAL & DEVICE</Text>
    <Card label="Everyday answers" detail="Time, dates, percentages, temperature and unit conversions; follow up on your last numeric calculation" icon="✧" status="ALWAYS READY" onPress={()=>{setTab('Session');setTyped(true)}}/>
    <Card label="Private notes and briefing" detail="Remember a named note on this device, recall it later, or ask for a briefing. Never sent to the model." icon="◈" status="ON DEVICE" onPress={()=>{setTab('Session');setTyped(true);if(!diag.ownerTest)setDraft('Show my saved notes')}}/>
    <Card label="Public encyclopedia lookup" detail="Ask “research a topic” · exact-query review; sources from Wikipedia only" icon="◉" status="OPTIONAL ONLINE LOOKUP" onPress={()=>{setTab('Session');setTyped(true);if(!diag.ownerTest)setDraft('Research the water cycle')}}/>
@@ -779,38 +893,41 @@ function AIR(){
    <Card label="Health" detail="Open reviewed workout requests" icon="♡" status={local.health?'CONNECTED':'OFF'} onPress={()=>openSettings('Permissions')}/>
    <AirDocumentWorkspace key={account} account={account} disabled={busy||speaking||diag.ownerTest!==false} suggestedDraft={artifact} modelAccess={local.cloud&&local.agent&&login?.token?{origin,token:login.token,language:local.language,execution:local.pythonExecution,fetcher:streamingFetch}:null}/>
    <Card label="Offline answers" detail="Built-in local skills plus an optional 491 MB language model" icon="✧" status="ON-DEVICE" onPress={()=>openSettings('Tools')}/>
-   <Text style={styles.muted}>WORK & REASONING</Text>
+   <Text style={styles.eyebrow}>WORK & REASONING</Text>
    <Card label="AIR Agent" detail="Complex questions, code drafts and reviewed isolated Python runs" icon="⌘" status={agentState==='configured'?'CONFIGURED · RUNTIME NOT TESTED':'REQUIRES CONFIGURED MODEL/HOST'} onPress={()=>openSettings('Tools')}/>
-  </>:<View style={{alignItems:'center',gap:8,paddingTop:14}}>
-   <Pressable accessibilityRole="button" accessibilityLabel="Halo, open AIR or manage wake" disabled={busy} onPress={async()=>{if(mode==='off')openSettings('Permissions');else if(!await bridge?.requestTurn(account)){openSettings('Permissions');setError('Wake microphone is not ready. Check diagnostics.')}}}><Silk phase={phase} size={tab==='AIR'?244:142}/></Pressable>
-   {sourceService&&<View style={styles.panel}><Text style={styles.text}>Opened from {{health:'Health',life:'Life OS',learn:'Learn',shop:'Shop'}[sourceService]}</Text><Text style={styles.muted}>AIR uses its own signed-in account. No credentials, private records or commands have been transferred. Ask AIR what you need.</Text><Button secondary label="Dismiss" onPress={()=>setSourceService(null)}/></View>}<Text style={[styles.title,{fontSize:tab==='AIR'?30:24}]}>{phase==="rest"?"Standing by, sir.":phase==="listening"?"Listening…":phase==="thinking"?"Working, sir.":"Speaking…"}</Text>
+  </>:<View style={[styles.hero,tab==='Session'&&{padding:13}]}>
+   <Text style={styles.eyebrow}>{tab==='AIR'?'PERSONAL INTELLIGENCE':'LIVE CONVERSATION'}</Text>
+   <Pressable accessibilityRole="button" accessibilityLabel="Halo, open AIR or manage wake" disabled={busy} onPress={async()=>{if(mode==='off')openSettings('Permissions');else if(!await bridge?.requestTurn(account)){openSettings('Permissions');setError('Wake microphone is not ready. Check diagnostics.')}}}><Silk phase={phase} size={tab==='AIR'?212:112}/></Pressable>
+   {sourceService&&<View style={styles.panel}><Text style={styles.text}>Opened from {{health:'Health',life:'Life OS',learn:'Learn',shop:'Shop'}[sourceService]}</Text><Text style={styles.muted}>AIR uses its own signed-in account. No credentials, private records or commands have been transferred. Ask AIR what you need.</Text><Button secondary label="Dismiss" onPress={()=>setSourceService(null)}/></View>}<Text accessibilityLiveRegion="polite" style={[tab==='AIR'?styles.heroTitle:styles.title,{textAlign:'center'}]}>{phase==="rest"?"Standing by, sir.":phase==="listening"?"Listening…":phase==="thinking"?"Working, sir.":"Speaking…"}</Text>
    <Text style={[styles.muted,{textAlign:"center"}]}>{mode==='off'?'Wake disabled – configure in settings':ready?'Say “Hey AIR”':diag.phase==='followup'?'Ask again without the wake phrase':diag.phase==='command'?'Listening – speak now':busy?'Processing your request':diag.phase==='greeting'?'Standing by, sir…':'Wake engine: '+(diag.phase||'off')}</Text>
    {mode!=='off'&&diag.phase!=='wake'&&<Button secondary label="Go to sleep" onPress={()=>{modelHistory.current=[];localModelHistory.current=[];localNumber.current=null;alarmContext.current=null;setPublicReferences(null);setSessionTurns([]);setHeard('');setAnswer('');setPlanProgress(null);planVisible.current=false;abort.current?.abort();bridge?.stopReply().catch(()=>{});bridge?.sleepConversation(account).catch(()=>{})}}/>}
   </View>}
   <UpdateNotice release={release} fail={fail} disabled={busy||speaking}/>
   {tab==="AIR"&&<>
+   <AirOperatingModes selected={operatingMode} commandModeInfo={commandModeInfo} busy={busy||speaking||modeChanging} onStandby={openStandbyMode} onCompanion={openCompanionMode} onCommand={openCommandMode}/>
+   {local.setupComplete&&!local.autoPrepare&&!local.cloud&&<Card label="Enable automatic intelligence" icon="✧" detail="Set up cloud answers and automatic Wi-Fi model preparation once." onPress={()=>enableAutomaticIntelligence().catch(fail)}/>}
    <Card label={ready?'Wake monitoring is ready':'Wake settings'} detail={ready?'Local detection · microphone on':diag.issue||'Choose an appropriate wake mode and grant Android permissions.'} status={ready?mode==='background'?'BACKGROUND WAKE':'IN-APP WAKE':'CHECK DIAGNOSTICS'} icon="◉" onPress={()=>openSettings('Permissions')}/>
-   <Text style={styles.muted}>TRY ASKING</Text>
-   <View style={{flexDirection:'row',gap:8}}>{[['Set a timer','◷','set a timer for 5 minutes'],['Calculate','×','calculate 25*8'],['Plan my day','▤','show my Life OS tasks']].map(([label,icon,phrase])=><Pressable accessibilityRole="button" key={label} onPress={()=>{setTab('Session');setTyped(true);if(!diag.ownerTest)setDraft(phrase)}} style={[styles.panel,{flex:1,padding:10}]}><Glyph symbol={icon}/><Text style={{color:'#FFF2F4',fontWeight:'700',fontSize:11}}>{label}</Text></Pressable>)}</View>
+   <Text style={styles.eyebrow}>TRY ASKING</Text>
+   <View style={{flexDirection:'row',gap:8}}>{[['Set a timer','◷','set a timer for 5 minutes'],['Calculate','×','calculate 25*8'],['Plan my day','▤','show my Life OS tasks']].map(([label,icon,phrase])=><Pressable accessibilityRole="button" key={label} onPress={()=>{setTab('Session');setTyped(true);if(!diag.ownerTest)setDraft(phrase)}} style={[styles.panel,{flex:1,padding:10}]}><Glyph symbol={icon}/><Text style={{color:AIR_THEME.text,fontWeight:'700',fontSize:13,flexShrink:1}}>{label}</Text></Pressable>)}</View>
    <Button secondary label="Permissions and settings" onPress={()=>openSettings('Permissions')}/>
    <Button secondary label="Open conversation" onPress={()=>setTab('Session')}/>
   </>}
-  {tab==='Session'&&<><View style={[styles.panel,{padding:12,backgroundColor:'#391C29'}]}><Text style={{color:'#FFA4B1',fontWeight:'700'}}>{phase==='listening'?'● Voice session active':phase==='thinking'||phase==='speaking'?'● AIR is responding':'○ Ready for a new question'}</Text><Text style={styles.muted}>Ask another question after AIR finishes speaking. Say “go to sleep” to return to wake-only listening.</Text></View>
-   <Text style={styles.muted}>THIS SESSION · NOT SAVED</Text>
-   {sessionTurns.map((turn,i)=><View key={i} style={{gap:7}}><View style={[styles.panel,{alignSelf:'flex-end',maxWidth:'92%',backgroundColor:'#532431'}]}><Text style={styles.muted}>YOU</Text><Text style={styles.text}>{turn.request}</Text></View><View style={[styles.panel,{alignSelf:'flex-start',maxWidth:'92%'}]}><Text style={styles.muted}>AIR</Text><Text style={styles.text}>{turn.reply}</Text></View></View>)}
-   {!!heard&&!sessionTurns.some((t,i)=>i===sessionTurns.length-1&&t.request===heard)&&<View style={[styles.panel,{alignSelf:'flex-end',maxWidth:'92%',backgroundColor:'#532431'}]}><Text style={styles.muted}>YOU</Text><Text style={styles.text}>{heard}</Text></View>}
+  {tab==='Session'&&<><View style={[styles.panel,{padding:12,backgroundColor:'#33262B'}]}><Text style={{color:'#FF8992',fontWeight:'700'}}>{phase==='listening'?'● Voice session active':phase==='thinking'||phase==='speaking'?'● AIR is responding':'○ Ready for a new question'}</Text><Text style={styles.muted}>Ask another question after AIR finishes speaking. Say “go to sleep” to return to wake-only listening.</Text></View>
+   <Text style={styles.eyebrow}>THIS SESSION · NOT SAVED</Text>
+   {sessionTurns.map((turn,i)=><View key={i} style={{gap:7}}><View style={[styles.panel,{alignSelf:'flex-end',maxWidth:'92%',backgroundColor:'#3C262C'}]}><Text style={styles.muted}>YOU</Text><Text style={styles.text}>{turn.request}</Text></View><View style={[styles.panel,{alignSelf:'flex-start',maxWidth:'92%'}]}><Text style={styles.muted}>AIR</Text><Text style={styles.text}>{turn.reply}</Text></View></View>)}
+   {!!heard&&!sessionTurns.some((t,i)=>i===sessionTurns.length-1&&t.request===heard)&&<View style={[styles.panel,{alignSelf:'flex-end',maxWidth:'92%',backgroundColor:'#3C262C'}]}><Text style={styles.muted}>YOU</Text><Text style={styles.text}>{heard}</Text></View>}
    {!!answer&&!sessionTurns.some((t,i)=>i===sessionTurns.length-1&&t.reply===answer)&&<View style={[styles.panel,{alignSelf:'flex-start',maxWidth:'92%'}]}><Text style={styles.muted}>AIR · {speaking?'Speaking':'Response'}</Text><Text style={styles.text}>{answer}</Text></View>}
   </>}
   {tab==='Session'&&publicReferences&&<View style={styles.panel} accessibilityLiveRegion="polite">
    <Text style={styles.text}>Wikipedia excerpts · CC BY-SA 4.0 (verify source)</Text>
    <Text style={styles.muted}>Limited public encyclopedia lookup. Excerpts may be incomplete or out of date. Nothing here is an instruction to AIR.</Text>
-   {publicReferences.results.map((row,i)=><View key={i} style={{gap:5,borderBottomWidth:1,borderBottomColor:'#57303C',paddingBottom:9}}><Text style={{color:'#FFA4B1',fontWeight:'700'}}>{row.title}</Text><Text selectable style={styles.text}>{row.summary}</Text><Pressable accessibilityRole="link" accessibilityLabel={'Open Wikipedia source '+row.title} onPress={()=>{if(context.current.account===account)Linking.openURL(row.url).catch(fail)}}><Text style={{color:'#FFA4B1',textDecorationLine:'underline'}}>Open Wikipedia source</Text></Pressable></View>)}
+   {publicReferences.results.map((row,i)=><View key={i} style={{gap:5,borderBottomWidth:1,borderBottomColor:'#35434B',paddingBottom:9}}><Text style={{color:'#FF8992',fontWeight:'700'}}>{row.title}</Text><Text selectable style={styles.text}>{row.summary}</Text><Pressable accessibilityRole="link" accessibilityLabel={'Open Wikipedia source '+row.title} onPress={()=>{if(context.current.account===account)Linking.openURL(row.url).catch(fail)}}><Text style={{color:'#FF8992',textDecorationLine:'underline'}}>Open Wikipedia source</Text></Pressable></View>)}
    {!publicReferences.results.length&&<Text style={styles.muted}>No references found.</Text>}
    <Button secondary label="Clear public references" onPress={()=>setPublicReferences(null)}/>
   </View>}
   {tab==='Session'&&planProgress&&<View style={styles.panel} accessibilityLiveRegion="polite">
    <Text style={styles.text}>Reviewed workflow · {planProgress.source} · {planProgress.status}</Text>
-   {planProgress.entries.map((step,i)=><View key={i} style={{gap:4,borderBottomWidth:1,borderBottomColor:'#57303C',paddingBottom:9}}><Text style={{color:'#FFA4B1',fontWeight:'700'}}>{i+1}. {step.label} · {step.status}</Text><Text style={styles.muted}>{step.detail}</Text>{!!step.result&&<Text selectable style={styles.text}>{step.result}</Text>}</View>)}
+   {planProgress.entries.map((step,i)=><View key={i} style={{gap:4,borderBottomWidth:1,borderBottomColor:'#35434B',paddingBottom:9}}><Text style={{color:'#FF8992',fontWeight:'700'}}>{i+1}. {step.label} · {step.status}</Text><Text style={styles.muted}>{step.detail}</Text>{!!step.result&&<Text selectable style={styles.text}>{step.result}</Text>}</View>)}
    <Text style={styles.muted}>No retry or rollback. Android handoffs must be verified in the target app. Workflow results are not saved or uploaded to a model.</Text>
    {busy&&<Button secondary label="Stop workflow" onPress={()=>{abort.current?.abort();bridge?.stopReply().catch(()=>{});setPlanProgress(old=>old?{...old,status:'stopping',message:'Stopping remaining steps…'}:old);setAnswer('Stopping remaining steps…')}}/>}
   </View>}
@@ -820,29 +937,28 @@ function AIR(){
   {tab==='Session'&&<View style={styles.panel}>
    {diag.ownerTest?<Text style={styles.muted}>OwnerTest: commands require your enrolled voice. Typed commands are disabled.</Text>:<>
    <Button secondary label={typed?'Hide typing':'Type instead'} onPress={()=>setTyped(!typed)}/>{typed&&<>
-   <TextInput style={styles.input} placeholder="Type a command, question or code request" placeholderTextColor="#BB8D96" value={draft} onChangeText={setDraft} maxLength={1200} editable={!busy}/>
+   <TextInput style={styles.input} placeholder="Type a command, question or code request" placeholderTextColor="#9BAAB2" value={draft} onChangeText={setDraft} maxLength={1200} editable={!busy}/>
    <Button disabled={busy||!draft.trim()} label="Send to AIR" onPress={()=>{const raw=draft;setDraft('');run(raw)}}/></>}</>}
    {busy&&!planProgress&&<Button label="Stop answer" onPress={()=>{if(planVisible.current){planVisible.current=false;setAnswer('Workflow draft cancelled. No actions were taken.')}abort.current?.abort();bridge?.stopReply().catch(()=>{})}}/>}
   </View>}
  </View>}
  </ScrollView>
- {local.setupComplete&&<View style={{flexDirection:'row',justifyContent:'space-around',paddingVertical:10,borderTopWidth:1,borderTopColor:'#57303C'}}>{['AIR','Session','Tools','Settings'].map(t=><Pressable key={t} accessibilityRole="tab" accessibilityLabel={t} accessibilityState={{selected:tab===t}} onPress={()=>switchTab(t)} style={{alignItems:'center',minWidth:65}}><View style={{borderRadius:13,paddingHorizontal:15,paddingVertical:5,backgroundColor:tab===t?'#47212F':'transparent'}}><Glyph symbol={{AIR:'⌂',Session:'◉',Tools:'▦',Settings:'⚙'}[t]}/></View><Text style={{color:tab===t?'#F06B80':'#CBA3AC',fontWeight:tab===t?'700':'400',padding:8}}>{t}</Text></Pressable>)}</View>}
+ {local.setupComplete&&<View style={styles.nav}>{['AIR','Session','Tools','Settings'].map(t=><Pressable key={t} accessibilityRole="tab" accessibilityLabel={t} accessibilityState={{selected:tab===t}} onPress={()=>switchTab(t)} style={styles.navItem}><View style={{minWidth:44,borderRadius:12,paddingHorizontal:11,paddingVertical:4,alignItems:'center',backgroundColor:tab===t?AIR_THEME.selected:'transparent'}}><Text accessible={false} style={{color:tab===t?AIR_THEME.accent:AIR_THEME.muted,fontSize:21,fontWeight:'700'}}>{{AIR:'⌂',Session:'◉',Tools:'▦',Settings:'⚙'}[t]}</Text></View><Text style={{color:tab===t?AIR_THEME.accent:AIR_THEME.muted,fontWeight:tab===t?'800':'500',fontSize:12}}>{t}</Text></Pressable>)}</View>}
  <Modal visible={settings} animationType="slide" onRequestClose={closeSettings}>
-  <SafeAreaView style={styles.root}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
-    <View style={styles.row}><Text style={styles.title}>AIR settings</Text><Button label="Done" onPress={closeSettings}/></View><View style={{flexDirection:"row",flexWrap:"wrap",gap:8}}>{["Permissions","Voice","Tools","Notifications","Account"].map(section=><Pressable key={section} accessibilityRole="tab" accessibilityState={{selected:settingsSection===section}} onPress={()=>openSection(section)} style={{padding:12,borderRadius:12,backgroundColor:settingsSection===section?"#47212F":"#21141C"}}><Text style={{color:"#FFA4B1",fontWeight:"700"}}>{section}</Text></Pressable>)}</View>
+  <SafeAreaView style={styles.root}><View style={styles.header}><View style={{flex:1}}><Text style={styles.eyebrow}>MANAGE AIR</Text><Text style={styles.title}>Settings</Text></View><Button label="Done" secondary onPress={closeSettings}/></View><View style={{paddingHorizontal:18,paddingVertical:12,borderBottomColor:AIR_THEME.line,borderBottomWidth:1,flexDirection:"row",flexWrap:"wrap",gap:8}}>{["Permissions","Voice","Tools","Notifications","Account"].map(section=><Pressable key={section} accessibilityRole="tab" accessibilityLabel={section} accessibilityState={{selected:settingsSection===section}} onPress={()=>openSection(section)} style={[styles.chip,{backgroundColor:settingsSection===section?AIR_THEME.selected:AIR_THEME.card,borderColor:settingsSection===section?AIR_THEME.accent:AIR_THEME.line}]}><Text style={{color:settingsSection===section?AIR_THEME.accent:AIR_THEME.text,fontWeight:"700",fontSize:13}}>{section}</Text></Pressable>)}</View><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
     {settingsSection==="Notifications"&&<AirNotifications key={account} account={account} active={settings&&settingsSection==="Notifications"} initial={notificationDraft} onClearInitial={()=>setNotificationDraft(null)}/>}
     <View style={sectionStyle("Account")}><Text style={styles.text}>App updates</Text><Text style={styles.muted}>Installed version {release.installed} · {release.status==='checking'?'Checking for updates…':release.status==='offline'?'Release service unavailable':release.update?'Update available':'Up to date'}</Text><Button label="Check for updates" disabled={release.status==='checking'} onPress={()=>release.refresh(true)}/><UpdateNotice release={release} fail={fail} disabled={busy||speaking}/></View>
     <View style={sectionStyle("Permissions")}>
       <Text style={styles.text}>Wake and floating assistant</Text><Text style={styles.muted}>Voice is off by default. Background wake requires a visible microphone notification. Halo appears only while AIR is awake; wake monitoring stays armed while Halo is hidden. AIR never restarts a new microphone service from the background or at reboot. Swiping Recent apps retains wake only after you confirm Background wake in this version. Tap Turn off to stop listening.</Text>{mode==='background'&&!diag.taskSurvival&&<Text style={styles.warning}>Re-select Background wake and confirm to keep listening after removing AIR from Recent apps.</Text>}
       {[['off','Off'],['in_app','Inside AIR only'],['background','Background wake']].map(([k,l])=><Button key={k} label={(mode===k?'✓ ':'')+l} disabled={busy} onPress={()=>wakeMode(k)}/>)}
       <Button disabled={mode!=='background'||busy} label={diag.overlay?'Disable floating AIR':diag.overlayGranted?'Enable floating AIR':'Open display-over-apps permission'} onPress={overlay}/>
-      <View style={styles.row}><Text style={[styles.muted,{flex:1}]}>Optional “AIR” / “wake up” (may false-trigger)</Text><Switch trackColor={{false:'#57303C',true:'#A83D52'}} thumbColor={'#FFA4B1'} value={!!diag.bareWake} onValueChange={v=>policy('bareWake',v)}/></View>
+      <View style={styles.row}><Text style={[styles.muted,{flex:1}]}>Optional “AIR” / “wake up” (may false-trigger)</Text><Switch trackColor={{false:'#35434B',true:'#B13644'}} thumbColor={'#FF8992'} value={!!diag.bareWake} onValueChange={v=>policy('bareWake',v)}/></View>
       {assistantRole&&<View style={styles.panel}><Text style={styles.text}>Android digital assistant</Text>
        <Text style={styles.muted}>{assistantStatus.selected?'AIR is selected as your default Android assistant.':'Optional: select AIR for supported Android assistant gestures/buttons.'} This does not grant microphone or phone-control permissions.</Text>
        {assistantStatus.available&&!assistantStatus.selected&&<Button label="Set AIR as Android assistant" disabled={busy||speaking} onPress={async()=>{try{if(await ask('Default assistant','Replace your current Android digital assistant with AIR? This opens AIR on supported Android assist gestures; voice permissions remain separate.')) {await assistantRole.requestRole();await refresh()}}catch(e){fail(e)}}}/>}
        <Button label="Manage Android default assistant" disabled={busy||speaking} onPress={()=>assistantRole.openDefaultApps().catch(fail)}/></View>}
 
-      <View style={styles.row}><Text style={[styles.muted,{flex:1}]}>Enhanced wake sensitivity (experimental; may false-trigger)</Text><Switch trackColor={{false:'#57303C',true:'#A83D52'}} thumbColor={'#FFA4B1'} disabled={busy||speaking} value={!!diag.sensitiveWake} onValueChange={sensitivity}/></View>
+      <View style={styles.row}><Text style={[styles.muted,{flex:1}]}>Enhanced wake sensitivity (experimental; may false-trigger)</Text><Switch trackColor={{false:'#35434B',true:'#B13644'}} thumbColor={'#FF8992'} disabled={busy||speaking} value={!!diag.sensitiveWake} onValueChange={sensitivity}/></View>
       <Text style={styles.muted}>State: {diag.phase||'off'} · Model: {diag.assets?'ready':'not available'} · Microphone: {diag.microphone?'allowed':'not allowed'} · Notification: {diag.notifications?'allowed':'not allowed'} · Overlay: {diag.overlayGranted?'allowed':'not allowed'}</Text>
       <Text style={styles.muted}>Offline speech: {diag.offlineSpeech?'available':'unavailable'} · Android speech: {diag.platformSpeech?'available':'unavailable'} · Battery exempt: {diag.batteryExempt?'yes':'no'}</Text>
       {!!diag.lastWakeMs&&<Text style={styles.muted}>Last wake: {new Date(diag.lastWakeMs).toLocaleTimeString()}</Text>}
@@ -851,27 +967,29 @@ function AIR(){
     </View>
     <View style={sectionStyle("Voice")}>
       <Text style={styles.text}>Speech and voice</Text>
-      <View style={styles.row}><Text style={[styles.muted,{flex:1}]}>Allow Android speech provider fallback (audio may leave device)</Text><Switch trackColor={{false:'#57303C',true:'#A83D52'}} thumbColor={'#FFA4B1'} value={!!diag.onlineSpeech} onValueChange={v=>policy('onlineSpeech',v)}/></View>
-      <View style={styles.row}>{[['en','English'],['kn','Kannada'],['hi','Hindi']].map(([k,l])=><Button key={k} label={(local.language===k?'✓ ':'')+l} onPress={()=>chooseLanguage(k)}/>)}</View>
-      <Text style={styles.muted}>AIR uses one independent British male neural voice for English when ready. No voice picker or exaggerated pitch effects. Kannada, Hindi and unavailable neural speech use natural installed Android offline speech. Neural voice: {diag.neuralVoiceStatus||'idle'}.</Text>
-      <Button disabled={busy} label="Preview AIR voice" onPress={async()=>{let paused=false;try{
+      <View style={styles.row}><Text style={[styles.muted,{flex:1}]}>Allow Android speech provider fallback (audio may leave device)</Text><Switch trackColor={{false:'#35434B',true:'#B13644'}} thumbColor={'#FF8992'} value={!!diag.onlineSpeech} onValueChange={v=>policy('onlineSpeech',v)}/></View>
+      <View style={[styles.row,{flexWrap:'wrap'}]}>{[['en','English'],['kn','Kannada'],['hi','Hindi']].map(([k,l])=><Button key={k} label={(local.language===k?'✓ ':'')+l} onPress={()=>chooseLanguage(k)}/>)}</View>
+      <View style={[styles.panel,{backgroundColor:AIR_THEME.bg}]}><Text style={styles.eyebrow}>FIXED AIR VOICE</Text><Text style={styles.text}>English neural voice</Text><Text style={styles.muted}>On-device voice when ready. If neural speech is unavailable, AIR uses supported installed Android offline speech for the selected language instead. No voice picker or exaggerated pitch effects.</Text><Text accessibilityLiveRegion="polite" style={{color:AIR_THEME.accent,fontWeight:'700'}}>Neural model · {diag.neuralVoiceStatus||'idle'}</Text>
+      <Button disabled={busy||speaking} label="Preview AIR voice" onPress={async()=>{let paused=false;setError('');setVoicePreviewNotice('Preparing voice preview…');try{
+        if(!bridge)throw Error('Native speech engine unavailable.');
         if(await bridge.status()!=='off'){paused=await bridge.suspendWake(account);if(!paused)throw Error('Pause wake before testing speech.')}
-        const state=await bridge.diagnostics(account);if(local.language==='en'&&state.neuralVoiceStatus!=='ready')throw Error('Neural voice is '+(state.neuralVoiceStatus||'not ready')+'. Wait for preparation, or use a device with sufficient memory and the voice-audition APK.');
         const sample={en:'Copy, sir. AIR online. Systems operational. Awaiting your orders.',kn:'ಸರಿ, ಸರ್. ನಿಮ್ಮ ಸೂಚನೆಗೆ ಸಿದ್ಧವಾಗಿದ್ದೇನೆ.',hi:'समझ गया, सर। आपके निर्देश के लिए तैयार हूँ।'}[local.language]||'Copy, sir. AIR online.';
         if(!await speech(sample,local.language))throw Error('Offline voice unavailable. Install Android text-to-speech data.');
-      }catch(e){fail(e)}finally{if(paused)await bridge.resumeWake(account).catch(fail)}}}/>
+        if(mounted.current)setVoicePreviewNotice('Preview finished. Android offline speech can be used when the neural model is unavailable.');
+      }catch(e){if(mounted.current)setVoicePreviewNotice('');fail(e)}finally{if(paused)await bridge.resumeWake(account).catch(fail)}await refresh()}}/>
+      {!!voicePreviewNotice&&<Text accessibilityLiveRegion="polite" style={styles.muted}>{voicePreviewNotice}</Text>}</View>
     </View>
-    {settingsSection==="Voice"&&<View style={styles.panel}><OwnerVoiceSettings guided initialCommands language={local.language} autoStartToken={ownerPracticeToken} onAutoStartConsumed={()=>setOwnerPracticeToken(null)} onEnrollmentResult={value=>{if(value==='enrolled')setOwnerPracticeToken(null)}} speakPrompt={text=>speech(text,local.language)} mandatory={diag.ownerTest===true} account={loaded?ownerAccount:''} disabled={busy||speaking} colors={{text:'#FFF2F5',muted:'#D6BEC5',button:'#934151'}} stopWake={async()=>{
+    {settingsSection==="Voice"&&<View style={styles.panel}><OwnerVoiceSettings guided initialCommands language={local.language} autoStartToken={ownerPracticeToken} onAutoStartConsumed={()=>setOwnerPracticeToken(null)} onEnrollmentResult={value=>{if(value.startsWith('enrolled')){setOwnerPracticeToken(null);refresh().catch(fail)}}} speakPrompt={text=>speech(text,local.language)} mandatory={diag.ownerTest===true} account={loaded?ownerAccount:''} disabled={busy||speaking} colors={{text:'#F5F7FF',muted:'#A8B5BB',button:'#A93241'}} stopWake={async()=>{
        abort.current?.abort();await bridge?.stopReply();await bridge?.sleepConversation(account);
        if(await bridge?.status()!=='off'&&!await bridge?.suspendWake(account))throw Error('Wake microphone could not pause safely.');
       }} resumeWake={async()=>{await bridge?.resumeWake(account).catch(()=>false);await refresh();await arm()}}/></View>}
     <View style={sectionStyle("Permissions")}><Text style={styles.text}>Android actions</Text><Text style={styles.muted}>All scopes default off. Explicit direct commands and separately reviewed workflows use only enabled scopes. Model-suggested workflows need separate draft consent and exact approval; free-form model replies never control the phone. App, alarm, timer and Health handoffs must be last. Scrolling other apps is not available.</Text>
-      {scopes.map(([k,l,d])=><View key={k} style={{gap:4}}><View style={styles.row}><Text style={[styles.text,{flex:1}]}>{l}</Text><Switch trackColor={{false:'#57303C',true:'#A83D52'}} thumbColor={'#FFA4B1'} value={!!prefs[k]} onValueChange={async v=>{try{if(v&&!await ask(l,d+' Enable this separately?'))return;await phone.setPermission(k,v);await refresh()}catch(e){fail(e)}}}/></View><Text style={styles.muted}>{d}</Text></View>)}
-      <View style={styles.row}><Text style={[styles.muted,{flex:1}]}>Connect Health (open a signed-in Health review, not automatic workout changes)</Text><Switch trackColor={{false:'#57303C',true:'#A83D52'}} thumbColor={'#FFA4B1'} value={local.health} onValueChange={async v=>{if(!v||await ask('Health connection','Allow AIR to open the separate Health app for review?'))setLocalField('health',v).catch(fail)}}/></View>
+      {scopes.map(([k,l,d])=><View key={k} style={{gap:4}}><View style={styles.row}><Text style={[styles.text,{flex:1}]}>{l}</Text><Switch trackColor={{false:'#35434B',true:'#B13644'}} thumbColor={'#FF8992'} value={!!prefs[k]} onValueChange={async v=>{try{if(v&&!await ask(l,d+' Enable this separately?'))return;await phone.setPermission(k,v);await refresh()}catch(e){fail(e)}}}/></View><Text style={styles.muted}>{d}</Text></View>)}
+      <View style={styles.row}><Text style={[styles.muted,{flex:1}]}>Connect Health (open a signed-in Health review, not automatic workout changes)</Text><Switch trackColor={{false:'#35434B',true:'#B13644'}} thumbColor={'#FF8992'} value={local.health} onValueChange={async v=>{if(!v||await ask('Health connection','Allow AIR to open the separate Health app for review?'))setLocalField('health',v).catch(fail)}}/></View>
     </View>
     <View style={sectionStyle("Account")}><Text style={styles.text}>VEYLQON account, inbox and model answers</Text>
       <Text style={styles.muted}>Your account is required to use AIR. Owner voice, inbox and online answers remain separate permissions. Each permission is separate. Only unanswered questions are sent to the VEYLQON model when allowed. Recent model turns are included only with the separate conversation-context permission. Private inbox drafts, local device status and public lookup excerpts never go to the model.</Text>
-      <><Text style={styles.muted}>Account connected: {login.user?.email||login.user?.username||'VEYLQON account'}</Text><Button label="Sign out of AIR" disabled={authBusy||busy||speaking} onPress={signOut}/><View style={styles.row}><Text style={[styles.muted,{flex:1}]}>Allow VEYLQON inbox messages (exact recipient and final Send confirmation)</Text><Switch trackColor={{false:'#57303C',true:'#A83D52'}} thumbColor={'#FFA4B1'} value={!!login.user?.id&&local.veylqonMessageUser===login.user.id} disabled={busy} onValueChange={async v=>{try{if(!v){await setLocalField('veylqonMessageUser',false);return}if(!login.user?.id||login.user.emailRequired&&!login.user.emailVerified)throw Error('Connect your verified VEYLQON account first.');if(await ask('VEYLQON inbox messaging','AIR may look up visible VEYLQON accounts and send one direct message only after you review the exact recipient and text and press Send message. No draft history or automatic retries. Enable?'))await setLocalField('veylqonMessageUser',login.user.id)}catch(e){fail(e)}}}/></View><View style={styles.row}><Text style={[styles.muted,{flex:1}]}>Allow cloud model text</Text><Switch trackColor={{false:'#57303C',true:'#A83D52'}} thumbColor={'#FFA4B1'} value={local.cloud} onValueChange={async v=>{if(!v||await ask('Text-only model answers','Allow your unhandled questions to be sent as text to the VEYLQON model?'))setLocalField('cloud',v).catch(fail)}}/></View><View style={styles.row}><Text style={[styles.muted,{flex:1}]}>Remember up to three hosted model turns during the conversation</Text><Switch trackColor={{false:'#57303C',true:'#A83D52'}} thumbColor={'#FFA4B1'} disabled={!local.cloud||busy} value={local.cloud&&local.cloudContext} onValueChange={async v=>{if(!v||await ask('Conversation context','Send up to three recent model questions and replies from this session to the VEYLQON model so it can understand follow-up questions? No voice recordings or executed commands are included.'))setLocalField('cloudContext',v).catch(fail)}}/></View></>
+      <><Text style={styles.muted}>Account connected: {login.user?.email||login.user?.username||'VEYLQON account'}</Text><Button label="Sign out of AIR" disabled={authBusy||busy||speaking} onPress={signOut}/><View style={styles.row}><Text style={[styles.muted,{flex:1}]}>Allow VEYLQON inbox messages (exact recipient and final Send confirmation)</Text><Switch trackColor={{false:'#35434B',true:'#B13644'}} thumbColor={'#FF8992'} value={!!login.user?.id&&local.veylqonMessageUser===login.user.id} disabled={busy} onValueChange={async v=>{try{if(!v){await setLocalField('veylqonMessageUser',false);return}if(!login.user?.id||login.user.emailRequired&&!login.user.emailVerified)throw Error('Connect your verified VEYLQON account first.');if(await ask('VEYLQON inbox messaging','AIR may look up visible VEYLQON accounts and send one direct message only after you review the exact recipient and text and press Send message. No draft history or automatic retries. Enable?'))await setLocalField('veylqonMessageUser',login.user.id)}catch(e){fail(e)}}}/></View><View style={styles.row}><Text style={[styles.muted,{flex:1}]}>Allow cloud model text</Text><Switch trackColor={{false:'#35434B',true:'#B13644'}} thumbColor={'#FF8992'} value={local.cloud} onValueChange={async v=>{if(!v||await ask('Text-only model answers','Allow your unhandled questions to be sent as text to the VEYLQON model?'))setLocalField('cloud',v).catch(fail)}}/></View><View style={styles.row}><Text style={[styles.muted,{flex:1}]}>Remember up to three hosted model turns during the conversation</Text><Switch trackColor={{false:'#35434B',true:'#B13644'}} thumbColor={'#FF8992'} disabled={!local.cloud||busy} value={local.cloud&&local.cloudContext} onValueChange={async v=>{if(!v||await ask('Conversation context','Send up to three recent model questions and replies from this session to the VEYLQON model so it can understand follow-up questions? No voice recordings or executed commands are included.'))setLocalField('cloudContext',v).catch(fail)}}/></View></>
     </View>
     <View style={sectionStyle("Tools")}><Text style={styles.text}>AIR Agent · Work and code</Text>
      {settings&&settingsSection==='Tools'&&<View style={styles.panel}>
@@ -881,10 +999,10 @@ function AIR(){
      </View>}
      {settings&&settingsSection==='Tools'&&<OfflineModelPanel styles={styles} Button={Button} enabled={local.offlineModel} offlineText={local.offlineText} disabled={busy||speaking} onEnabled={async value=>{if(!value)await cancelAutomaticModel();await setLocalField('offlineModel',value)}} onOfflineText={async value=>{if(!value||await ask('Limited offline text mode','If VEYLQON cannot verify your previously signed-in account on launch, allow only typed local informational questions without account, microphone or phone access?'))await setLocalField('offlineText',value)}}/>}
      <Text style={styles.muted}>Local arithmetic, percentages, temperature and compatible-unit conversions are always available. Numeric follow-ups use only the last local result for up to 90 seconds. Agent mode sends the request and safe computed tool results to the configured first-party VEYLQON model. It can reason, calculate and generate code drafts. It cannot execute code automatically, browse the screen, access private mail or modify accounts. Code drafts are cleared on unrelated requests, leaving AIR or signing out. Refine sends the current draft only after another review.</Text>
-     <View style={styles.row}><Text style={[styles.muted,{flex:1}]}>Enable complex requests and code generation</Text><Switch trackColor={{false:'#57303C',true:'#A83D52'}} thumbColor={'#FFA4B1'} disabled={!local.cloud||busy} value={!!local.cloud&&!!local.agent} onValueChange={async v=>{if(!v||await ask('AIR Agent permission','Allow AIR to send complex text requests and bounded calculator/conversion results to the configured VEYLQON model? The model cannot run code or make external changes; optional Python execution has its own separate review.'))setLocalField('agent',v).catch(fail)}}/></View>
-     <View style={styles.row}><Text style={[styles.muted,{flex:1}]}>Allow reviewed Python runs on isolated execution host</Text><Switch trackColor={{false:'#57303C',true:'#A83D52'}} thumbColor={'#FFA4B1'} disabled={!local.cloud||!local.agent||busy} value={!!local.cloud&&!!local.agent&&!!local.pythonExecution} onValueChange={async v=>{if(!v||await ask('Python execution permission','Allow sending a generated Python draft to a configured isolated VEYLQON execution host only after you review that exact draft and confirm each run? No phone access, network, shell, or persistent files.'))setLocalField('pythonExecution',v).catch(fail)}}/></View>
-     <View style={styles.row}><Text style={[styles.muted,{flex:1}]}>Read my pending Life OS tasks (no AI upload)</Text><Switch trackColor={{false:'#57303C',true:'#A83D52'}} thumbColor={'#FFA4B1'} disabled={busy} value={!!local.lifeRead} onValueChange={async v=>{if(!v||await ask('Life OS read permission','Allow AIR to retrieve up to twelve recent pending Life OS tasks from your signed-in account when you explicitly ask? No data goes to the model.'))setLocalField('lifeRead',v).catch(fail)}}/></View>
-     <View style={styles.row}><Text style={[styles.muted,{flex:1}]}>Create Life OS tasks after exact-title review</Text><Switch trackColor={{false:'#57303C',true:'#A83D52'}} thumbColor={'#FFA4B1'} disabled={busy} value={!!local.lifeWrite} onValueChange={async v=>{if(!v||await ask('Life OS task creation','Allow direct requests such as “create Life OS task titled Practice Kannada”. AIR will show the exact title and require confirmation before each save.'))setLocalField('lifeWrite',v).catch(fail)}}/></View>
+     <View style={styles.row}><Text style={[styles.muted,{flex:1}]}>Enable complex requests and code generation</Text><Switch trackColor={{false:'#35434B',true:'#B13644'}} thumbColor={'#FF8992'} disabled={!local.cloud||busy} value={!!local.cloud&&!!local.agent} onValueChange={async v=>{if(!v||await ask('AIR Agent permission','Allow AIR to send complex text requests and bounded calculator/conversion results to the configured VEYLQON model? The model cannot run code or make external changes; optional Python execution has its own separate review.'))setLocalField('agent',v).catch(fail)}}/></View>
+     <View style={styles.row}><Text style={[styles.muted,{flex:1}]}>Allow reviewed Python runs on isolated execution host</Text><Switch trackColor={{false:'#35434B',true:'#B13644'}} thumbColor={'#FF8992'} disabled={!local.cloud||!local.agent||busy} value={!!local.cloud&&!!local.agent&&!!local.pythonExecution} onValueChange={async v=>{if(!v||await ask('Python execution permission','Allow sending a generated Python draft to a configured isolated VEYLQON execution host only after you review that exact draft and confirm each run? No phone access, network, shell, or persistent files.'))setLocalField('pythonExecution',v).catch(fail)}}/></View>
+     <View style={styles.row}><Text style={[styles.muted,{flex:1}]}>Read my pending Life OS tasks (no AI upload)</Text><Switch trackColor={{false:'#35434B',true:'#B13644'}} thumbColor={'#FF8992'} disabled={busy} value={!!local.lifeRead} onValueChange={async v=>{if(!v||await ask('Life OS read permission','Allow AIR to retrieve up to twelve recent pending Life OS tasks from your signed-in account when you explicitly ask? No data goes to the model.'))setLocalField('lifeRead',v).catch(fail)}}/></View>
+     <View style={styles.row}><Text style={[styles.muted,{flex:1}]}>Create Life OS tasks after exact-title review</Text><Switch trackColor={{false:'#35434B',true:'#B13644'}} thumbColor={'#FF8992'} disabled={busy} value={!!local.lifeWrite} onValueChange={async v=>{if(!v||await ask('Life OS task creation','Allow direct requests such as “create Life OS task titled Practice Kannada”. AIR will show the exact title and require confirmation before each save.'))setLocalField('lifeWrite',v).catch(fail)}}/></View>
      <Text style={styles.muted}>Model configuration: {agentState==='configured'?'configured (runtime not tested)':agentState==='unconfigured'?'not configured':agentState==='checking'?'checking…':agentState==='unavailable'?'unavailable':'not checked'}</Text>
      <Button disabled={busy||agentState==='checking'||!login?.token} label="Check Agent configuration" onPress={async()=>{setAgentState('checking');try{const ready=await agentAvailability({origin,token:login.token,fetcher:streamingFetch});if(context.current.account===account)setAgentState(ready?'configured':'unconfigured')}catch{if(context.current.account===account)setAgentState('unavailable')}}}/>
     </View>

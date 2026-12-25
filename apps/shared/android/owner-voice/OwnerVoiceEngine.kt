@@ -1,5 +1,6 @@
 package com.veylqon.ownervoice
 
+import android.app.ActivityManager
 import android.content.Context
 import com.k2fsa.sherpa.onnx.*
 import java.security.MessageDigest
@@ -44,8 +45,29 @@ internal interface OwnerVoiceEngine : AutoCloseable {
     fun transcribe(pcm: FloatArray, language: String): String
 }
 
+/** Conservative admission check only, not a memory reservation. Native inference
+ * may still exhaust RAM or abort; this research runtime is not isolated. */
+internal object OwnerVoiceAdmission {
+    private const val MIN_TOTAL_BYTES = 2_000_000_000L
+    private const val MIN_AVAILABLE_BYTES = 650_000_000L
+    fun permits(total: Long, available: Long, lowMemory: Boolean): Boolean =
+        !lowMemory && total >= MIN_TOTAL_BYTES && available >= MIN_AVAILABLE_BYTES && available <= total
+    fun permits(context: Context): Boolean = try {
+        val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+        if (manager == null) false
+        else {
+            val info = ActivityManager.MemoryInfo()
+            manager.getMemoryInfo(info)
+            permits(info.totalMem, info.availMem, info.lowMemory)
+        }
+    } catch (_: Exception) { false }
+    fun requireMemory(context: Context) {
+        check(permits(context)) { "Owner voice needs 2 GB reported RAM and at least 650 MB available; no command executed" }
+    }
+}
+
 internal class SherpaOwnerVoiceEngine(
-    context: Context, private val models: ReviewedOwnerModels
+    private val context: Context, private val models: ReviewedOwnerModels
 ) : OwnerVoiceEngine {
     private val extractor: SpeakerEmbeddingExtractor
     private var recognizer: OfflineRecognizer? = null
@@ -58,6 +80,7 @@ internal class SherpaOwnerVoiceEngine(
         encoderPath = models.encoder.verify(context)
         decoderPath = models.decoder.verify(context)
         tokensPath = models.tokens.verify(context)
+        OwnerVoiceAdmission.requireMemory(context)
         extractor = SpeakerEmbeddingExtractor(null, SpeakerEmbeddingExtractorConfig(
             model = speakerPath, numThreads = 1, debug = false, provider = "cpu"))
     }
@@ -74,6 +97,7 @@ internal class SherpaOwnerVoiceEngine(
         if (recognizer == null || recognizerLanguage != language) {
             recognizer?.release()
             recognizer = null
+            OwnerVoiceAdmission.requireMemory(context)
             recognizer = OfflineRecognizer(null, OfflineRecognizerConfig(
                 featConfig = FeatureConfig(sampleRate = OwnerVoiceCore.SAMPLE_RATE, featureDim = 80),
                 modelConfig = OfflineModelConfig(
