@@ -3,6 +3,9 @@ const fs=require('node:fs'),path=require('node:path');
 module.exports=config=>{
  if(process.env.AIR_WAKE_ENABLED!=='1'){if(process.env.AIR_OWNER_EXPERIMENTAL==='1')throw Error('Owner voice research requires the local wake runtime.');return config}
  const src=path.join(__dirname,'air-wake-assets');
+ const neural=process.env.AIR_NEURAL_VOICE==='1';
+ const voiceSrc=path.join(__dirname,'air-voice-assets');
+ if(neural)for(const f of ['voice.onnx','tokens.txt','MODEL_CARD','ATTRIBUTION.txt','espeak-ng-data/phontab','espeak-ng-data/en_dict'])if(!fs.existsSync(path.join(voiceSrc,f)))throw Error('AIR neural voice missing verified asset '+f);
  const files=['sherpa-onnx.aar','encoder.onnx','decoder.onnx','joiner.onnx','tokens.txt','keywords.txt','keywords-bare.txt','sherpa-license.txt','onnx-license.txt','onnx-notices.txt','model-readme.txt'];
  for(const f of files)if(!fs.existsSync(path.join(src,f)))throw Error('AIR wake enabled but missing verified asset '+f);
  config=AndroidConfig.Permissions.withPermissions(config,['android.permission.RECORD_AUDIO','android.permission.FOREGROUND_SERVICE','android.permission.FOREGROUND_SERVICE_MICROPHONE','android.permission.POST_NOTIFICATIONS','android.permission.SYSTEM_ALERT_WINDOW']);
@@ -29,6 +32,7 @@ module.exports=config=>{
    const libs=path.join(c.modRequest.platformProjectRoot,'app/libs');fs.mkdirSync(libs,{recursive:true});fs.copyFileSync(path.join(src,'sherpa-onnx.aar'),path.join(libs,'sherpa-onnx.aar'));
    const dst=path.join(c.modRequest.platformProjectRoot,'app/src/main/assets/air-kws');fs.mkdirSync(dst,{recursive:true});
    for(const f of files.slice(1))fs.copyFileSync(path.join(src,f),path.join(dst,f));
+   if(neural){const voiceDst=path.join(c.modRequest.platformProjectRoot,'app/src/main/assets/air-voice');fs.mkdirSync(voiceDst,{recursive:true});fs.cpSync(voiceSrc,voiceDst,{recursive:true});}
    const haloDir=path.join(c.modRequest.platformProjectRoot,'app/src/main/assets/air-halo');fs.mkdirSync(haloDir,{recursive:true});
    for(let i=0;i<=8;i++){const f='halo_'+String(i).padStart(2,'0')+'.png';fs.copyFileSync(path.join(__dirname,'assets/halo',f),path.join(haloDir,f));}
    if(!c.modResults.contents.includes('libs/sherpa-onnx.aar'))c.modResults.contents+=`
@@ -47,7 +51,7 @@ android { packagingOptions { jniLibs { excludes += ['**/libsherpa-onnx-c-api.so'
    if(!c.modResults.contents.includes(key))throw Error('Unexpected Expo MainApplication');
    if(!c.modResults.contents.includes('add(AirWakePackage())'))c.modResults.contents=c.modResults.contents.replace(key,key+'\n          add(AirWakePackage())');
    const dir=path.join(c.modRequest.platformProjectRoot,'app/src/main/java/com/veylqon/air');fs.mkdirSync(dir,{recursive:true});
-   for(const f of ['AirWake.kt','AirWakeOverlay.kt','AirFixedVoiceProfile.kt','AirConversationWindow.kt'])fs.copyFileSync(path.join(__dirname,'native',f),path.join(dir,f));
+   for(const f of ['AirWake.kt','AirWakeOverlay.kt','AirFixedVoiceProfile.kt','AirNeuralVoice.kt','AirConversationWindow.kt'])fs.copyFileSync(path.join(__dirname,'native',f),path.join(dir,f));
    const ownerSrc=path.join(__dirname,'../shared/android/owner-voice');
    const ownerDst=path.join(c.modRequest.platformProjectRoot,'app/src/main/java/com/veylqon/ownervoice');fs.mkdirSync(ownerDst,{recursive:true});
    for(const f of fs.readdirSync(ownerSrc).filter(x=>x.endsWith('.kt'))){

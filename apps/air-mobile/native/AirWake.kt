@@ -86,7 +86,7 @@ private object WakeSession {
         putBoolean("microphone",ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)
         putBoolean("notifications",notifications(ctx))
         putBoolean("overlay",overlay(ctx,key));putBoolean("overlayGranted",overlayGranted(ctx))
-        putBoolean("offlineSpeech",AirWakeSpeech(ctx).available());putBoolean("platformSpeech",AirWakeSpeech(ctx).available(true));putBoolean("onlineSpeech",onlineSpeech(ctx,key));putBoolean("sensitiveWake",sensitiveWake(ctx,key));putBoolean("bareWake",bareWake(ctx,key));putString("voiceProfile",AirFixedVoiceProfile.ID)
+        putBoolean("offlineSpeech",AirWakeSpeech(ctx).available());putBoolean("platformSpeech",AirWakeSpeech(ctx).available(true));putBoolean("onlineSpeech",onlineSpeech(ctx,key));putBoolean("sensitiveWake",sensitiveWake(ctx,key));putBoolean("bareWake",bareWake(ctx,key));putString("voiceProfile",AirFixedVoiceProfile.ID);putString("neuralVoiceStatus",AirNeuralVoice.status())
         putBoolean("batteryExempt",Build.VERSION.SDK_INT<23||(ctx.getSystemService(Context.POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(ctx.packageName))
         putDouble("lastWakeMs",if(account==key)lastWake.toDouble() else 0.0)
     }
@@ -157,10 +157,11 @@ class AirWakeModule(private val ctx:ReactApplicationContext):ReactContextBaseJav
         expiryTask?.let{ui.removeCallbacks(it)};expiryTask=null
         replyVoice.cancel();stopService()
         AirAccountGate.set(account,remaining)
+        if(account.isEmpty())replyVoice.destroy()
         if(account.isNotEmpty()){
             // Warm local synthesis at sign-in rather than on the first answer.
             replyVoice.prepare()
-            val task=Runnable{AirAccountGate.set("",0);replyVoice.cancel();stopService()}
+            val task=Runnable{AirAccountGate.set("",0);replyVoice.destroy();stopService()}
             expiryTask=task;ui.postDelayed(task,remaining)
         }
         promise.resolve(true)

@@ -3,6 +3,10 @@ name: VEYLQON AIR Android APK
 on:
   workflow_dispatch:
     inputs:
+      air_neural_voice:
+        description: Private independent neural voice audition (not for public release)
+        type: boolean
+        default: false
       air_notification_test:
         description: Private notification-listener test, for policy-reviewed distribution only (not public release)
         type: boolean
@@ -22,7 +26,8 @@ jobs:
     env:
       AIR_NOTIFICATION_ACCESS_ENABLED: ${{ inputs.air_notification_test && '1' || '0' }}
       AIR_OWNER_EXPERIMENTAL: ${{ inputs.air_owner_experimental && '1' || '0' }}
-      APK_NAME: ${{ inputs.air_notification_test && 'VEYLQON-AIR-1.36.1-NotificationTest.apk' || (inputs.air_owner_experimental && 'VEYLQON-AIR-1.36.1-OwnerTest.apk' || 'VEYLQON-AIR-1.36.1.apk') }}
+      AIR_NEURAL_VOICE: ${{ inputs.air_neural_voice && '1' || '0' }}
+      APK_NAME: ${{ inputs.air_notification_test && 'VEYLQON-AIR-1.36.2-NotificationTest.apk' || (inputs.air_owner_experimental && 'VEYLQON-AIR-1.36.2-OwnerTest.apk' || (inputs.air_neural_voice && 'VEYLQON-AIR-1.36.2-VoiceAudition.apk' || 'VEYLQON-AIR-1.36.2.apk')) }}
     defaults:
       run:
         working-directory: apps/air-mobile
@@ -47,6 +52,9 @@ jobs:
           "$SDKMANAGER" "platform-tools" "platforms;android-35" "platforms;android-36" "build-tools;35.0.0" "build-tools;36.0.0"
       - name: Keep experimental builds separate
         run: |
+          if [ "$AIR_NEURAL_VOICE" = 1 ] && { [ "$AIR_OWNER_EXPERIMENTAL" = 1 ] || [ "$AIR_NOTIFICATION_ACCESS_ENABLED" = 1 ]; }; then
+            echo "Voice audition is isolated from research variants"; exit 1
+          fi
           if [ "$AIR_OWNER_EXPERIMENTAL" = 1 ] && [ "$AIR_NOTIFICATION_ACCESS_ENABLED" = 1 ]; then
             echo "Build only one research variant at a time"; exit 1
           fi
@@ -64,6 +72,9 @@ jobs:
           python -m venv "${RUNNER_TEMP}/air-wake-venv"
           "${RUNNER_TEMP}/air-wake-venv/bin/pip" install --disable-pip-version-check --only-binary=:all: sentencepiece==0.2.0
           "${RUNNER_TEMP}/air-wake-venv/bin/python" ../health-mobile/scripts/prepare-air-wake.py --out "$PWD/air-wake-assets"
+      - name: Prepare checksum-pinned independent voice pack
+        if: inputs.air_neural_voice
+        run: python scripts/prepare-air-voice.py --out "$PWD/air-voice-assets"
       - name: Generate independent AIR Android application
         env:
           AIR_WAKE_ENABLED: '1'
@@ -90,7 +101,7 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$apk"
           cp "$apk" "$APK_NAME"
           AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
-          "$AAPT" dump badging "$APK_NAME" | grep -F "package: name='com.veylqon.air' versionCode='13601' versionName='1.36.1'"
+          "$AAPT" dump badging "$APK_NAME" | grep -F "package: name='com.veylqon.air' versionCode='13602' versionName='1.36.2'"
           "$AAPT" dump permissions "$APK_NAME" | grep -F android.permission.SYSTEM_ALERT_WINDOW
           "$AAPT" dump xmltree "$APK_NAME" AndroidManifest.xml | grep -F AirWakeService
           "$AAPT" dump xmltree "$APK_NAME" AndroidManifest.xml > "${RUNNER_TEMP}/air-manifest.txt"
@@ -103,7 +114,7 @@ jobs:
           python scripts/inspect-air-apk.py "$APK_NAME" "${RUNNER_TEMP}/air-manifest.txt"
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ inputs.air_notification_test && 'veylqon-air-notification-test-signed-apk' || (inputs.air_owner_experimental && 'veylqon-air-owner-experimental-signed-apk' || (github.ref == 'refs/heads/beta' && 'veylqon-air-beta-signed-apk' || 'veylqon-air-production-signed-apk')) }}
+          name: ${{ inputs.air_notification_test && 'veylqon-air-notification-test-signed-apk' || (inputs.air_owner_experimental && 'veylqon-air-owner-experimental-signed-apk' || (inputs.air_neural_voice && 'veylqon-air-voice-audition-signed-apk' || (github.ref == 'refs/heads/beta' && 'veylqon-air-beta-signed-apk' || 'veylqon-air-production-signed-apk'))) }}
           path: apps/air-mobile/${{ env.APK_NAME }}
           if-no-files-found: error
           retention-days: 14

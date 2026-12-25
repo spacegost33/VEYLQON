@@ -7,7 +7,7 @@ import java.util.Locale
  *  No name, prior selection or model output may select a different profile.
  */
 internal object AirFixedVoiceProfile {
-    const val ID = "air-crimson-tactical-v2"
+    const val ID = "air-crimson-neural-v3"
     internal data class Candidate(
         val name: String,
         val locale: Locale,
@@ -40,27 +40,10 @@ internal object AirFixedVoiceProfile {
                 .thenBy { it.name })
             .toList()
 
-    // A deliberate deep register, with a brisk short acknowledgment. Pitch
-    // never changes between wake, preview and full replies for a given locale.
+    // A modest natural register for devices/languages without the dedicated
+    // neural model. Avoid the former exaggerated pitch and EQ distortion.
     fun style(language: Locale, quick: Boolean = false): Style = when (language.language) {
-        "kn" -> Style(.72f, if (quick) .99f else .92f)
-        "hi" -> Style(.68f, if (quick) .99f else .90f)
-        else -> Style(.62f, if (quick) .99f else .90f)
-    }
-
-    // Original restrained radio-like voice coloration: remove rumble,
-    // reinforce low mids, preserve articulation and soften high hiss.
-    // A device may supply a different number of bands. Android expresses
-    // center frequencies in millihertz and gain in millibels.
-    fun bandGain(centerMilliHz: Int, minMilliBel: Int, maxMilliBel: Int): Short {
-        if (minMilliBel > maxMilliBel) return 0
-        val requested = when {
-            centerMilliHz < 90_000 -> -250
-            centerMilliHz < 450_000 -> 180
-            centerMilliHz < 1_200_000 -> 80
-            centerMilliHz < 4_500_000 -> 60
-            else -> -180
-        }
-        return requested.coerceIn(minMilliBel, maxMilliBel).toShort()
+        "kn", "hi" -> Style(1f, if (quick) 1f else .95f)
+        else -> Style(.93f, if (quick) 1f else .94f)
     }
 }

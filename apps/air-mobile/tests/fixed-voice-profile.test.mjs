@@ -24,21 +24,29 @@ test('fixed voice prefers explicit named male, never claims opaque identifiers a
  assert.match(speaker,/TextToSpeech\.Engine\.KEY_FEATURE_NOT_INSTALLED/);
 });
 
-test('original Crimson voice color uses a unique positive session, not the system mix',()=>{
- assert.match(profile,/air-crimson-tactical-v2/);
- assert.match(speaker,/manager\.generateAudioSessionId\(\)/);
- assert.match(speaker,/if\(session<=0\)return/);
- assert.match(speaker,/Equalizer\(0,session\)/);
- assert.match(speaker,/AirFixedVoiceProfile\.bandGain/);
- assert.match(speaker,/if\(voiceSession>0&&voiceEffect!=null\)/);
- assert.match(speaker,/putInt\(TextToSpeech\.Engine\.KEY_PARAM_SESSION_ID,voiceSession\)/);
- assert.match(speaker,/effect\?\.release\(\)/);
- assert.doesNotMatch(speaker,/Equalizer\(0,0\)/);
- assert.match(speaker,/style\(language,quick=limit<=2200L\)/);
+test('English prefers one independent neural voice and preserves clean fallback',()=>{
+ const neural=read('native/AirNeuralVoice.kt');
+ assert.match(profile,/air-crimson-neural-v3/);
+ assert.doesNotMatch(speaker,/Equalizer|KEY_PARAM_SESSION_ID/);
+ assert.match(speaker,/AirNeuralVoice\.speak\(normalized,limit\)/);
+ assert.match(speaker,/if\(ok\|\|started\)finish\(token,ok\) else platform\(\)/);
+ assert.match(speaker,/neuralTurn\?\.cancel\(\)/);
+ assert.match(neural,/sid\s*=\s*0/);
+ assert.match(neural,/model\.numSpeakers\(\) == 1/);
+ assert.match(neural,/AudioTrack\.WRITE_NON_BLOCKING/);
+ assert.match(neural,/track\.playbackHeadPosition/);
+ assert.match(neural,/available\(\).*written/);
+ assert.match(neural,/memory\.lowMemory/);
+ assert.match(neural,/newSingleThreadExecutor/);
+ assert.match(neural,/turn\.cancelled\.get\(\)/);
+ assert.match(neural,/ready/);
  assert.match(bridge,/else->"Ready, sir\."/);
+ assert.match(bridge,/putString\("neuralVoiceStatus",AirNeuralVoice\.status\(\)\)/);
+ assert.match(plugin,/'AirNeuralVoice\.kt'/);
+ assert.match(plugin,/AIR_NEURAL_VOICE/);
 });
 test('one localized voice preview always restores paused wake even on failure',()=>{
  const app=read('App.js');
- assert.match(app,/Copy, sir\. AIR standing by\. Awaiting your instructions\./);
+ assert.match(app,/Copy, sir\. AIR online\. Systems operational\. Awaiting your orders\./);
  assert.match(app,/finally\{if\(paused\)await bridge\.resumeWake\(account\)\.catch\(fail\)\}/);
 });

@@ -33,21 +33,12 @@ fun main() {
     check(AirFixedVoiceProfile.ordered(listOf(wrongLanguageMale),hindi).single()==wrongLanguageMale)
     for(locale in listOf(english,hindi,kannada)){
         val fixed=AirFixedVoiceProfile.style(locale)
-        check(fixed.pitch in .60f..0.74f && fixed.rate in .89f..0.94f)
+        check(fixed.pitch in .92f..1f && fixed.rate in .93f..1f)
         val quick=AirFixedVoiceProfile.style(locale,true)
-        check(quick.pitch==fixed.pitch && quick.rate>fixed.rate && quick.rate<=1f)
+        check(quick.pitch==fixed.pitch && quick.rate>=fixed.rate && quick.rate<=1f)
         check(fixed==AirFixedVoiceProfile.style(locale))
     }
-    check(AirFixedVoiceProfile.ID=="air-crimson-tactical-v2")
+    check(AirFixedVoiceProfile.ID=="air-crimson-neural-v3")
     check(AirFixedVoiceProfile.style(english).pitch < AirFixedVoiceProfile.style(hindi).pitch)
-    val gain=AirFixedVoiceProfile::bandGain
-    check(gain(60_000,-1500,1500).toInt()==-250)
-    check(gain(200_000,-1500,1500).toInt()==180)
-    check(gain(800_000,-1500,1500).toInt()==80)
-    check(gain(2_000_000,-1500,1500).toInt()==60)
-    check(gain(8_000_000,-1500,1500).toInt()==-180)
-    check(gain(200_000,-100,100).toInt()==100)
-    check(gain(8_000_000,-100,100).toInt()==-100)
-    check(gain(200_000,100,-100).toInt()==0)
-    println("AirFixedVoiceProfile: deterministic offline voice, brisk wake and private EQ assertions passed")
+    println("AirFixedVoiceProfile: natural offline fallback, deterministic selection and brisk wake assertions passed")
 }

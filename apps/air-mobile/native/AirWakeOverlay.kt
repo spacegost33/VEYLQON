@@ -9,8 +9,6 @@ import android.graphics.BitmapFactory
 import android.widget.ImageView
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
-import android.media.AudioManager
-import android.media.audiofx.Equalizer
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -271,38 +269,11 @@ internal class AirWakeLocalVoice(private val context:Context){
     private var done:((Boolean)->Unit)?=null
     private var pending:Runnable?=null
     private var timeout:Runnable?=null
-    private var voiceEffect:Equalizer?=null
-    private var voiceSession=0
-    private var effectAttempted=false
-    // A unique session applies only to AIR's TTS. No output-mix session,
-    // system EQ, recorded speech, or cloud calls. Optional on OEM engines.
-    private fun prepareVoiceEffect(){
-        if(effectAttempted)return
-        effectAttempted=true
-        var effect:Equalizer?=null
-        try{
-            val manager=context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-            val session=manager.generateAudioSessionId()
-            if(session<=0)return
-            effect=Equalizer(0,session)
-            val range=effect.bandLevelRange
-            if(range.size!=2||range[0]>range[1])return
-            val count=effect.numberOfBands.toInt()
-            if(count !in 1..64)return
-            for(i in 0 until count){
-                val band=i.toShort()
-                effect.setBandLevel(band,AirFixedVoiceProfile.bandGain(effect.getCenterFreq(band),range[0].toInt(),range[1].toInt()))
-            }
-            if(effect.setEnabled(true)!=android.media.audiofx.AudioEffect.SUCCESS)return
-            voiceSession=session;voiceEffect=effect;effect=null
-        }catch(_:Exception){
-            // Pitch/rate speech still operates when an effect is unavailable.
-        }finally{
-            try{effect?.release()}catch(_:Exception){}
-        }
-    }
+    private var neuralAcquired=false
+    private var neuralTurn:AirNeuralVoice.Turn?=null
     // Initialize before wake so acknowledgment does not pay the cold-start cost.
     fun prepare(){
+        if(!neuralAcquired){neuralAcquired=true;AirNeuralVoice.acquire(context)}
         if(tts!=null)return
         val epoch=++initializationEpoch
         ready=false
@@ -310,10 +281,10 @@ internal class AirWakeLocalVoice(private val context:Context){
             tts=TextToSpeech(context){status->main.post{
                 if(tts==null||epoch!=initializationEpoch)return@post
                 ready=status==TextToSpeech.SUCCESS
-                if(ready){prepareVoiceEffect();pending?.run()} else {
+                if(ready){pending?.run()} else {
                     val failedEngine=tts;tts=null
                     try{failedEngine?.shutdown()}catch(_:Exception){}
-                    finish(generation,false)
+                    if(pending!=null)finish(generation,false)
                     // A later command can retry initialization after transient errors.
                 }
             }}
@@ -358,28 +329,36 @@ internal class AirWakeLocalVoice(private val context:Context){
                     override fun onDone(utteranceId:String?){if(utteranceId=="air-$token")main.post{finish(token,true)}}
                     override fun onError(utteranceId:String?){if(utteranceId=="air-$token")main.post{finish(token,false)}}
                 })
-                val params=Bundle().apply{
-                    if(voiceSession>0&&voiceEffect!=null){
-                        putInt(TextToSpeech.Engine.KEY_PARAM_SESSION_ID,voiceSession)
-                        // Leave modest headroom for the low-mid EQ boost.
-                        putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME,.85f)
-                    }
-                }
+                val params=Bundle()
                 if(engine.speak(text.replace(Regex("VEYLQON",RegexOption.IGNORE_CASE),"Vayl-kon"),TextToSpeech.QUEUE_FLUSH,params,"air-$token")!=TextToSpeech.SUCCESS)finish(token,false)
             }catch(_:Exception){finish(token,false)}
         }
-        pending=request
         prepare()
-        if(ready)request.run()
+        fun platform(){
+            if(token!=generation)return
+            pending=request
+            if(ready)request.run()
+            else if(tts==null)finish(token,false)
+        }
+        val normalized=text.replace(Regex("VEYLQON",RegexOption.IGNORE_CASE),"Vayl-kon")
+        if(Locale.forLanguageTag(locale).language=="en"){
+            neuralTurn=AirNeuralVoice.speak(normalized,limit){ok,started->
+                if(token==generation){
+                    neuralTurn=null
+                    if(ok||started)finish(token,ok) else platform()
+                }
+            }
+            if(neuralTurn!=null)return
+        }
+        platform()
     }
     private fun finish(token:Int,ok:Boolean){if(token!=generation)return;val cb=done;stop();cb?.invoke(ok)}
-    fun stop(){generation++;done=null;pending=null;timeout?.let{main.removeCallbacks(it)};timeout=null;try{tts?.stop()}catch(_:Exception){}}
+    fun stop(){generation++;neuralTurn?.cancel();neuralTurn=null;done=null;pending=null;timeout?.let{main.removeCallbacks(it)};timeout=null;try{tts?.stop()}catch(_:Exception){}}
     fun cancel(){val cb=done;stop();cb?.invoke(false)}
     fun destroy(){
         cancel();initializationEpoch++;val engine=tts;tts=null;ready=false
         try{engine?.shutdown()}catch(_:Exception){}
-        val effect=voiceEffect;voiceEffect=null;voiceSession=0;effectAttempted=false
-        try{effect?.release()}catch(_:Exception){}
+        if(neuralAcquired){neuralAcquired=false;AirNeuralVoice.release()}
     }
 }
 

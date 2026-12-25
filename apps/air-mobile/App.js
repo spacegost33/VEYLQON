@@ -853,10 +853,11 @@ function AIR(){
       <Text style={styles.text}>Speech and voice</Text>
       <View style={styles.row}><Text style={[styles.muted,{flex:1}]}>Allow Android speech provider fallback (audio may leave device)</Text><Switch trackColor={{false:'#57303C',true:'#A83D52'}} thumbColor={'#FFA4B1'} value={!!diag.onlineSpeech} onValueChange={v=>policy('onlineSpeech',v)}/></View>
       <View style={styles.row}>{[['en','English'],['kn','Kannada'],['hi','Hindi']].map(([k,l])=><Button key={k} label={(local.language===k?'✓ ':'')+l} onPress={()=>chooseLanguage(k)}/>)}</View>
-      <Text style={styles.muted}>AIR uses one deep, controlled tactical voice: a low register and private speech EQ on supported devices. No voice selection. Install Android offline speech and TTS language packs if needed. Male timbre is preferred where available; actual sound depends on your Android engine.</Text>
+      <Text style={styles.muted}>AIR uses one independent British male neural voice for English when ready. No voice picker or exaggerated pitch effects. Kannada, Hindi and unavailable neural speech use natural installed Android offline speech. Neural voice: {diag.neuralVoiceStatus||'idle'}.</Text>
       <Button disabled={busy} label="Preview AIR voice" onPress={async()=>{let paused=false;try{
         if(await bridge.status()!=='off'){paused=await bridge.suspendWake(account);if(!paused)throw Error('Pause wake before testing speech.')}
-        const sample={en:'Copy, sir. AIR standing by. Awaiting your instructions.',kn:'ಸರಿ, ಸರ್. ನಿಮ್ಮ ಸೂಚನೆಗೆ ಸಿದ್ಧವಾಗಿದ್ದೇನೆ.',hi:'समझ गया, सर। आपके निर्देश के लिए तैयार हूँ।'}[local.language]||'Copy, sir. AIR standing by.';
+        const state=await bridge.diagnostics(account);if(local.language==='en'&&state.neuralVoiceStatus!=='ready')throw Error('Neural voice is '+(state.neuralVoiceStatus||'not ready')+'. Wait for preparation, or use a device with sufficient memory and the voice-audition APK.');
+        const sample={en:'Copy, sir. AIR online. Systems operational. Awaiting your orders.',kn:'ಸರಿ, ಸರ್. ನಿಮ್ಮ ಸೂಚನೆಗೆ ಸಿದ್ಧವಾಗಿದ್ದೇನೆ.',hi:'समझ गया, सर। आपके निर्देश के लिए तैयार हूँ।'}[local.language]||'Copy, sir. AIR online.';
         if(!await speech(sample,local.language))throw Error('Offline voice unavailable. Install Android text-to-speech data.');
       }catch(e){fail(e)}finally{if(paused)await bridge.resumeWake(account).catch(fail)}}}/>
     </View>
