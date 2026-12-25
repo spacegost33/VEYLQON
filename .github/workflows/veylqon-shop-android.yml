@@ -93,7 +93,7 @@ jobs:
           mode=os.environ['BUILD_MODE']
           package='com.veylqon.shop' if mode=='production' else 'com.veylqon.shop.preview'
           badging=(root/'shop-badging.txt').read_text()
-          if f"package: name='{package}' versionCode='13308' versionName='1.36.2'" not in badging:
+          if f"package: name='{package}' versionCode='13309' versionName='1.36.3'" not in badging:
               raise SystemExit('Shop package or version mismatch')
           label='Bookvyn' if mode=='production' else 'Bookvyn Preview'
           if f"application-label:'{label}'" not in badging: raise SystemExit('Shop label mismatch')
@@ -108,11 +108,11 @@ jobs:
                   raise SystemExit('Shop signer mismatch. Stop before uploading.')
           PY
           if [ "$BUILD_MODE" = production ]; then
-            cp "$apk" VEYLQON-Shop-1.36.2.apk
-            echo "SHOP_APK=VEYLQON-Shop-1.36.2.apk" >> "$GITHUB_ENV"
+            cp "$apk" VEYLQON-Shop-1.36.3.apk
+            echo "SHOP_APK=VEYLQON-Shop-1.36.3.apk" >> "$GITHUB_ENV"
           else
-            cp "$apk" VEYLQON-Shop-1.36.2-preview.apk
-            echo "SHOP_APK=VEYLQON-Shop-1.36.2-preview.apk" >> "$GITHUB_ENV"
+            cp "$apk" VEYLQON-Shop-1.36.3-preview.apk
+            echo "SHOP_APK=VEYLQON-Shop-1.36.3-preview.apk" >> "$GITHUB_ENV"
           fi
       - uses: actions/upload-artifact@v4
         with:

@@ -27,6 +27,7 @@ class MainActivity:Activity(){
     private val bg=Color.rgb(19,16,20)
     private var registered=false
     private var viewGeneration=0
+    private val hidePasswords=mutableListOf<()->Unit>()
     private val receiver=object:BroadcastReceiver(){override fun onReceive(c:Context?,i:Intent?){status?.text=i?.getStringExtra("status")?:WakeService.lastStatus}}
     private fun dp(x:Int)=(x*resources.displayMetrics.density).toInt()
     override fun onCreate(saved:Bundle?){
@@ -38,7 +39,7 @@ class MainActivity:Activity(){
         if(session.rawToken()!=null)validate() else welcome()
     }
     private fun screen(){
-        viewGeneration++;status=null
+        hidePasswords.forEach{it()};hidePasswords.clear();viewGeneration++;status=null
         val sc=ScrollView(this);sc.setFillViewport(true);sc.setBackgroundColor(bg)
         box=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(26),dp(28),dp(26),dp(28))}
         sc.addView(box);setContentView(sc)
@@ -54,7 +55,24 @@ class MainActivity:Activity(){
     }
     private fun field(label:String,password:Boolean=false,type:Int=InputType.TYPE_CLASS_TEXT):EditText {
         val e=EditText(this).apply{hint=label;setHintTextColor(muted);setTextColor(ink);inputType=if(password)InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD else type;setPadding(dp(12),dp(8),dp(12),dp(8));background=GradientDrawable().apply{setColor(Color.rgb(35,28,33));cornerRadius=dp(12).toFloat()}}
-        box.addView(e,LinearLayout.LayoutParams(-1,dp(53)).apply{topMargin=dp(7)});return e
+        val fieldParams=LinearLayout.LayoutParams(-1,dp(53)).apply{topMargin=dp(7)}
+        if(!password){box.addView(e,fieldParams);return e}
+        val row=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL}
+        row.addView(e,LinearLayout.LayoutParams(0,-1,1f))
+        var visible=false
+        val toggle=Button(this).apply{isAllCaps=false;textSize=12f;minWidth=0;minimumWidth=0;setTextColor(ink);setPadding(dp(8),0,dp(8),0);background=GradientDrawable().apply{cornerRadius=dp(12).toFloat();setColor(Color.rgb(35,28,33))}}
+        fun show(value:Boolean){
+            val position=e.selectionEnd.coerceIn(0,e.text.length)
+            visible=value
+            e.transformationMethod=if(value)null else android.text.method.PasswordTransformationMethod.getInstance()
+            e.setSelection(position)
+            toggle.text=if(value)"Hide" else "Show"
+            toggle.contentDescription=(if(value)"Hide " else "Show ")+label
+        }
+        show(false);toggle.setOnClickListener{show(!visible)}
+        row.addView(toggle,LinearLayout.LayoutParams(dp(72),-1).apply{marginStart=dp(6)})
+        box.addView(row,fieldParams);hidePasswords.add{show(false)}
+        return e
     }
     private fun welcome(){
         screen();text("A I R",48f,ink,true);art(260);text("Your intelligence. Always ready.",23f,ink,true);text("A personal agent by VEYLQON",14f,muted);button("Get started"){authChoice()}
@@ -201,5 +219,6 @@ class MainActivity:Activity(){
         val token=session.rawToken();stopService(Intent(this,WakeService::class.java));session.clear();getSharedPreferences("air_review",MODE_PRIVATE).edit().clear().apply();WakeService.draft=null;NotificationBridge.clear();getSharedPreferences("air_control",MODE_PRIVATE).edit().clear().apply();welcome()
         if(token!=null)worker.execute{try{BrainClient.json("/api/logout",JSONObject(),token)}catch(_:Exception){}}
     }
+    override fun onPause(){hidePasswords.forEach{it()};super.onPause()}
     override fun onDestroy(){if(registered)unregisterReceiver(receiver);worker.shutdownNow();super.onDestroy()}
 }

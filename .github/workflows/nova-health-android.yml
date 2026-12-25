@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
-      APK_NAME: VEYLQON-Health-1.36.2.apk
+      APK_NAME: VEYLQON-Health-1.36.3.apk
 
     defaults:
       run:
@@ -80,7 +80,7 @@ jobs:
         run: |
           apk=android/app/build/outputs/apk/release/app-release.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$apk"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" | grep -F "package: name='com.novax.health' versionCode='52' versionName='1.36.2'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" | grep -F "package: name='com.novax.health' versionCode='53' versionName='1.36.3'"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" | grep -F "application-label:'Fitvyn'"
           cp "$apk" "$APK_NAME"
 

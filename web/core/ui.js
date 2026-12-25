@@ -33,7 +33,18 @@ export function btn(label, fn, style = '') { return el('button', { type: 'button
 let toastTimer;
 export function toast(message, error = false) { const n = $('#toast'); if (!n)
     return; n.textContent = message; n.className = 'show' + (error ? ' error' : ''); clearTimeout(toastTimer); toastTimer = setTimeout(() => n.className = '', 5000); }
-export function input(label, type = 'text', value = '', attrs = {}) { const n = el('input', { type, value, ...attrs }); return { node: el('label', { class: 'field' }, el('span', {}, label), n), input: n }; }
+let passwordFieldId=0;
+export function input(label, type = 'text', value = '', attrs = {}) {
+ const n=el('input',{type,value,...attrs});
+ if(type!=='password')return {node:el('label',{class:'field'},el('span',{},label),n),input:n};
+ n.type='password';n.id=n.id||'password-field-'+(++passwordFieldId);
+ const toggle=el('button',{type:'button',class:'password-toggle','aria-controls':n.id,'aria-pressed':'false','aria-label':'Show '+label},'Show');
+ function setShown(shown){n.type=shown?'text':'password';toggle.textContent=shown?'Hide':'Show';toggle.setAttribute('aria-pressed',String(shown));toggle.setAttribute('aria-label',(shown?'Hide ':'Show ')+label)}
+ toggle.addEventListener('click',()=>setShown(n.type==='password'));
+ n.addEventListener('input',()=>{if(!n.value)setShown(false)});
+ const node=el('div',{class:'field password-field'},el('label',{for:n.id},label),el('div',{class:'password-row'},n,toggle));
+ return {node,input:n,hidePassword:()=>setShown(false)};
+}
 export function select(label, options, value) { const n = el('select', {}, options.map(x => typeof x === 'string' ? el('option', { value: x }, x) : el('option', { value: x.value }, x.label))); n.value = value ?? n.options[0]?.value ?? ''; return { node: el('label', { class: 'field' }, el('span', {}, label), n), input: n }; }
 export function textarea(label, value = '') { const n = el('textarea', {}, value); return { node: el('label', { class: 'field wide' }, el('span', {}, label), n), input: n }; }
 export function metric(label, value, sub) { return el('div', { class: 'metric' }, muted(label), el('strong', {}, value), sub ? muted(sub) : null); }
@@ -55,7 +66,7 @@ export function link(label, href) { try {
 catch {
     return muted('Invalid link');
 } }
-export function simpleForm(fields, submit, label = 'Save') { const f = el('form', { class: 'stack' }, el('div', { class: 'form-grid' }, fields.map(x => x.node)), el('button', { class: 'btn primary', type: 'submit' }, label)); f.addEventListener('submit', async (e) => { e.preventDefault(); const b = f.querySelector('button[type=submit]'); b.disabled = true; try {
+export function simpleForm(fields, submit, label = 'Save') { const f = el('form', { class: 'stack' }, el('div', { class: 'form-grid' }, fields.map(x => x.node)), el('button', { class: 'btn primary', type: 'submit' }, label)); f.addEventListener('submit', async (e) => { e.preventDefault(); const b = f.querySelector('button[type=submit]'); b.disabled = true; fields.forEach(x=>x.hidePassword?.()); try {
     await submit();
 }
 catch (err) {

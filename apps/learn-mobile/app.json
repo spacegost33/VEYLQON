@@ -2,13 +2,13 @@
   "expo": {
     "name": "Skilqon",
     "slug": "veylqon-learn",
-    "version": "1.36.2",
+    "version": "1.36.3",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "veylqonlearn",
     "android": {
       "package": "com.veylqon.learn",
-      "versionCode": 13602,
+      "versionCode": 13603,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive.png",
         "backgroundColor": "#20313D"

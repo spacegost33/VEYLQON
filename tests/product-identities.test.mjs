@@ -4,11 +4,11 @@ import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url));
 const versions=[
- ['life-os-mobile','Livtide','com.novax.lifeos',11,'life','1.36.2'],
- ['health-mobile','Fitvyn','com.novax.health',52,'health','1.36.2'],
- ['air-mobile','AIR','com.veylqon.air',13702,'air','1.37.2'],
- ['learn-mobile','Skilqon','com.veylqon.learn',13602,'learn','1.36.2'],
- ['shop-mobile','Bookvyn','com.veylqon.shop',13308,'store','1.36.2']
+ ['life-os-mobile','Livtide','com.novax.lifeos',12,'life','1.36.3'],
+ ['health-mobile','Fitvyn','com.novax.health',53,'health','1.36.3'],
+ ['air-mobile','AIR','com.veylqon.air',13703,'air','1.37.3'],
+ ['learn-mobile','Skilqon','com.veylqon.learn',13603,'learn','1.36.3'],
+ ['shop-mobile','Bookvyn','com.veylqon.shop',13309,'store','1.36.3']
 ];
 test('five separate app identities preserve package updates and use distinct launcher icons',()=>{
  const hashes=new Set();

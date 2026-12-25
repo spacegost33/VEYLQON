@@ -2,14 +2,14 @@
   "expo": {
     "name": "Bookvyn",
     "slug": "veylqon-shop",
-    "version": "1.36.2",
+    "version": "1.36.3",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "scheme": "veylqonshop",
     "android": {
       "package": "com.veylqon.shop",
-      "versionCode": 13308,
+      "versionCode": 13309,
       "allowBackup": false,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive.png",

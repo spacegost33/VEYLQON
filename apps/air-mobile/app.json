@@ -2,14 +2,14 @@
   "expo": {
     "name": "AIR",
     "slug": "veylqon-air",
-    "version": "1.37.2",
+    "version": "1.37.3",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "scheme": "veylqonair",
     "android": {
       "package": "com.veylqon.air",
-      "versionCode": 13702,
+      "versionCode": 13703,
       "allowBackup": false,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive.png",

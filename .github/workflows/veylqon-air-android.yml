@@ -27,7 +27,7 @@ jobs:
       AIR_NOTIFICATION_ACCESS_ENABLED: ${{ inputs.air_notification_test && '1' || '0' }}
       AIR_OWNER_EXPERIMENTAL: ${{ inputs.air_owner_experimental && '1' || '0' }}
       AIR_NEURAL_VOICE: ${{ inputs.air_neural_voice && '1' || '0' }}
-      APK_NAME: ${{ (inputs.air_neural_voice && inputs.air_owner_experimental) && 'VEYLQON-AIR-1.37.2-CommandResearch.apk' || inputs.air_notification_test && 'VEYLQON-AIR-1.37.2-NotificationTest.apk' || (inputs.air_owner_experimental && 'VEYLQON-AIR-1.37.2-OwnerTest.apk' || (inputs.air_neural_voice && 'VEYLQON-AIR-1.37.2-VoiceAudition.apk' || 'VEYLQON-AIR-1.37.2.apk')) }}
+      APK_NAME: ${{ (inputs.air_neural_voice && inputs.air_owner_experimental) && 'VEYLQON-AIR-1.37.3-CommandResearch.apk' || inputs.air_notification_test && 'VEYLQON-AIR-1.37.3-NotificationTest.apk' || (inputs.air_owner_experimental && 'VEYLQON-AIR-1.37.3-OwnerTest.apk' || (inputs.air_neural_voice && 'VEYLQON-AIR-1.37.3-VoiceAudition.apk' || 'VEYLQON-AIR-1.37.3.apk')) }}
     defaults:
       run:
         working-directory: apps/air-mobile
@@ -101,7 +101,7 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$apk"
           cp "$apk" "$APK_NAME"
           AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
-          "$AAPT" dump badging "$APK_NAME" | grep -F "package: name='com.veylqon.air' versionCode='13702' versionName='1.37.2'"
+          "$AAPT" dump badging "$APK_NAME" | grep -F "package: name='com.veylqon.air' versionCode='13703' versionName='1.37.3'"
           "$AAPT" dump badging "$APK_NAME" | grep -F "application-label:'AIR'"
           "$AAPT" dump permissions "$APK_NAME" | grep -F android.permission.SYSTEM_ALERT_WINDOW
           "$AAPT" dump xmltree "$APK_NAME" AndroidManifest.xml | grep -F AirWakeService

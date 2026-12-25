@@ -47,7 +47,7 @@ export function recordEditor(ctx, kind, existing = null, preset = {}) {
     }
     const form = el('form', {}, fieldLayout, el('button', { type: 'submit', class: 'btn primary' }, existing ? 'Save changes' : 'Create'));
     const dialog = modal(`${existing ? 'Edit' : 'New'} · ${schema.label}`, form);
-    form.addEventListener('submit', async (e) => { e.preventDefault(); const save = form.querySelector('button'); save.disabled = true; try {
+    form.addEventListener('submit', async (e) => { e.preventDefault(); const save = form.querySelector('button[type=submit]'); save.disabled = true; try {
         const data = Object.fromEntries(Object.entries(controls).map(([k, n]) => [k, schema.fields[k].type === 'checkbox' ? n.checked : schema.fields[k].type === 'number' ? Number(n.value) : n.value]));
         if(kind==='lo.tasks'&&data.status==='Completed'&&existing?.status!=='Completed')data.completed=today();
         if (existing)

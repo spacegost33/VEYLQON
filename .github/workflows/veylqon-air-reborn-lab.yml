@@ -1,7 +1,18 @@
-name: AIR Reborn private lab
+name: VEYLQON AIR Reborn Android
 on:
   workflow_dispatch:
     inputs:
+      build_mode:
+        description: "Private device test or explicitly approved production-compatible APK"
+        type: choice
+        options:
+          - private
+          - production
+        default: private
+      production_confirmed:
+        description: "Only after device tests and voice/model redistribution review"
+        type: boolean
+        default: false
       notification_research:
         description: "Additionally build private notification research lab (not public)"
         type: boolean
@@ -16,6 +27,19 @@ jobs:
       run:
         working-directory: apps/air-mobile/reborn
     steps:
+      - name: Validate production build approval
+        env:
+          BUILD_MODE: ${{ inputs.build_mode }}
+          CONFIRMED: ${{ inputs.production_confirmed }}
+          APPROVED: ${{ vars.AIR_REBORN_PRODUCTION_APPROVED }}
+          NOTIFICATION_RESEARCH: ${{ inputs.notification_research }}
+          EXPECTED_SIGNER: '1f77b9ed4a491bd7269b1a6d75a79ec6cc927410c84fbaa03644ad705bdfa0f7'
+        run: |
+          if [[ "$BUILD_MODE" == production ]]; then
+            [[ "$GITHUB_REF" == refs/heads/main && "$CONFIRMED" == true && "$APPROVED" == true && "$NOTIFICATION_RESEARCH" == false ]] || { echo "AIR production is gated on main, device tests, license review, and explicit approval"; exit 1; }
+            signer="$(printf '%s' "$EXPECTED_SIGNER" | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+            [[ "$signer" =~ ^[0-9a-f]{64}$ ]] || { echo "Verified certificate fingerprint is invalid"; exit 1; }
+          fi
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
@@ -40,18 +64,56 @@ jobs:
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.1.12297006"
           bash android/scripts/prepare-build.sh
       - name: Build separately signed private debug APK
+        if: inputs.build_mode == 'private'
         run: cd android && gradle :app:assembleStandardDebug --no-daemon
       - uses: actions/upload-artifact@v4
+        if: inputs.build_mode == 'private'
         with:
           name: AIR-reborn-standard-private
           path: apps/air-mobile/reborn/android/app/build/outputs/apk/standard/debug/*.apk
           if-no-files-found: error
       - name: Build notification research APK
-        if: inputs.notification_research
+        if: inputs.build_mode == 'private' && inputs.notification_research
         run: cd android && gradle :app:assembleNotificationLabDebug --no-daemon
       - uses: actions/upload-artifact@v4
-        if: inputs.notification_research
+        if: inputs.build_mode == 'private' && inputs.notification_research
         with:
           name: AIR-reborn-notification-research-private
           path: apps/air-mobile/reborn/android/app/build/outputs/apk/notificationLab/debug/*.apk
+          if-no-files-found: error
+
+      - name: Build production-compatible AIR using original signer
+        if: inputs.build_mode == 'production'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          AIR_REBORN_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          AIR_REBORN_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          AIR_REBORN_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          EXPECTED_SIGNER: '1f77b9ed4a491bd7269b1a6d75a79ec6cc927410c84fbaa03644ad705bdfa0f7'
+        run: |
+          set -euo pipefail
+          export AIR_REBORN_KEYSTORE_PATH="$RUNNER_TEMP/air-reborn-release.jks"
+          trap 'rm -f "$AIR_REBORN_KEYSTORE_PATH"' EXIT
+          python - <<'PYKEY'
+          import os, base64, pathlib
+          raw = base64.b64decode(os.environ['KEYSTORE_BASE64'], validate=True)
+          if not raw:
+              raise SystemExit("Original AIR keystore is missing")
+          p = pathlib.Path(os.environ['AIR_REBORN_KEYSTORE_PATH'])
+          p.write_bytes(raw)
+          p.chmod(0o600)
+          PYKEY
+          cd android
+          gradle :app:assembleStandardRelease -PairProduction=true --no-daemon
+          apk="$(find app/build/outputs/apk/standard/release -name '*.apk' -type f -print -quit)"
+          test -f "$apk"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" | grep -F "package: name='com.veylqon.air' versionCode='13800' versionName='1.38.0'"
+          cert="$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$apk" | awk -F ': ' '/Signer #1 certificate SHA-256 digest:/{print $2}' | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          expected="$(printf '%s' "$EXPECTED_SIGNER" | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          [[ "$cert" == "$expected" ]] || { echo "Signer mismatch — refusing to upload production-compatible APK"; exit 1; }
+      - uses: actions/upload-artifact@v4
+        if: inputs.build_mode == 'production'
+        with:
+          name: veylqon-air-reborn-production-compatible-signed-apk
+          path: apps/air-mobile/reborn/android/app/build/outputs/apk/standard/release/*.apk
           if-no-files-found: error

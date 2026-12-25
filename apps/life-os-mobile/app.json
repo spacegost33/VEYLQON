@@ -2,14 +2,14 @@
   "expo": {
     "name": "Livtide",
     "slug": "nova-x-life-os",
-    "version": "1.36.2",
+    "version": "1.36.3",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "scheme": "novax",
     "android": {
       "package": "com.novax.lifeos",
-      "versionCode": 11,
+      "versionCode": 12,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive.png",
         "backgroundColor": "#192D3B"
