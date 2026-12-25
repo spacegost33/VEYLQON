@@ -31,7 +31,11 @@ jobs:
         run: python -m unittest discover -s tests -v
       - name: Prepare pinned Android dependencies and build native engine
         run: |
-          sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.1.12297006" "cmake;3.22.1"
+          export ANDROID_HOME="$ANDROID_SDK_ROOT"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0" "ndk;27.1.12297006" "cmake;3.22.1"
           python -m pip install --disable-pip-version-check --only-binary=:all: sentencepiece==0.2.0
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.1.12297006"
           bash android/scripts/prepare-build.sh
