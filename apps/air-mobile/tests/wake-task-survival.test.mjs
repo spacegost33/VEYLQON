@@ -12,13 +12,19 @@ test('standalone wake plugin upgrades old manifest and remains private, micropho
   withAndroidManifest:(c,callback)=>{callback({modResults:before});return c},
   withAppBuildGradle:c=>c,withMainApplication:c=>c
  };
- const load=Module._load,exists=fs.existsSync,previous=process.env.AIR_WAKE_ENABLED;
+ const load=Module._load,exists=fs.existsSync,previous=process.env.AIR_WAKE_ENABLED,previousNeural=process.env.AIR_NEURAL_VOICE;
  try{
   Module._load=function(name,...args){if(name==='expo/config-plugins')return fixture;return load.call(this,name,...args)};
-  fs.existsSync=p=>String(p).includes('air-wake-assets')||exists(p);
+  let voiceAssets=false;
+  fs.existsSync=p=>String(p).includes('air-voice-assets')?voiceAssets:String(p).includes('air-wake-assets')||exists(p);
   process.env.AIR_WAKE_ENABLED='1';
   const plugin=require('../with-air-wake.js');
-  plugin({});plugin({});
+  process.env.AIR_NEURAL_VOICE='1';
+  assert.throws(()=>plugin({}),/AIR neural voice missing verified asset voice.onnx/);
+  voiceAssets=true;
+  plugin({});
+  process.env.AIR_NEURAL_VOICE='0';
+  plugin({});
   const services=before.manifest.application[0].service;
   const wake=services.filter(s=>s.$['android:name']==='.AirWakeService');
   assert.equal(wake.length,1);
@@ -32,6 +38,7 @@ test('standalone wake plugin upgrades old manifest and remains private, micropho
  }finally{
   Module._load=load;fs.existsSync=exists;
   if(previous===undefined)delete process.env.AIR_WAKE_ENABLED;else process.env.AIR_WAKE_ENABLED=previous;
+  if(previousNeural===undefined)delete process.env.AIR_NEURAL_VOICE;else process.env.AIR_NEURAL_VOICE=previousNeural;
  }
  assert.match(read('../health-mobile/with-air-wake.js'),/android:stopWithTask':'true'/);
 });
