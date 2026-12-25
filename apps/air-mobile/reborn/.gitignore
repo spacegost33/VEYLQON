@@ -1,0 +1,11 @@
+android/.gradle/
+android/app/build/
+android/app/libs/
+android/app/src/main/jniLibs/
+android/app/src/main/assets/air-voice/
+android/app/src/main/assets/air-kws/
+android/app/src/main/assets/third-party/
+__pycache__/
+*.apk
+*.jks
+*.sqlite*

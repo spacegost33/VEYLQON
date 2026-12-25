@@ -1,3 +1,4 @@
+import bookvyn from './bookvyn.mjs';
 import { assert, text, number, uuid, now, parseRow } from '../../core/util.js';
 import { isAdmin } from '../../core/auth.js';
 import { categories,productKinds } from '../../../web/core/store-model.js';
@@ -35,6 +36,7 @@ const publicItem=r=>{
 
 export default async function store(ctx) {
  const {db,user,path,method,body,send,url}=ctx;
+ if(await bookvyn(ctx))return true;
  if(await localSellerRoutes(ctx))return true;
  if(path==='/api/store/saved'&&method==='GET'){
   const rows=(await db.query("SELECT * FROM nx2_records WHERE owner=? AND kind IN ('ns.cart','ns.wishlist') AND deleted=0 ORDER BY updated DESC LIMIT 500",[user.id])).rows;

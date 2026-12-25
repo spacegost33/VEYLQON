@@ -1,0 +1,23 @@
+# AIR Reborn · private Android lab
+An independent native Kotlin rebuild, intended for `apps/air-mobile/reborn/` within VEYLQON. Exact integration base 82f62126336fa011d2a6c1029e81eb8002d1479f. It does not replace the currently released APK, production Worker, account database, signing key, or package ID. Lab package `ai.airreborn.lab` is deliberately separate.
+
+## What is implemented
+- Welcome with only Get started, then login / create account, email verification, account-scoped encrypted token storage, grouped device setup.
+- Local Sherpa keyword detection for AIR, Hey/Hello/Hi AIR, Wake up AIR, AIR Wake up, plain AIR and Wake up. Custom name uses on-device Android recognition fallback. Voice recognition after wake is Android's local recognition service where available. No server wake traffic.
+- Ember active-only transparent overlay, microphone foreground service with mandatory Android notification, on-device independent British male tactical voice pack. The upstream model is not a character or actor replica. When voice pack isn't ready the app provides visual status and a short earcon, not an unrelated speaker. English synthesis only.
+- Intent parsing, arithmetic and supported Android handoffs; sequential commands cease on blocked steps, contextual pending confirmations, 45-second nudge and 60-second idle timer, explicit sleep/stop. No universal third-party UI control.
+- Optional pinned 219 MB on-device LFM candidate, ARM64 llama.cpp runtime, checksum verification and opt-in download. For complex tasks use existing VEYLQON hosted agent only with consent, for simple questions local first. Cloud quota failures reported. Local model replies are not executable instructions.
+- Existing cloud endpoint adapters (login/register/session, email verification, stream, agent, reviewed Python, Life OS task creation/read). Code artifact review and export via Android document picker, no automatic execution.
+- User-entered reminders schedule Android inexact alarms, not guaranteed while powered off or after reboot; clock/calendar settings handoffs are not claimed as verified actions.
+- No owner voice enrollment, no accessibility permission, no notification listener in the default lab, no hidden microphone indicator.
+
+## Build
+Private research only. Install JDK 17, Gradle 8.14.x, Android SDK 36, build tools 36, NDK 27.1.12297006, CMake 3.22.1 and Python with sentencepiece 0.2.0. Run `android/scripts/prepare-build.sh`, then `cd android && gradle :app:assembleStandardDebug`. All third-party downloads are pinned and the voice/model licenses must be reviewed before commercial redistribution. The optional local text model is not in the APK.
+
+## Verification
+Local Kotlin tests in android/tests. APK compilation does not establish real-phone functionality; required device tests include local microphone service, speaker quality, background swiping and OEM battery limits, permission and sign-in behavior, physical ARM64 inference, multi-action handoffs, recognition languages and false wake rate. Android force-stop cannot be bypassed. No live payment, cloud quota or app deployment tests. Cloud URL remains existing production, only authenticate on your device; avoid submitting test credentials to logs.
+
+## Private Python brain
+Run `python -m unittest discover -s tests -v`; use `python -m air.server --port 8765 --db air-private.sqlite` for loopback private testing. It verifies the existing VEYLQON bearer token over HTTPS and isolates tasks, files, reminders and preferences by account. Local Ollama is an optional loopback provider; cloud agent calls require explicit request consent and use separate configurable global/per-user daily request allowances (not Cloudflare neurons). Complex cloud task may defer on quota; retry requires a fresh user request. Durable task state survives client disconnect; unfinished jobs are marked interrupted after server restart. Cancellation prevents late result commitment but cannot guarantee aborting a provider request already sent. No provider-neutral server deployment was performed. Android currently uses the existing production endpoints, not this loopback server. Python code execution fails closed unless Linux bubblewrap and prlimit sandbox works. Reminders are delivered through authenticated due-list polling, not an installed cloud notification scheduler.
+
+A separate `notificationLab` flavor contains allowlisted, permissioned notification announcement and reviewed reply support. Standard APK excludes the service declaration. Screen assistance uses Android's explicit role and assist gesture, only locally available noneditable labels, user opt-in and transient preview. See docs/DEVICE-TEST-CHECKLIST.md and docs/MODEL-AND-VOICE.md.

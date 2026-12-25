@@ -1,0 +1,53 @@
+name: AIR Reborn private lab
+on:
+  workflow_dispatch:
+    inputs:
+      notification_research:
+        description: "Additionally build private notification research lab (not public)"
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  private-lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: apps/air-mobile/reborn
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+      - name: Test private Python brain
+        run: python -m unittest discover -s tests -v
+      - name: Prepare pinned Android dependencies and build native engine
+        run: |
+          sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.1.12297006" "cmake;3.22.1"
+          python -m pip install --disable-pip-version-check --only-binary=:all: sentencepiece==0.2.0
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.1.12297006"
+          bash android/scripts/prepare-build.sh
+      - name: Build separately signed private debug APK
+        run: cd android && gradle :app:assembleStandardDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AIR-reborn-standard-private
+          path: apps/air-mobile/reborn/android/app/build/outputs/apk/standard/debug/*.apk
+          if-no-files-found: error
+      - name: Build notification research APK
+        if: inputs.notification_research
+        run: cd android && gradle :app:assembleNotificationLabDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        if: inputs.notification_research
+        with:
+          name: AIR-reborn-notification-research-private
+          path: apps/air-mobile/reborn/android/app/build/outputs/apk/notificationLab/debug/*.apk
+          if-no-files-found: error
