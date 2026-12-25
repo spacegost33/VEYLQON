@@ -1,0 +1,23 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-permission android:name="android.permission.INTERNET"/>
+  <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"/>
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+  <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
+  <uses-permission android:name="com.android.alarm.permission.SET_ALARM"/>
+  <queries><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent><intent><action android:name="android.speech.RecognitionService"/></intent><intent><action android:name="android.intent.action.TTS_SERVICE"/></intent></queries>
+  <application android:label="AIR Lab" android:icon="@drawable/ic_air_ember" android:theme="@android:style/Theme.Material.NoActionBar" android:allowBackup="false" android:usesCleartextTraffic="false" android:extractNativeLibs="true">
+    <activity android:name=".MainActivity" android:exported="true">
+      <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+    </activity>
+    <service android:name=".WakeService" android:exported="false" android:foregroundServiceType="microphone" android:stopWithTask="false"/>
+    <service android:name=".AirAssistService" android:permission="android.permission.BIND_VOICE_INTERACTION" android:exported="true">
+        <intent-filter><action android:name="android.service.voice.VoiceInteractionService"/></intent-filter>
+        <meta-data android:name="android.voice_interaction" android:resource="@xml/air_assistant"/>
+    </service>
+    <service android:name=".AirAssistSessions" android:permission="android.permission.BIND_VOICE_INTERACTION" android:exported="true"/>
+    <receiver android:name=".ReminderReceiver" android:exported="false"/>
+    <service android:name=".AirNeuralVoiceService" android:exported="false" android:process=":airvoice"/>
+  </application>
+</manifest>
