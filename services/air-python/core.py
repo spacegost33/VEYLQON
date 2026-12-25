@@ -152,7 +152,8 @@ def provider_body(kind,msgs,stream=False):
     model=MODELS["chat" if kind=="answer" else "agent"]
     body={"model":model,"messages":msgs,"max_tokens":256 if kind=="answer" else 800 if kind=="plan" else 1200,
           "temperature":0.2 if kind=="answer" else 0,"stream":stream,"store":False,"tool_choice":"none"}
-    if kind!="answer": body.update({"reasoning_effort":"low","response_format":{"type":"json_object"}})
+    if kind=="answer": body["chat_template_kwargs"]={"enable_thinking":False}
+    else: body.update({"reasoning_effort":"low","response_format":{"type":"json_object"}})
     return body
 
 def answer_request(data):

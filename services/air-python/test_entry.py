@@ -29,6 +29,15 @@ class TestEntry(unittest.IsolatedAsyncioTestCase):
     async def test_private_boundary(self):
         result=await self.make().fetch(self.req("answer",{},secret="wrong"))
         self.assertEqual(result.status,404)
+    async def test_probe_checks_actual_config_and_secret_without_inference(self):
+        d=self.make()
+        with patch.object(entry,"fetch",None):
+            r=await d.fetch(self.req("probe",{}))
+            self.assertEqual(json.loads(r.body),{"ready":True})
+            self.assertEqual((await d.fetch(self.req("probe",{},secret="wrong"))).status,404)
+            self.assertEqual((await d.fetch(self.req("probe",{"extra":1}))).status,502)
+            d.env.VEYLQON_AIR_CF_TOKEN="incorrect token with spaces"
+            self.assertEqual((await d.fetch(self.req("probe",{}))).status,502)
     async def test_answer_stream_passed_through(self):
         data={"text":"Explain DNS","language":"en","scope":"general","history":[]}
         async def fake(url,**kw):
@@ -52,8 +61,9 @@ class TestEntry(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("c"*40,result.body)
     async def test_provider_error_generic(self):
         async def fake(*a,**kw): raise RuntimeError("secret")
-        with patch.object(entry,"fetch",fake):
+        with patch.object(entry,"fetch",fake), patch("builtins.print") as log:
             result=await self.make().fetch(self.req("plan",{"text":"Set timer","language":"en"}))
+        log.assert_called_once_with("AIR_PY failure", "provider_headers", "runtime")
         self.assertEqual(result.status,502)
         self.assertNotIn("secret",result.body)
 

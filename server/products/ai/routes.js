@@ -3,7 +3,7 @@ import { assert } from '../../core/util.js';
 import { interpretAir } from './air-intent.js';
 import { draftLifeAction } from './life-agent.js';
 import {veylqonModelConfig,veylqonAgentModelConfig,cloudRequestOptions} from './veylqon-provider.js';
-import {pythonAirSelected,pythonAirAvailable} from './air-python-binding.js';
+import {pythonAirSelected,pythonAirAvailable,pythonAirHealthy} from './air-python-binding.js';
 import {builtInAirComplete} from './air-built-in.js';
 import {airAnswerStream} from './air-answer-stream.js';
 import {airAgent,airAgentTasks,airAgentExecute} from './air-agent.js';
@@ -28,7 +28,7 @@ export default async function ai(ctx) {
         return send(await draftLifeAction(ctx, completeChat));
     if (path === '/api/ai/air-research' && method === 'POST')return send(await airResearch(ctx));
     if (path === '/api/ai/air-agent/tasks' && method === 'GET')return airAgentTasks(ctx);
-    if (path === '/api/ai/air-agent/status' && method === 'GET')return send({configured:pythonAirSelected()?pythonAirAvailable(ctx):!!veylqonAgentModelConfig()});
+    if (path === '/api/ai/air-agent/status' && method === 'GET')return send({configured:pythonAirSelected()?await pythonAirHealthy(ctx):!!veylqonAgentModelConfig()});
     if (path === '/api/ai/air-agent/plan' && method === 'POST')return send(await airPlanDraft(ctx));
     if (path === '/api/ai/air-agent/execute' && method === 'POST')return send(await airAgentExecute(ctx));
     if (path === '/api/ai/air-agent' && method === 'POST')return airAgent(ctx);

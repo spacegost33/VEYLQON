@@ -48,3 +48,9 @@ gh workflow run veylqon-air-python.yml --ref main -f deploy_private=true
 ```
 
 This does not configure secrets, enable the service binding, or select the Python engine in production. Follow the separate dashboard steps above. The workflow has not yet executed on a GitHub runner.
+
+### Hosted inference troubleshooting (1.37.1 cloud-only hotfix)
+
+The conversational GLM model requests its supported `chat_template_kwargs.enable_thinking=false`; the advanced Qwen model keeps low reasoning and the validated bounded tool loop. No token, prompt, intermediate reasoning, or provider response is logged. A private authenticated `/probe` checks the live Python Worker configuration and shared-secret match without issuing any inference request. The existing authenticated `/api/ai/air-agent/status` now returns `configured:true` only if that probe succeeds when Python is selected. This is **not** a model-inference quality or availability guarantee.
+
+Keep `VEYLQON_AIR_AGENT_ENGINE` unset while deploying the backend and Python fix; the direct JS gateway remains available and both model IDs are unchanged. After both deployments succeed, test the fast and advanced routes. Set the engine to `python` and test again; if the actual probe fails or model calls fail, unset the engine to restore the direct gateway. Use the private Python Worker's real-time logs to find `AIR_PY auth_denied`, `AIR_PY provider_http` (numeric status), or `AIR_PY failure` (fixed stage/category). A 404 probe may indicate a mismatched shared secret, missing deployment, or incorrect route; check the matching two Worker secrets and the binding without sharing values. A successful probe only validates configuration format and secret match, not provider authentication. Keep Cloudflare plan Free and the trial quotas unchanged until measured usage is known. This update changes no Android source, storage, user data, package identity or signing.

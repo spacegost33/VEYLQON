@@ -29,7 +29,7 @@ test('hosted gateway supports the existing streamed response protocol without ex
  let called=0;
  const result=await airAnswerStream({body:async()=>({provider:'veylqon',consent:true,text:'Explain a compiler',language:'en'}),sendStream:s=>new Response(s).text()},{config,fetcher:async(url,opts)=>{
   called++;assert.equal(url,config.endpoint);assert.equal(opts.headers.Authorization,'Bearer '+config.key);
-  const b=JSON.parse(opts.body);assert.equal(b.model,config.model);assert.equal(b.stream,true);assert.equal(b.max_tokens,256);
+  const b=JSON.parse(opts.body);assert.equal(b.model,config.model);assert.equal(b.stream,true);assert.equal(b.max_tokens,256);assert.deepEqual(b.chat_template_kwargs,{enable_thinking:false});
   return new Response('data: {"choices":[{"delta":{"reasoning_content":"hidden"}}]}\n\ndata: {"choices":[{"delta":{"content":"A compiler translates code."}}]}\n\ndata: [DONE]\n\n',{headers:{'content-type':'text/event-stream'}});
  }});
  assert.equal(called,1);assert.match(result,/A compiler translates code/);assert.doesNotMatch(result,/hidden|bbbbbbbb|api.cloudflare.com/);assert.match(result,/"type":"done"/);

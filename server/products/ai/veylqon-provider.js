@@ -50,5 +50,5 @@ export function managedAirQuota(env=process.env){
 // JSON remains validated locally irrespective of provider formatting support.
 export function cloudRequestOptions(config,{json=false}={}){
  if(config?.backend!=='cloudflare')return {};
- return {store:false,tool_choice:'none',...(config.model==='@cf/qwen/qwen3.8-27b'?{reasoning_effort:'low'}:{}),...(json?{response_format:{type:'json_object'}}:{})};
+ return {store:false,tool_choice:'none',...(config.model==='@cf/qwen/qwen3.8-27b'?{reasoning_effort:'low'}:config.model==='@cf/zai-org/glm-4.7-flash'?{chat_template_kwargs:{enable_thinking:false}}:{}),...(json?{response_format:{type:'json_object'}}:{})};
 }

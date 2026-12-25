@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
-import {pythonAirClient} from '../server/products/ai/air-python-binding.js';
+import {pythonAirClient,pythonAirHealthy} from '../server/products/ai/air-python-binding.js';
 import {airAnswerStream} from '../server/products/ai/air-answer-stream.js';
 import {airAgent} from '../server/products/ai/air-agent.js';
 import {airPlanDraft} from '../server/products/ai/air-plan-draft.js';
@@ -41,6 +41,15 @@ test('Python routing is explicit and requires quota configuration and private bi
  assert.throws(()=>pythonAirClient({airPython:binding}),e=>e.status===503);
  delete process.env.VEYLQON_AIR_AGENT_ENGINE;
  assert.equal(pythonAirClient({airPython:binding}),null);
+});
+
+test('private health check invokes the actual bound worker without model input or credentials in the body',async t=>{
+ const {binding}=setup(t);
+ const check={async fetch(req){assert.equal(new URL(req.url).pathname,'/probe');assert.equal(req.headers.get('X-AIR-Internal'),'a'.repeat(64));assert.deepEqual(await req.json(),{});return Response.json({ready:true})}};
+ assert.equal(await pythonAirHealthy({airPython:check}),true);
+ assert.equal(await pythonAirHealthy({airPython:{fetch:async()=>Response.json({ready:false})}}),false);
+ assert.equal(await pythonAirHealthy({airPython:{fetch:async()=>new Response('Not found',{status:404})}}),false);
+ assert.equal(await pythonAirHealthy({}),false);
 });
 
 test('real Python answer, agent loop and reviewed plan via existing route entry functions',async t=>{

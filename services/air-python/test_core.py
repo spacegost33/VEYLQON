@@ -20,6 +20,7 @@ class TestCore(unittest.TestCase):
         self.assertEqual(result["model"],"@cf/zai-org/glm-4.7-flash")
         self.assertTrue(result["stream"])
         self.assertFalse(result["store"])
+        self.assertEqual(result["chat_template_kwargs"], {"enable_thinking":False})
         self.assertEqual(result["messages"][-1]["content"],"What is DNS?")
         self.assertEqual(result["messages"][-2]["role"],"assistant")
         self.assertNotIn("account",result)
