@@ -14,7 +14,7 @@ permissions:
   contents: read
 jobs:
   android:
-    if: github.ref == 'refs/heads/main' || (github.ref == 'refs/heads/air-bookvyn-candidate' && inputs.build_mode == 'preview')
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     defaults:
