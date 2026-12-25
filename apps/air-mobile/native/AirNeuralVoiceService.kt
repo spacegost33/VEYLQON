@@ -24,6 +24,7 @@ import com.k2fsa.sherpa.onnx.OfflineTtsVitsModelConfig
 import java.io.File
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.roundToInt
 
 /**
@@ -37,6 +38,7 @@ class AirNeuralVoiceService : Service() {
         private const val ROOT = "air-voice"
         private const val SAMPLE_RATE = 22050
         private val setupLock = Any()
+        private val instances = AtomicLong()
         fun inVoiceProcess(): Boolean {
             val name = try {
                 if (Build.VERSION.SDK_INT >= 28) Application.getProcessName()
@@ -48,9 +50,10 @@ class AirNeuralVoiceService : Service() {
     private val worker = Executors.newSingleThreadExecutor { r -> Thread(r, "AIR isolated voice").apply { isDaemon = true } }
     private val main = Handler(Looper.getMainLooper())
     private val closed = AtomicBoolean(false)
+    private val instance = instances.incrementAndGet()
     @Volatile private var state = "idle"
     private var engine: OfflineTts? = null // worker-only
-    private var wake: FloatArray? = null // worker-only
+    private var wake: Map<String,FloatArray> = emptyMap() // worker-only
     private var active: SpeechTurn? = null // main-only
     private val receiver = Messenger(Handler(Looper.getMainLooper()) { msg ->
         if (msg.sendingUid == android.os.Process.myUid() && !closed.get()) handle(msg)
@@ -70,8 +73,8 @@ class AirNeuralVoiceService : Service() {
             AirVoiceWire.SPEAK -> {
                 val text = msg.data.getString("text").orEmpty()
                 val deadline = msg.data.getLong("deadline")
-                if (state != "ready" || text.isBlank() || text.length > 1800 ||
-                    deadline <= SystemClock.elapsedRealtime() || deadline - SystemClock.elapsedRealtime() > 20_000L) {
+                if (state != "ready" || !AirFixedVoiceProfile.supports(AirFixedVoiceProfile.LOCALE,text) || text.length > 1800 ||
+                    deadline <= SystemClock.elapsedRealtime() || deadline - SystemClock.elapsedRealtime() > AirFixedVoiceProfile.MAX_UTTERANCE_MS) {
                     send(reply, AirVoiceWire.FINISHED, msg.arg1)
                     return
                 }
@@ -81,6 +84,12 @@ class AirNeuralVoiceService : Service() {
                 worker.execute { playTurn(turn, text) }
             }
             AirVoiceWire.CANCEL -> if (active?.id == msg.arg1) active?.cancel()
+            // A worker-queue heartbeat, not another native inference. It
+            // catches a wedged synthesis thread after idle or cancellation.
+            AirVoiceWire.PING -> {
+                val id=msg.arg1
+                worker.execute { if (!closed.get()) send(reply, AirVoiceWire.PONG, id, status = state) }
+            }
         }
     }
 
@@ -127,9 +136,13 @@ class AirNeuralVoiceService : Service() {
             engine = model
             check(model.sampleRate() == SAMPLE_RATE && model.numSpeakers() == 1)
             // Single-speaker ready cue in RAM. No JNI generation on wake.
-            wake = model.generate("Ready, sir.", sid = 0, speed = 1.05f).samples
-                .takeIf { it.isNotEmpty() && it.size < SAMPLE_RATE * 3 }
-            check(wake != null)
+            // Both normal wake and owner-unverified wake are pre-generated
+            // by this identical single-speaker model, not Android TTS.
+            wake = AirFixedVoiceProfile.CUES.associateWith { cue ->
+                model.generate(cue, sid = 0, speed = 1.05f).samples.also {
+                    check(it.isNotEmpty() && it.size < SAMPLE_RATE * 3)
+                }
+            }
             outcome = "ready"
         } catch (_: Exception) {
             outcome = "unavailable"
@@ -174,6 +187,7 @@ class AirNeuralVoiceService : Service() {
     private fun playTurn(turn: SpeechTurn, text: String) {
         var started = false
         var success = false
+        var fault: String? = null
         var output: AudioTrack? = null
         try {
             val model = engine ?: error("Voice model unavailable")
@@ -218,7 +232,7 @@ class AirNeuralVoiceService : Service() {
                 }
                 return offset == pcm.size && available()
             }
-            val cached = wake?.takeIf { text.trim().equals("Ready, sir.", ignoreCase = true) }
+            val cached = AirFixedVoiceProfile.cue(text)?.let(wake::get)
             if (cached != null) {
                 if (!play(cached)) return
             } else {
@@ -241,16 +255,18 @@ class AirNeuralVoiceService : Service() {
             }
         } catch (_: Exception) {
             success = false
+            if (!turn.cancelled.get() && !closed.get() && SystemClock.elapsedRealtime() < turn.deadline) fault = "unavailable"
         } catch (_: LinkageError) {
-            success = false
+            success = false; fault = "unavailable"
         } catch (_: OutOfMemoryError) {
-            success = false
+            success = false; fault = "low-memory"
         } finally {
             turn.track = null
             try { output?.pause(); output?.flush(); output?.release() } catch (_: Exception) {}
+            if (fault != null) state = fault!!
             main.post {
                 if (active === turn) active = null
-                if (!closed.get()) send(turn.reply, AirVoiceWire.FINISHED, turn.id, success, started)
+                if (!closed.get()) send(turn.reply, AirVoiceWire.FINISHED, turn.id, success, started, fault)
             }
         }
     }
@@ -258,7 +274,7 @@ class AirNeuralVoiceService : Service() {
     private fun dispose() {
         try { engine?.release() } catch (_: Exception) {} catch (_: LinkageError) {}
         engine = null
-        wake = null
+        wake = emptyMap()
     }
     private fun send(to: Messenger, what: Int, id: Int = 0, ok: Boolean = false, started: Boolean = false, status: String? = null) {
         try {
@@ -274,5 +290,13 @@ class AirNeuralVoiceService : Service() {
         worker.execute { dispose() }
         worker.shutdown()
         super.onDestroy()
+        // A stuck native call ignores Java cancellation. Retire ONLY this
+        // dedicated service process if cleanup did not finish, before the
+        // controller's next backoff attempt. Never kill the main AIR process
+        // or a newer replacement service instance.
+        main.postDelayed({
+            if (!worker.isTerminated && instances.get() == instance && inVoiceProcess())
+                android.os.Process.killProcess(android.os.Process.myPid())
+        }, 750L)
     }
 }

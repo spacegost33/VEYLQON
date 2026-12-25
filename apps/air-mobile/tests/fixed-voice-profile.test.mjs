@@ -3,42 +3,52 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const read=f=>readFileSync(new URL('../'+f,import.meta.url),'utf8');
 const bridge=read('native/AirWake.kt'),speaker=read('native/AirWakeOverlay.kt'),profile=read('native/AirFixedVoiceProfile.kt'),plugin=read('with-air-wake.js');
-test('fixed voice path is shared by wake, replies and background speech and never uses saved choice',()=>{
+test('fixed independent voice is the only synthesis path, including owner wake, replies and background speech',()=>{
  assert.match(bridge,/putString\("voiceProfile",AirFixedVoiceProfile\.ID\)/);
  assert.doesNotMatch(bridge,/fun offlineVoices\(|WakeSession\.voice\(|putString\("voice:\$key",voice\)/);
  assert.match(bridge,/remove\("voice:\$key"\)/);
- assert.match(bridge,/replyVoice\.speak\(text\.take\(1800\),locale,20000L\)/);
+ assert.match(bridge,/replyVoice\.speak\(text\.take\(1800\),locale,AirFixedVoiceProfile\.MAX_UTTERANCE_MS\)/);
  assert.match(bridge,/localVoice\.speak\(greeting,locale,if\(ownerRequired\(\)\)2200L else 1400L\)/);
- assert.match(speaker,/AirFixedVoiceProfile\.ordered\(candidates,language\)/);
- assert.match(speaker,/engine\.setPitch\(style\.pitch\)/);
- assert.match(speaker,/engine\.setSpeechRate\(style\.rate\)/);
- assert.doesNotMatch(speaker,/fun listVoices\(|preferred:String|engine\.setLanguage\(/);
+ assert.match(bridge,/val greeting=if\(ownerRequired\(\)\)"Listening\." else "Ready, sir\."/);
+ assert.match(speaker,/AirFixedVoiceProfile\.supports\(locale,text\)/);
+ assert.match(speaker,/AirNeuralVoice\.speak\(normalized,limit\)/);
+ assert.doesNotMatch(speaker,/TextToSpeech|UtteranceProgressListener|engine\.setPitch|engine\.setVoice|fun platform\(/);
+ assert.doesNotMatch(plugin,/android\.intent\.action\.TTS_SERVICE/);
  assert.match(plugin,/'AirFixedVoiceProfile\.kt'/);
 });
-test('fixed voice prefers explicit named male, never claims opaque identifiers are male and filters missing/network voices',()=>{
- assert.match(profile,/if \(female\.containsMatchIn\(normalized\)\) return -1/);
- assert.match(profile,/if \(male\.containsMatchIn\(normalized\)\) return 1/);
- assert.match(profile,/!it\.network && !it\.missingData && it\.locale\.language == language\.language/);
- assert.match(profile,/thenBy \{ it\.name\.lowercase\(Locale\.ROOT\) \}/);
- assert.match(speaker,/voice\.isNetworkConnectionRequired/);
- assert.match(speaker,/TextToSpeech\.Engine\.KEY_FEATURE_NOT_INSTALLED/);
+test('AIR uses English-only speech; unsupported scripts and languages never switch voice',()=>{
+ const app=read('App.js');
+ assert.match(profile,/air-crimson-neural-v4/);
+ assert.match(profile,/MAX_UTTERANCE_MS = 30_000L/);
+ assert.match(profile,/Locale\.forLanguageTag\(locale\)\.language != "en"/);
+ assert.match(profile,/Character\.UnicodeScript\.LATIN/);
+ assert.match(app,/const replyLanguage='en'/);
+ assert.match(app,/\.\.\.prefs,language:'en'/);
+ assert.match(app,/speech\(sample,'en'\)/);
+ assert.match(app,/English only for spoken commands and replies/);
+ assert.match(app,/No Android voice replacement/);
+ assert.doesNotMatch(app,/setSpeechLanguage\(account,language\)|Install Android text-to-speech data/);
+ assert.match(bridge,/fun language\(ctx:Context,key:String\)=AirFixedVoiceProfile\.LOCALE/);
+ assert.match(bridge,/val language="en"/);
 });
-
-test('English prefers one independent neural voice and preserves clean fallback',()=>{
+test('same voice recovers on startup timeout, binder death, idle worker hang and low memory',()=>{
  const neural=read('native/AirNeuralVoice.kt'),worker=read('native/AirNeuralVoiceService.kt');
- assert.match(profile,/air-crimson-neural-v3/);
- assert.doesNotMatch(speaker,/Equalizer|KEY_PARAM_SESSION_ID/);
- assert.match(speaker,/AirNeuralVoice\.speak\(normalized,limit\)/);
- assert.match(speaker,/if\(ok\|\|started\)finish\(token,ok\) else platform\(\)/);
- assert.match(speaker,/neuralTurn\?\.cancel\(\)/);
- assert.doesNotMatch(neural,/import com\.k2fsa|OfflineTts|AudioTrack/);
+ assert.doesNotMatch(neural,/import com\.k2fsa|OfflineTts|AudioTrack|private var failed/);
  assert.match(neural,/bindService\(/);
  assert.match(neural,/onServiceDisconnected/);
  assert.match(neural,/onBindingDied/);
- assert.match(neural,/if \(tripBreaker\) failed = true/);
  assert.match(neural,/unbindService\(connection\)/);
- assert.match(neural,/turn\.started/);
- assert.match(neural,/beginBy/);
+ assert.match(neural,/recovery\.failure\(SystemClock\.elapsedRealtime\(\)\)/);
+ assert.match(neural,/main\.postDelayed\(task, delay\)/);
+ assert.match(neural,/AirVoiceWire\.PING/);
+ assert.match(neural,/AirVoiceWire\.PONG/);
+ assert.match(neural,/IDLE_PING_MS = 60_000L/);
+ assert.match(neural,/if \(ok && !turn\.quick\) recovery\.success\(\)/);
+ assert.match(neural,/turn\.sent \|\| delay == null \|\| it\.quick|it\.sent \|\| delay == null \|\| it\.quick/);
+ assert.match(neural,/minOf\(10_000L, remaining - 250L\)/);
+ assert.match(worker,/AirFixedVoiceProfile\.CUES\.associateWith/);
+ assert.match(worker,/!worker\.isTerminated && instances\.get\(\) == instance && inVoiceProcess\(\)/);
+ assert.match(worker,/AirFixedVoiceProfile\.cue\(text\)/);
  assert.match(worker,/sid\s*=\s*0/);
  assert.match(worker,/model\.numSpeakers\(\) == 1/);
  assert.match(worker,/AudioTrack\.WRITE_NON_BLOCKING/);
@@ -55,13 +65,13 @@ test('English prefers one independent neural voice and preserves clean fallback'
  assert.match(worker,/msg\.sendingUid == android\.os\.Process\.myUid\(\)/);
  assert.match(plugin,/AirNeuralVoiceService\.inVoiceProcess\(\)/);
  assert.match(plugin,/'android:process':':airvoice'/);
- assert.match(bridge,/else->"Ready, sir\."/);
  assert.match(bridge,/putString\("neuralVoiceStatus",AirNeuralVoice\.status\(\)\)/);
- assert.match(plugin,/'AirNeuralVoice\.kt'/);
  assert.match(plugin,/AIR_NEURAL_VOICE/);
 });
-test('one localized voice preview always restores paused wake even on failure',()=>{
+test('one fixed voice preview always restores paused wake even on failure',()=>{
  const app=read('App.js');
  assert.match(app,/Copy, sir\. AIR online\. Systems operational\. Awaiting your orders\./);
  assert.match(app,/finally\{if\(paused\)await bridge\.resumeWake\(account\)\.catch\(fail\)\}/);
+ assert.match(app,/No other voice is enabled/);
+ assert.match(app,/voiceNotice/);
 });

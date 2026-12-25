@@ -3,7 +3,7 @@ import {AppState,Alert,Linking,Modal,NativeModules,NativeEventEmitter,Permission
 import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context';
 import * as SecureStore from 'expo-secure-store';
 import {fetch as streamingFetch} from 'expo/fetch';
-import {detectAirLanguage,localAirTime,airTime,airLanguages} from '../health-mobile/src/air-language.mjs';
+import {localAirTime,airTime,airLanguages} from '../health-mobile/src/air-language.mjs';
 import {localAirConversation} from '../health-mobile/src/air-conversation.mjs';
 import {streamAirAnswer} from '../health-mobile/src/air-stream.mjs';
 import {rememberAirAnswer} from '../health-mobile/src/air-context.mjs';
@@ -134,7 +134,7 @@ function AIR(){
  const [artifact,setArtifact]=useState(null),[agentState,setAgentState]=useState('not-checked'),[executionResult,setExecutionResult]=useState(null);
  const [assistantStatus,setAssistantStatus]=useState({});
  const [ownerPracticeToken,setOwnerPracticeToken]=useState(null),[username,setUsername]=useState(''),[password,setPassword]=useState('');
- const [voicePreviewNotice,setVoicePreviewNotice]=useState('');
+ const [voicePreviewNotice,setVoicePreviewNotice]=useState(''),[voiceNotice,setVoiceNotice]=useState('');
  const [authBusy,setAuthBusy]=useState(false),[code,setCode]=useState(''),[authNotice,setAuthNotice]=useState('');
  const authLock=useRef(false),cachedSession=useRef(null);
  const autoInstall=useRef(null),recheckAt=useRef(0),[modelPreparation,setModelPreparation]=useState('');
@@ -229,13 +229,15 @@ function AIR(){
   if(v&&!await ask('Enhanced wake sensitivity','This may help short wake phrases but may also wake from ordinary speech. It does not verify the speaker. Enable experimentally?'))return;
   try{if(!await bridge.setSensitiveWake(account,v))throw Error('Wake sensitivity could not be changed.');await refresh()}catch(e){fail(e)}
  }
- async function chooseLanguage(language){
-  try{await bridge.setSpeechLanguage(account,language);await setLocalField('language',language)}catch(e){fail(e)}
- }
  async function speech(text,language='en'){
   if(!text||AppState.currentState!=='active'||!bridge)return false;
+  if(language!=='en'){setVoiceNotice('English voice only. Read this answer on screen.');return false}
   setSpeaking(true);
-  try{return await bridge.speakReply(account,spokenText(text),airLanguages[language]||'en-IN')}finally{if(mounted.current)setSpeaking(false)}
+  try{
+   const ok=await bridge.speakReply(account,spokenText(text),'en-IN');
+   if(mounted.current)setVoiceNotice(ok?'':'Fixed AIR voice could not speak this answer. Read it on screen. The same voice will recover; no different speaker is used.');
+   return ok;
+  }finally{if(mounted.current)setSpeaking(false)}
  }
  async function run(raw,voiceTurn=false,verifiedOwner=false){
   if(authLock.current||modeChangeLock.current||!raw||!account||context.current.account!==account||!context.current.loaded||busyRef.current||!mounted.current||AppState.currentState!=='active')return;
@@ -266,7 +268,7 @@ function AIR(){
   let routeNetwork;
   const networkReady=async()=>{if(!routeNetwork)routeNetwork=await getNetwork(modelBridge);return live()&&(routeNetwork.known!==true||routeNetwork.internet)};
   const onlineModel=async()=>{await networkReady();return live()&&cloudAvailable({consent:context.current.local.cloud,token:context.current.login?.token,network:routeNetwork,backoff:cloudRetryAt.current})};
-  let replyLanguage=detectAirLanguage(raw,context.current.local.language==='en'?'auto':context.current.local.language);
+  const replyLanguage='en';
   async function reply(text){if(live()){setAnswer(text);if(!privateNote&&!notificationRequest&&!inboxIntent&&!researchIntent&&localAgentTool(raw))setSessionTurns(old=>[...old,{request:fullRaw,reply:text}].slice(-8));await speech(text,replyLanguage)}}
   async function protectedAction({speak=true}={}){
    if(!live())return false;
@@ -584,7 +586,6 @@ function AIR(){
     const acknowledgment=live()?speech(cue,replyLanguage).catch(()=>false):Promise.resolve(false);
     try{
      const result=await streamAirAgent({fetcher:streamingFetch,origin,token:session.token,text:raw,language:replyLanguage,history:context.current.local.cloudContext?modelHistory.current:[],...(refineArtifact?{artifactContext:refineArtifact,refineConsent:true}:{}),signal:controller.signal,
-      onStart:lang=>{if(airLanguages[lang])replyLanguage=lang},
       onTool:name=>{if(live())setAnswer(name==='calculate'?'AIR Agent calculated a result…':'AIR Agent converted the units…')}
      });
      await acknowledgment;
@@ -604,7 +605,6 @@ function AIR(){
    const cue=({en:'Stand by, sir.',kn:'ಒಂದು ಕ್ಷಣ, ಸರ್.',hi:'एक क्षण, सर।'})[replyLanguage]||'Stand by, sir.';
    queue=live()?speech(cue,replyLanguage).catch(()=>false):Promise.resolve(false);
    const streaming=boundedCloudAnswer(streamAirAnswer,{fetcher:streamingFetch,origin,token:session.token,text:raw,language:replyLanguage,history:context.current.local.cloudContext?modelHistory.current:[],signal:controller.signal,
-    onStart:lang=>{if(airLanguages[lang])replyLanguage=lang},
     onDelta:chunk=>{if(live()){output+=chunk;setAnswer(output)}},
     onSentence:(sentence,lang)=>{spoken=true;queue=queue.then(()=>live()?speech(sentence,lang||replyLanguage):false).catch(()=>false)}
    });
@@ -663,7 +663,7 @@ function AIR(){
   await bridge.setAuthenticatedAccount(key, key?Date.parse(session.expires):0);
   if(!mounted.current)return;
   cachedSession.current=session;
-  setLocal({...defaultLocal(),...prefs});setLogin(session);setLoaded(true);
+  setLocal({...defaultLocal(),...prefs,language:'en'});setLogin(session);setLoaded(true);
  }
  async function activateDeviceOnly(cached){
   const key=activeAccount(origin,cached);
@@ -673,9 +673,9 @@ function AIR(){
   if(localSession&&mounted.current){
     await bridge.setAuthenticatedAccount(activeAccount(origin,localSession),Date.parse(localSession.expires));
     if(!mounted.current)return false;
-    setLocal({...defaultLocal(),...prefs});setLogin(localSession);setLoaded(true);setOfflineMode(null);return true;
+    setLocal({...defaultLocal(),...prefs,language:'en'});setLogin(localSession);setLoaded(true);setOfflineMode(null);return true;
   }
-  if(prefs.offlineText===true&&mounted.current){setOfflineMode({language:prefs.language||'en',modelEnabled:prefs.offlineModel===true});setLogin(null);setLoaded(true);return true;}
+  if(prefs.offlineText===true&&mounted.current){setOfflineMode({language:'en',modelEnabled:prefs.offlineModel===true});setLogin(null);setLoaded(true);return true;}
   return false;
  }
  async function restoreSession(){
@@ -875,7 +875,7 @@ function AIR(){
    <Text style={styles.eyebrow}>STEP {setupStep} OF 3 · {setupStep===1?'WAKE MODE':setupStep===2?'OPTIONAL VOICE PROFILE':'READY'}</Text>
    <View style={styles.hero}><Silk phase="rest" size={170}/><Text style={[styles.heroTitle,{textAlign:'center'}]}>{setupStep===1?'Meet your assistant.':setupStep===2?'Make AIR yours.':'You are ready.'}</Text>
    <Text style={[styles.muted,{textAlign:'center'}]}>{setupStep===1?'Choose when AIR should listen.':setupStep===2?'Set up a private voice profile, when available.':'Choose a language and intelligence options.'}</Text></View>
-   {setupStep===1?<><Card label="Inside AIR only" icon="◉" detail="Respond while this app is open." selected={setupMode==='in_app'} onPress={()=>setSetupMode('in_app')}/><Card label="Background wake" icon="▣" detail="Wake while using other apps, including after swiping AIR from Recent apps when Android permits; visible microphone notification." selected={setupMode==='background'} onPress={()=>setSetupMode('background')}/><Card label="Not now" icon="○" detail={diag.ownerTest?'Voice setup is required for commands in this private research build.':'Use typed commands; enable voice later.'} selected={setupMode==='off'} onPress={()=>setSetupMode('off')}/><Button label="Continue" onPress={async()=>{if(setupMode==='off'||await wakeMode(setupMode))setSetupStep(2)}}/><Text style={styles.muted}>Android asks for microphone access only when you choose voice.</Text></>:setupStep===2?<><Card label="Learn from my first commands" detail="Four consented practice commands, no actions run during enrollment. Local owner filter is experimental and requires a configured OwnerTest build." icon="◈" status={diag.ownerTest?'REQUIRED FOR SPOKEN COMMANDS':'STANDARD RELEASE · OPTIONAL'} onPress={()=>{setOwnerPracticeToken(Date.now());openSettings("Voice")}}/><Button label="Continue without profile" onPress={()=>setSetupStep(3)}/><Button label="Back" secondary onPress={()=>setSetupStep(1)}/></>:<><View style={styles.panel}><Text style={styles.text}>Response language</Text><View style={[styles.row,{flexWrap:'wrap'}]}>{[['en','English'],['kn','Kannada'],['hi','Hindi']].map(([k,l])=><Button key={k} secondary={local.language!==k} label={l} onPress={()=>chooseLanguage(k)}/>)}</View></View>{mode==='background'&&<Card label={diag.overlay?'Floating AIR enabled':'Enable floating AIR'} icon="▣" detail="Optional, uses Android display-over-apps. Halo is hidden while asleep." onPress={overlay}/>}<Card label="Automatic intelligence" icon="✧" detail="Cloud reasoning when connected, optional on-device model when offline. One-time approval and Wi-Fi preparation." status="491 MB OPTIONAL MODEL" onPress={()=>enableAutomaticIntelligence().catch(fail)}/><Button label="Finish setup" onPress={async()=>{try{if(!context.current.local.autoPrepare)await enableAutomaticIntelligence();setTab('AIR');await setLocalField('setupComplete',true)}catch(e){fail(e)}}}/><Button label="Back" secondary onPress={()=>setSetupStep(2)}/></>}
+   {setupStep===1?<><Card label="Inside AIR only" icon="◉" detail="Respond while this app is open." selected={setupMode==='in_app'} onPress={()=>setSetupMode('in_app')}/><Card label="Background wake" icon="▣" detail="Wake while using other apps, including after swiping AIR from Recent apps when Android permits; visible microphone notification." selected={setupMode==='background'} onPress={()=>setSetupMode('background')}/><Card label="Not now" icon="○" detail={diag.ownerTest?'Voice setup is required for commands in this private research build.':'Use typed commands; enable voice later.'} selected={setupMode==='off'} onPress={()=>setSetupMode('off')}/><Button label="Continue" onPress={async()=>{if(setupMode==='off'||await wakeMode(setupMode))setSetupStep(2)}}/><Text style={styles.muted}>Android asks for microphone access only when you choose voice.</Text></>:setupStep===2?<><Card label="Learn from my first commands" detail="Four consented practice commands, no actions run during enrollment. Local owner filter is experimental and requires a configured OwnerTest build." icon="◈" status={diag.ownerTest?'REQUIRED FOR SPOKEN COMMANDS':'STANDARD RELEASE · OPTIONAL'} onPress={()=>{setOwnerPracticeToken(Date.now());openSettings("Voice")}}/><Button label="Continue without profile" onPress={()=>setSetupStep(3)}/><Button label="Back" secondary onPress={()=>setSetupStep(1)}/></>:<><View style={styles.panel}><Text style={styles.text}>English · fixed AIR voice</Text><Text style={styles.muted}>One independent deep male voice. Spoken interaction uses English only. No automatic voice substitution.</Text></View>{mode==='background'&&<Card label={diag.overlay?'Floating AIR enabled':'Enable floating AIR'} icon="▣" detail="Optional, uses Android display-over-apps. Halo is hidden while asleep." onPress={overlay}/>}<Card label="Automatic intelligence" icon="✧" detail="Cloud reasoning when connected, optional on-device model when offline. One-time approval and Wi-Fi preparation." status="491 MB OPTIONAL MODEL" onPress={()=>enableAutomaticIntelligence().catch(fail)}/><Button label="Finish setup" onPress={async()=>{try{if(!context.current.local.autoPrepare)await enableAutomaticIntelligence();setTab('AIR');await setLocalField('setupComplete',true)}catch(e){fail(e)}}}/><Button label="Back" secondary onPress={()=>setSetupStep(2)}/></>}
    {!!error&&<Text accessibilityLiveRegion="polite" style={styles.warning}>{error}</Text>}
   </View>:<View style={{gap:14}}>
   {tab==='Tools'?<>
@@ -900,7 +900,7 @@ function AIR(){
    <Pressable accessibilityRole="button" accessibilityLabel="Halo, open AIR or manage wake" disabled={busy} onPress={async()=>{if(mode==='off')openSettings('Permissions');else if(!await bridge?.requestTurn(account)){openSettings('Permissions');setError('Wake microphone is not ready. Check diagnostics.')}}}><Silk phase={phase} size={tab==='AIR'?212:112}/></Pressable>
    {sourceService&&<View style={styles.panel}><Text style={styles.text}>Opened from {{health:'Health',life:'Life OS',learn:'Learn',shop:'Shop'}[sourceService]}</Text><Text style={styles.muted}>AIR uses its own signed-in account. No credentials, private records or commands have been transferred. Ask AIR what you need.</Text><Button secondary label="Dismiss" onPress={()=>setSourceService(null)}/></View>}<Text accessibilityLiveRegion="polite" style={[tab==='AIR'?styles.heroTitle:styles.title,{textAlign:'center'}]}>{phase==="rest"?"Standing by, sir.":phase==="listening"?"Listening…":phase==="thinking"?"Working, sir.":"Speaking…"}</Text>
    <Text style={[styles.muted,{textAlign:"center"}]}>{mode==='off'?'Wake disabled – configure in settings':ready?'Say “Hey AIR”':diag.phase==='followup'?'Ask again without the wake phrase':diag.phase==='command'?'Listening – speak now':busy?'Processing your request':diag.phase==='greeting'?'Standing by, sir…':'Wake engine: '+(diag.phase||'off')}</Text>
-   {mode!=='off'&&diag.phase!=='wake'&&<Button secondary label="Go to sleep" onPress={()=>{modelHistory.current=[];localModelHistory.current=[];localNumber.current=null;alarmContext.current=null;setPublicReferences(null);setSessionTurns([]);setHeard('');setAnswer('');setPlanProgress(null);planVisible.current=false;abort.current?.abort();bridge?.stopReply().catch(()=>{});bridge?.sleepConversation(account).catch(()=>{})}}/>}
+   {mode!=='off'&&diag.phase!=='wake'&&<Button secondary label="Go to sleep" onPress={()=>{modelHistory.current=[];localModelHistory.current=[];localNumber.current=null;alarmContext.current=null;setPublicReferences(null);setSessionTurns([]);setHeard('');setAnswer('');setVoiceNotice('');setPlanProgress(null);planVisible.current=false;abort.current?.abort();bridge?.stopReply().catch(()=>{});bridge?.sleepConversation(account).catch(()=>{})}}/>}
   </View>}
   <UpdateNotice release={release} fail={fail} disabled={busy||speaking}/>
   {tab==="AIR"&&<>
@@ -912,7 +912,7 @@ function AIR(){
    <Button secondary label="Permissions and settings" onPress={()=>openSettings('Permissions')}/>
    <Button secondary label="Open conversation" onPress={()=>setTab('Session')}/>
   </>}
-  {tab==='Session'&&<><View style={[styles.panel,{padding:12,backgroundColor:'#33262B'}]}><Text style={{color:'#FF8992',fontWeight:'700'}}>{phase==='listening'?'● Voice session active':phase==='thinking'||phase==='speaking'?'● AIR is responding':'○ Ready for a new question'}</Text><Text style={styles.muted}>Ask another question after AIR finishes speaking. Say “go to sleep” to return to wake-only listening.</Text></View>
+  {tab==='Session'&&<><View style={[styles.panel,{padding:12,backgroundColor:'#33262B'}]}><Text style={{color:'#FF8992',fontWeight:'700'}}>{phase==='listening'?'● Voice session active':phase==='thinking'||phase==='speaking'?'● AIR is responding':'○ Ready for a new question'}</Text><Text style={styles.muted}>Ask another question after AIR finishes speaking. Say “go to sleep” to return to wake-only listening.</Text>{!!voiceNotice&&<Text accessibilityLiveRegion="polite" style={styles.warning}>{voiceNotice}</Text>}</View>
    <Text style={styles.eyebrow}>THIS SESSION · NOT SAVED</Text>
    {sessionTurns.map((turn,i)=><View key={i} style={{gap:7}}><View style={[styles.panel,{alignSelf:'flex-end',maxWidth:'92%',backgroundColor:'#3C262C'}]}><Text style={styles.muted}>YOU</Text><Text style={styles.text}>{turn.request}</Text></View><View style={[styles.panel,{alignSelf:'flex-start',maxWidth:'92%'}]}><Text style={styles.muted}>AIR</Text><Text style={styles.text}>{turn.reply}</Text></View></View>)}
    {!!heard&&!sessionTurns.some((t,i)=>i===sessionTurns.length-1&&t.request===heard)&&<View style={[styles.panel,{alignSelf:'flex-end',maxWidth:'92%',backgroundColor:'#3C262C'}]}><Text style={styles.muted}>YOU</Text><Text style={styles.text}>{heard}</Text></View>}
@@ -967,15 +967,15 @@ function AIR(){
     </View>
     <View style={sectionStyle("Voice")}>
       <Text style={styles.text}>Speech and voice</Text>
-      <View style={styles.row}><Text style={[styles.muted,{flex:1}]}>Allow Android speech provider fallback (audio may leave device)</Text><Switch trackColor={{false:'#35434B',true:'#B13644'}} thumbColor={'#FF8992'} value={!!diag.onlineSpeech} onValueChange={v=>policy('onlineSpeech',v)}/></View>
-      <View style={[styles.row,{flexWrap:'wrap'}]}>{[['en','English'],['kn','Kannada'],['hi','Hindi']].map(([k,l])=><Button key={k} label={(local.language===k?'✓ ':'')+l} onPress={()=>chooseLanguage(k)}/>)}</View>
-      <View style={[styles.panel,{backgroundColor:AIR_THEME.bg}]}><Text style={styles.eyebrow}>FIXED AIR VOICE</Text><Text style={styles.text}>English neural voice</Text><Text style={styles.muted}>On-device voice when ready. If neural speech is unavailable, AIR uses supported installed Android offline speech for the selected language instead. No voice picker or exaggerated pitch effects.</Text><Text accessibilityLiveRegion="polite" style={{color:AIR_THEME.accent,fontWeight:'700'}}>Neural model · {diag.neuralVoiceStatus||'idle'}</Text>
-      <Button disabled={busy||speaking} label="Preview AIR voice" onPress={async()=>{let paused=false;setError('');setVoicePreviewNotice('Preparing voice preview…');try{
+      <View style={styles.row}><Text style={[styles.muted,{flex:1}]}>Allow Android speech recognition provider (input audio may leave device)</Text><Switch trackColor={{false:'#35434B',true:'#B13644'}} thumbColor={'#FF8992'} value={!!diag.onlineSpeech} onValueChange={v=>policy('onlineSpeech',v)}/></View>
+      <Text style={styles.muted}>English only for spoken commands and replies. Other voices are not used.</Text>
+      <View style={[styles.panel,{backgroundColor:AIR_THEME.bg}]}><Text style={styles.eyebrow}>FIXED AIR VOICE</Text><Text style={styles.text}>English neural voice</Text><Text style={styles.muted}>AIR speaks only through its independent, fixed English male neural model. If it needs to re-warm or cannot speak, AIR uses visible text and a nonverbal wake cue. No Android voice replacement.</Text><Text accessibilityLiveRegion="polite" style={{color:AIR_THEME.accent,fontWeight:'700'}}>Neural model · {diag.neuralVoiceStatus||'idle'}</Text>
+      <Button disabled={busy||speaking} label="Preview / retry AIR voice" onPress={async()=>{let paused=false;setError('');setVoicePreviewNotice('Preparing voice preview…');try{
         if(!bridge)throw Error('Native speech engine unavailable.');
         if(await bridge.status()!=='off'){paused=await bridge.suspendWake(account);if(!paused)throw Error('Pause wake before testing speech.')}
-        const sample={en:'Copy, sir. AIR online. Systems operational. Awaiting your orders.',kn:'ಸರಿ, ಸರ್. ನಿಮ್ಮ ಸೂಚನೆಗೆ ಸಿದ್ಧವಾಗಿದ್ದೇನೆ.',hi:'समझ गया, सर। आपके निर्देश के लिए तैयार हूँ।'}[local.language]||'Copy, sir. AIR online.';
-        if(!await speech(sample,local.language))throw Error('Offline voice unavailable. Install Android text-to-speech data.');
-        if(mounted.current)setVoicePreviewNotice('Preview finished. Android offline speech can be used when the neural model is unavailable.');
+        const sample='Copy, sir. AIR online. Systems operational. Awaiting your orders.';
+        if(!await speech(sample,'en'))throw Error('Fixed AIR voice is still unavailable. Wait while it recovers, then preview again. No other voice is enabled.');
+        if(mounted.current)setVoicePreviewNotice('Preview finished using the fixed AIR neural voice.');
       }catch(e){if(mounted.current)setVoicePreviewNotice('');fail(e)}finally{if(paused)await bridge.resumeWake(account).catch(fail)}await refresh()}}/>
       {!!voicePreviewNotice&&<Text accessibilityLiveRegion="polite" style={styles.muted}>{voicePreviewNotice}</Text>}</View>
     </View>

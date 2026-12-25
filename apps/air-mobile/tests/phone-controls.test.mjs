@@ -83,7 +83,7 @@ test('Android settings panel launches are finite and never toggle device state',
  for(const [raw,id] of [['open Wi-Fi settings','wifi settings'],['open Bluetooth settings','bluetooth settings'],['open display settings','display settings'],['open sound settings','sound settings'],['open battery settings','battery saver settings']]){
   assert.deepEqual(parsePhoneCommand(raw),{type:'launch',app:id});
  }
- for(const raw of ['turn off bluetooth','enable wifi','open developer options','open banking settings']){
+ for(const raw of ['open developer options','open banking settings']){
   assert.equal(parsePhoneCommand(raw),null);
  }
 });
@@ -145,4 +145,48 @@ test('explicit browser search preserves the requested words and is separately co
  const {buildActionPlan}=await import('../src/air-action-plan.mjs');
  assert.equal(naturalRequest(cases[0][0]).text,cases[0][0]);
  assert.equal(buildActionPlan(cases[0][0]),null);
+});
+
+test('offline connectivity and power controls open only finite Android panels and retain requested direction',async()=>{
+ const cases=[
+   ['turn on wifi','wifi','on'],
+   ['Hey AIR, switch Wi-Fi off','wifi','off'],
+   ['Could you enable mobile data for me?','data','on'],
+   ['turn my cellular data off','data','off'],
+   ['disable bluetooth','bluetooth','off'],
+   ['turn on blue tooth','bluetooth','on'],
+   ['open mobile data settings','data','open'],
+   ['show internet controls','internet','open'],
+   ['show bluetooth settings','bluetooth','open'],
+   ['open control panel','wireless','open'],
+   ['show quick settings','wireless','open'],
+   ['set flight mode to off','airplane','off'],
+   ['enable power saving mode','batterySaver','on']
+ ];
+ for(const [text,setting,requested] of cases){
+   const command={type:'settingsPanel',setting,requested};
+   assert.deepEqual(parsePhoneCommand(text),command,text);
+   assert.equal(scopeForPhoneCommand(command),'launch');
+   if(requested!=='open')assert.match(phoneCommandPreview(command).detail,/yourself in Android/);
+ }
+ for(const text of ['don’t turn on wifi','do not enable bluetooth','turn on wifi and mobile data','turn on wifi then open instagram','turn bluetooth off; enable wifi','what if I turn off wifi','is mobile data on','how to turn on wifi','enable admin','turn on airplane mode and disable bluetooth','turn off control panel','enable quick settings','switch location on']){
+   assert.equal(parsePhoneCommand(text),null,text);
+ }
+ const cmd=parsePhoneCommand('turn on mobile data'),calls=[];
+ const module={getPermissions:async()=>({launch:false}),execute:async c=>{calls.push(c);return 'Requested Mobile data controls. Switch on in Android Settings yourself; AIR has not changed it.';}};
+ await assert.rejects(executePhoneCommand(module,cmd),/permission/i);
+ await assert.rejects(executePhoneCommand(module,{...cmd,setting:'developer'}),/invalid/i);
+ await assert.rejects(executePhoneCommand(module,{...cmd,requested:'toggle'}),/invalid/i);
+ assert.equal(calls.length,0);
+ const expectedAccount='https://veylqon.example|owner-1';
+ assert.match(await executePhoneCommand({...module,getPermissions:async()=>({launch:true})},cmd,{expectedAccount}),/has not changed it/);
+ assert.deepEqual(calls,[{...cmd,expectedAccount}]);
+ const {naturalRequest}=await import('../src/air-natural.mjs');
+ assert.equal(naturalRequest('turn on mobile data').kind,'command');
+ const {validateSuggestedDraft}=await import('../src/air-plan-schema.mjs');
+ assert.throws(()=>validateSuggestedDraft({kind:'draft',steps:[{kind:'settingsPanel',setting:'data',requested:'on'}]}),/Unsupported/);
+});
+test('explicit media mute is a scoped volume change, not ringer or DND control',()=>{
+ for(const text of ['mute media volume','mute my music','turn off media volume'])assert.deepEqual(parsePhoneCommand(text),{type:'volume',percent:0},text);
+ for(const text of ['mute phone','mute notifications','turn off alarm volume','unmute media volume','do not mute music'])assert.equal(parsePhoneCommand(text),null,text);
 });

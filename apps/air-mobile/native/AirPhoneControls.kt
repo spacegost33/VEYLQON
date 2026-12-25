@@ -14,6 +14,7 @@ import android.content.IntentFilter
 import android.media.AudioManager
 import android.net.Uri
 import android.os.BatteryManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
@@ -65,7 +66,7 @@ internal object AirPhoneConsent{
 internal object AirPhoneControlEngine{
     private fun scope(c:AirDeviceCommand):String=when(c){
         is AirDeviceCommand.Alarm,is AirDeviceCommand.Timer->"alarm"
-        is AirDeviceCommand.Launch->"launch"
+        is AirDeviceCommand.Launch,is AirDeviceCommand.SettingsPanel->"launch"
         is AirDeviceCommand.WebSearch,is AirDeviceCommand.Website,is AirDeviceCommand.MapSearch->"browser"
         is AirDeviceCommand.Status->"deviceStatus"
         is AirDeviceCommand.Volume->"volume"
@@ -118,6 +119,37 @@ internal object AirPhoneControlEngine{
         true
     }catch(_:ActivityNotFoundException){false}catch(_:SecurityException){false}catch(_:Exception){false}
 
+    /**
+     * OS-owned connectivity and power controls. Never use privileged system
+     * setters, shell, accessibility or write-settings APIs. Official panels
+     * are available from API 29; Settings activities are the fallback.
+     * No status/result callback claims the user's requested state changed.
+     */
+    private fun openSettingsPanel(ctx:Context,c:AirDeviceCommand.SettingsPanel):String{
+        if(!AirPhoneGrammar.validSettingsPanel(c.setting,c.requested))return "Unsupported Android settings command."
+        val label=AirPhoneGrammar.settingsPanels.getValue(c.setting)
+        val actions=when(c.setting){
+            "wifi"->listOfNotNull(if(Build.VERSION.SDK_INT>=29)Settings.Panel.ACTION_WIFI else null,Settings.ACTION_WIFI_SETTINGS)
+            "data"->listOfNotNull(if(Build.VERSION.SDK_INT>=29)Settings.Panel.ACTION_INTERNET_CONNECTIVITY else null,Settings.ACTION_DATA_USAGE_SETTINGS,Settings.ACTION_WIRELESS_SETTINGS)
+            "internet"->listOfNotNull(if(Build.VERSION.SDK_INT>=29)Settings.Panel.ACTION_INTERNET_CONNECTIVITY else null,Settings.ACTION_WIRELESS_SETTINGS)
+            "wireless"->listOf(Settings.ACTION_WIRELESS_SETTINGS,Settings.ACTION_SETTINGS)
+            "bluetooth"->listOf(Settings.ACTION_BLUETOOTH_SETTINGS)
+            "airplane"->listOf(Settings.ACTION_AIRPLANE_MODE_SETTINGS)
+            "batterySaver"->listOf(Settings.ACTION_BATTERY_SAVER_SETTINGS)
+            else->emptyList()
+        }
+        val opened=actions.any{action->
+            // In the app, keep the panel above that activity. In the opted-in
+            // background overlay path a new-task activity launch is required.
+            val intent=Intent(action)
+            if(ctx is Activity)try{ctx.startActivity(intent);true}catch(_:Exception){false}
+            else start(ctx,intent)
+        }
+        if(!opened)return "Android could not open $label controls. Open Settings yourself."
+        return if(c.requested=="open")"Requested $label controls in Android Settings."
+            else "Requested $label controls. Switch "+c.requested+" in Android Settings yourself; AIR has not changed it."
+    }
+
     // Called only by the existing opted-in, visible-overlay wake service after
     // a bounded recognized command from the user. Never accept model text here.
     fun executeBackground(ctx:Context,raw:String,overlayVisible:Boolean,resolvedAlarm:AirDeviceCommand.Alarm?=null):String?{
@@ -160,6 +192,7 @@ internal object AirPhoneControlEngine{
                 }
                 if(intent!=null&&start(ctx,intent))"Requested to open $display." else "Android could not open $display. Check that it is available on your device."
             }
+            is AirDeviceCommand.SettingsPanel->openSettingsPanel(ctx,c)
             is AirDeviceCommand.Volume->volume(ctx,c.percent)
             is AirDeviceCommand.Status->status(ctx,c.kind)
             is AirDeviceCommand.Website->{
@@ -343,6 +376,7 @@ class AirPhoneControlsModule(private val ctx:ReactApplicationContext):ReactConte
                     "alarm"->{val h=integer(c,"hour");val m=integer(c,"minute");if(h!=null&&m!=null&&h in 0..23&&m in 0..59)AirDeviceCommand.Alarm(h,m) else null}
                     "timer"->integer(c,"seconds")?.takeIf{it in 1..86400}?.let{AirDeviceCommand.Timer(it)}
                     "launch"->str(c,"app")?.takeIf{AirPhoneGrammar.apps.containsKey(it)}?.let{AirDeviceCommand.Launch(it)}
+                    "settingsPanel"->{val setting=str(c,"setting");val requested=str(c,"requested");if(setting!=null&&requested!=null&&AirPhoneGrammar.validSettingsPanel(setting,requested))AirDeviceCommand.SettingsPanel(setting,requested) else null}
                     "volume"->integer(c,"percent")?.takeIf{it in 0..100}?.let{AirDeviceCommand.Volume(it)}
                     "website"->str(c,"url")?.takeIf{AirPhoneGrammar.validWebsite(it)==it}?.let{AirDeviceCommand.Website(it)}
                     "mapSearch"->str(c,"query")?.takeIf{AirPhoneGrammar.validMapQuery(it)}?.let{AirDeviceCommand.MapSearch(it)}
@@ -352,7 +386,7 @@ class AirPhoneControlsModule(private val ctx:ReactApplicationContext):ReactConte
                     else->null
                 }
                 if(command==null){promise.reject("COMMAND","Unsupported or invalid phone command.");return@post}
-                promise.resolve(AirPhoneControlEngine.execute(ctx,command))
+                promise.resolve(AirPhoneControlEngine.execute(if(command is AirDeviceCommand.SettingsPanel)activity else ctx,command))
             }catch(_:Exception){promise.reject("COMMAND","Android couldn't execute that command.")}
         }
     }

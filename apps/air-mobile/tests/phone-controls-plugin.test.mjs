@@ -31,6 +31,11 @@ test('standalone plugin registers bounded phone controls with no accessibility s
    await assert.rejects(readFile(join(base,'res/xml/air_explicit_scroll_service.xml'),'utf8'),{code:'ENOENT'});
    const kotlin=await readFile(join(base,'java/com/veylqon/air/AirPhoneControls.kt'),'utf8');
    assert.match(kotlin,/class AirPhoneControlsPackage/);
+   assert.match(kotlin,/Settings\.Panel\.ACTION_WIFI/);
+   assert.match(kotlin,/Settings\.Panel\.ACTION_INTERNET_CONNECTIVITY/);
+   assert.match(kotlin,/Settings\.ACTION_BLUETOOTH_SETTINGS/);
+   assert.match(kotlin,/AIR has not changed it/);
+   assert.doesNotMatch(kotlin,/setWifiEnabled\(|setDataEnabled\(|BluetoothAdapter\.enable\(|Settings\.(?:Global|System)\.put/);
    assert.match(kotlin,/fun executeBackground\(/);
    assert.match(kotlin,/Intent\.ACTION_SENDTO,Uri.fromParts\("smsto"/);
    assert.doesNotMatch(kotlin,/AccessibilityService|dispatchGesture|openAccessibilitySettings|SmsManager\.|rootInActiveWindow|getRootInActiveWindow|takeScreenshot\(/);

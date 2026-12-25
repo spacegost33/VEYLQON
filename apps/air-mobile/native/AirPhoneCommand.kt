@@ -8,6 +8,7 @@ internal sealed class AirDeviceCommand {
     data class Alarm(val hour:Int,val minute:Int):AirDeviceCommand()
     data class Timer(val seconds:Int):AirDeviceCommand()
     data class Launch(val app:String):AirDeviceCommand()
+    data class SettingsPanel(val setting:String,val requested:String):AirDeviceCommand()
     data class Media(val action:String):AirDeviceCommand()
     data class WebSearch(val query:String,val browser:String):AirDeviceCommand()
     data class MusicSearch(val query:String,val player:String):AirDeviceCommand()
@@ -39,6 +40,34 @@ internal object AirPhoneGrammar {
     )
     val displayNames=mapOf("spotify" to "Spotify","instagram" to "Instagram","youtube" to "YouTube","youtube music" to "YouTube Music","whatsapp" to "WhatsApp","chrome" to "Chrome","veylqon health" to "VEYLQON Health","veylqon life os" to "VEYLQON Life OS","veylqon learn" to "VEYLQON Learn","veylqon shop" to "VEYLQON Shop","clock" to "Clock","settings" to "Settings","wifi settings" to "Wi-Fi settings","bluetooth settings" to "Bluetooth settings","display settings" to "Display settings","sound settings" to "Sound settings","battery saver settings" to "Battery saver settings")
     private val aliases=mapOf("veyday" to "veylqon life os","fitvyn" to "veylqon health","skilqon" to "veylqon learn","bookvyn" to "veylqon shop","health" to "veylqon health","veylqon" to "veylqon health","life os" to "veylqon life os","learn" to "veylqon learn","shop" to "veylqon shop","you tube" to "youtube","you tube music" to "youtube music","google chrome" to "chrome","android settings" to "settings","wi-fi settings" to "wifi settings","wi fi settings" to "wifi settings","battery settings" to "battery saver settings")
+    // Keep this finite vocabulary in sync with phone-controls.mjs. The
+    // requested state only instructs the human on the Android-owned UI.
+    val settingsPanels=mapOf(
+        "wifi" to "Wi-Fi","data" to "Mobile data","internet" to "Internet connectivity",
+        "bluetooth" to "Bluetooth","airplane" to "Airplane mode","batterySaver" to "Battery saver",
+        "wireless" to "Wireless controls")
+    private val settingsAliases=mapOf(
+        "wifi" to "wifi","wi-fi" to "wifi","wi fi" to "wifi",
+        "data" to "data","mobile data" to "data","cellular data" to "data","mobile network" to "data","cellular network" to "data",
+        "internet" to "internet","internet connection" to "internet","internet connectivity" to "internet",
+        "bluetooth" to "bluetooth","blue tooth" to "bluetooth",
+        "airplane mode" to "airplane","flight mode" to "airplane","aeroplane mode" to "airplane",
+        "battery saver" to "batterySaver","power saver" to "batterySaver","power saving mode" to "batterySaver","battery saving mode" to "batterySaver",
+        "wireless" to "wireless","wireless controls" to "wireless","network settings" to "wireless","control panel" to "wireless","quick settings" to "wireless")
+    fun validSettingsPanel(setting:String,requested:String):Boolean=settingsPanels.containsKey(setting)&&requested in setOf("open","on","off")&&(requested=="open"||setting!="wireless")
+    private fun settingsPanel(text:String):AirDeviceCommand.SettingsPanel?{
+        fun command(name:String,state:String):AirDeviceCommand.SettingsPanel?{
+            val setting=settingsAliases[name]?:return null
+            return if(validSettingsPanel(setting,state))AirDeviceCommand.SettingsPanel(setting,state) else null
+        }
+        Regex("""(?:turn|switch) (on|off) (?:(?:the|my) )?(.+)""").matchEntire(text)?.let{return command(it.groupValues[2],it.groupValues[1])}
+        Regex("""(?:turn|switch|set) (?:(?:the|my) )?(.+?) (?:to )?(on|off)""").matchEntire(text)?.let{return command(it.groupValues[1],it.groupValues[2])}
+        Regex("""(enable|disable) (?:(?:the|my) )?(.+)""").matchEntire(text)?.let{return command(it.groupValues[2],if(it.groupValues[1]=="enable")"on" else "off")}
+        val open=Regex("""(?:open|show|bring up) (?:(?:the|my) )?(.+)""").matchEntire(text)?:return null
+        val raw=open.groupValues[1]
+        if(text.startsWith("open ")&&apps.containsKey(aliases[raw]?:raw))return null
+        return command(raw,"open")?:command(raw.replace(Regex(""" (?:settings|controls|panel)$"""),""),"open")
+    }
     private val nums=mapOf("hundred" to 100,"seventy" to 70,"eighty" to 80,"zero" to 0,"one" to 1,"two" to 2,"three" to 3,"four" to 4,"five" to 5,"six" to 6,"seven" to 7,"eight" to 8,"nine" to 9,"ten" to 10,"eleven" to 11,"twelve" to 12,"thirteen" to 13,"fourteen" to 14,"fifteen" to 15,"sixteen" to 16,"seventeen" to 17,"eighteen" to 18,"nineteen" to 19,"twenty" to 20,"thirty" to 30,"forty" to 40,"fifty" to 50,"sixty" to 60,"ninety" to 90)
     private fun number(raw:String):Int? {
         if(Regex("[0-9]{1,4}").matches(raw))return raw.toIntOrNull()
@@ -99,6 +128,10 @@ internal object AirPhoneGrammar {
             .replace(Regex("^(?:(?:hey|hello|hi)\\s+air|wake\\s+up\\s+air)\\b[,\\s:]+"),"")
             .replace(Regex("^(?:(?:can|could|would) you (?:please )?|please )"),"").replace(Regex("^please\\s+"),"").replace(Regex("\\s+")," ")
             .replace(Regex("[.?!]+$"),"").trim().replace(Regex("\\s+please$"),"").replace(Regex("\\s+for me$"),"").trim()
+        val settingsText=single.lowercase(Locale.ROOT).replace(Regex("""\s+""")," ").replace(Regex("""[.?!]+$"""),"").trim()
+            .replace(Regex("""^(?:please )"""),"").replace(Regex(""" (?:please|for me)$"""),"").trim()
+        if(Regex("""(?:mute (?:the |my )?(?:music|media)(?: volume)?|turn off (?:the |my )?(?:music|media) volume)""").matches(settingsText))return AirDeviceCommand.Volume(0)
+        settingsPanel(settingsText)?.let{return it}
         Regex("""(?:open|visit|go to) (?:the )?website (.+)""",RegexOption.IGNORE_CASE).matchEntire(single)?.let{
             return validWebsite(it.groupValues[1])?.let{url->AirDeviceCommand.Website(url)}
         }

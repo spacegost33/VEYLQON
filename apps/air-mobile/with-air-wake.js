@@ -16,7 +16,7 @@ module.exports=config=>{
    if(!manifest.permission.some(p=>p.$?.['android:name']==='com.veylqon.air.permission.HEALTH_MIC'))manifest.permission.push({$:{'android:name':'com.veylqon.air.permission.HEALTH_MIC','android:protectionLevel':'signature'}});
    manifest.queries??=[{}];
    const queries=manifest.queries[0];queries.intent??=[];queries.package??=[];if(!queries.package.some(p=>p.$?.['android:name']==='com.novax.health'))queries.package.push({$:{'android:name':'com.novax.health'}});
-   for(const name of ['android.speech.RecognitionService','android.intent.action.TTS_SERVICE']){
+   for(const name of ['android.speech.RecognitionService']){
      if(!manifest.queries.some(q=>(q.intent||[]).some(i=>(i.action||[]).some(a=>a.$?.['android:name']===name))))queries.intent.push({action:[{$:{'android:name':name}}]});
    }
    // An explicitly enabled, already-running background service can survive

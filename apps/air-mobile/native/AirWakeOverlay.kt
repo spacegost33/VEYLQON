@@ -17,8 +17,6 @@ import android.provider.Settings
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
-import android.speech.tts.TextToSpeech
-import android.speech.tts.UtteranceProgressListener
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.ViewConfiguration
@@ -261,103 +259,35 @@ internal class AirWakeSpeech(private val context:Context){
 // Only small, local, non-personal clock/date answers are spoken here. The
 // external voice path does not send audio or transcripts to the network.
 internal class AirWakeLocalVoice(private val context:Context){
-    private val main=Handler(Looper.getMainLooper())
-    private var tts:TextToSpeech?=null
-    private var ready=false
-    private var initializationEpoch=0
     private var generation=0
     private var done:((Boolean)->Unit)?=null
-    private var pending:Runnable?=null
-    private var timeout:Runnable?=null
     private var neuralAcquired=false
     private var neuralTurn:AirNeuralVoice.Turn?=null
-    // Initialize before wake so acknowledgment does not pay the cold-start cost.
+    // Initialize before wake, then re-warm the identical voice after outages.
     fun prepare(){
         if(!neuralAcquired){neuralAcquired=true;AirNeuralVoice.acquire(context)}
-        if(tts!=null)return
-        val epoch=++initializationEpoch
-        ready=false
-        try{
-            tts=TextToSpeech(context){status->main.post{
-                if(tts==null||epoch!=initializationEpoch)return@post
-                ready=status==TextToSpeech.SUCCESS
-                if(ready){pending?.run()} else {
-                    val failedEngine=tts;tts=null
-                    try{failedEngine?.shutdown()}catch(_:Exception){}
-                    if(pending!=null)finish(generation,false)
-                    // A later command can retry initialization after transient errors.
-                }
-            }}
-        }catch(_:Exception){ready=false;tts=null}
+        else AirNeuralVoice.ensureReady()
     }
-    fun speak(text:String,locale:String="en-IN",limit:Long=8000L,finished:(Boolean)->Unit){
-        cancel();val token=generation;done=finished
-        val deadline=Runnable{finish(token,false)}
-        timeout=deadline;main.postDelayed(deadline,limit)
-        val request=Runnable{
-            pending=null
-            if(token!=generation)return@Runnable
-            val engine=tts
-            if(engine==null||!ready){finish(token,false);return@Runnable}
-            try{
-                val language=Locale.forLanguageTag(locale)
-                val installed=engine.voices?.associateBy{it.name}?:emptyMap()
-                val candidates=installed.values.map{voice->AirFixedVoiceProfile.Candidate(
-                    voice.name,voice.locale,voice.isNetworkConnectionRequired,
-                    voice.features?.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)==true,
-                    voice.quality,voice.latency
-                )}
-                // A pack can be missing even if the engine advertises a voice.
-                // Never switch to a network-dependent or different-language voice.
-                val voice=AirFixedVoiceProfile.ordered(candidates,language).firstOrNull{candidate->
-                    val installedVoice=installed[candidate.name]
-                    if(installedVoice==null)false else try{
-                        if(engine.setVoice(installedVoice)!=TextToSpeech.SUCCESS)false
-                        else {
-                            val actual=engine.voice
-                            actual!=null&&actual.name==installedVoice.name&&!actual.isNetworkConnectionRequired&&
-                                actual.features?.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)!=true
-                        }
-                    }catch(_:Exception){false}
-                }
-                if(voice==null){finish(token,false);return@Runnable}
-                val style=AirFixedVoiceProfile.style(language,quick=limit<=2200L)
-                engine.setPitch(style.pitch)
-                engine.setSpeechRate(style.rate)
-                engine.setOnUtteranceProgressListener(object:UtteranceProgressListener(){
-                    override fun onStart(utteranceId:String?){}
-                    override fun onDone(utteranceId:String?){if(utteranceId=="air-$token")main.post{finish(token,true)}}
-                    override fun onError(utteranceId:String?){if(utteranceId=="air-$token")main.post{finish(token,false)}}
-                })
-                val params=Bundle()
-                if(engine.speak(text.replace(Regex("VEYLQON",RegexOption.IGNORE_CASE),"Vayl-kon"),TextToSpeech.QUEUE_FLUSH,params,"air-$token")!=TextToSpeech.SUCCESS)finish(token,false)
-            }catch(_:Exception){finish(token,false)}
-        }
+    fun speak(text:String,locale:String=AirFixedVoiceProfile.LOCALE,limit:Long=8000L,finished:(Boolean)->Unit){
+        cancel()
+        val token=generation
+        done=finished
+        if(!AirFixedVoiceProfile.supports(locale,text)){finish(token,false);return}
         prepare()
-        fun platform(){
-            if(token!=generation)return
-            pending=request
-            if(ready)request.run()
-            else if(tts==null)finish(token,false)
-        }
         val normalized=text.replace(Regex("VEYLQON",RegexOption.IGNORE_CASE),"Vayl-kon")
-        if(Locale.forLanguageTag(locale).language=="en"){
-            neuralTurn=AirNeuralVoice.speak(normalized,limit){ok,started->
-                if(token==generation){
-                    neuralTurn=null
-                    if(ok||started)finish(token,ok) else platform()
-                }
-            }
-            if(neuralTurn!=null)return
+        val turn=AirNeuralVoice.speak(normalized,limit){ok,_->
+            if(token==generation){neuralTurn=null;finish(token,ok)}
         }
-        platform()
+        if(token==generation){
+            neuralTurn=turn
+            if(turn==null)finish(token,false)
+        }else turn?.cancel()
     }
     private fun finish(token:Int,ok:Boolean){if(token!=generation)return;val cb=done;stop();cb?.invoke(ok)}
-    fun stop(){generation++;neuralTurn?.cancel();neuralTurn=null;done=null;pending=null;timeout?.let{main.removeCallbacks(it)};timeout=null;try{tts?.stop()}catch(_:Exception){}}
+    fun stop(){generation++;neuralTurn?.cancel();neuralTurn=null;done=null}
     fun cancel(){val cb=done;stop();cb?.invoke(false)}
     fun destroy(){
-        cancel();initializationEpoch++;val engine=tts;tts=null;ready=false
-        try{engine?.shutdown()}catch(_:Exception){}
+        cancel()
         if(neuralAcquired){neuralAcquired=false;AirNeuralVoice.release()}
     }
 }
@@ -368,8 +298,8 @@ internal fun airLocalClockAnswer(raw:String):String?{
     return when(phrase){
         "hello","hi","hello air","hi air","hey air","wake up air","wake up"->"I'm here, sir. How can I help?"
         "who are you","what is your name","what's your name"->"I'm AIR, the VEYLQON assistant, sir."
-        "what time is it","what's the time","whats the time","tell me the time","current time"->"It is "+java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT,Locale.getDefault()).format(now)
-        "what is the date","what's the date","whats the date","what day is it","what is today's date","tell me today's date"->java.text.DateFormat.getDateInstance(java.text.DateFormat.FULL,Locale.getDefault()).format(now)
+        "what time is it","what's the time","whats the time","tell me the time","current time"->"It is "+java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT,Locale.forLanguageTag(AirFixedVoiceProfile.LOCALE)).format(now)
+        "what is the date","what's the date","whats the date","what day is it","what is today's date","tell me today's date"->java.text.DateFormat.getDateInstance(java.text.DateFormat.FULL,Locale.forLanguageTag(AirFixedVoiceProfile.LOCALE)).format(now)
         else->null
     }
 }

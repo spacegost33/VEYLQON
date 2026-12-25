@@ -43,8 +43,8 @@ test('crimson AIR uses parent neutral surfaces and accessible text contrast',()=
  assert.ok(contrast('#FFFFFF',AIR_THEME.primary)>=4.5);
 });
 test('voice preview delegates to speech even before neural readiness and always resumes paused wake',()=>{
- const preview=source.slice(source.indexOf('label="Preview AIR voice"'),source.indexOf('OwnerVoiceSettings guided'));
- assert.match(preview,/await speech\(sample,local\.language\)/);
+ const preview=source.slice(source.indexOf('label="Preview / retry AIR voice"'),source.indexOf('OwnerVoiceSettings guided'));
+ assert.match(preview,/await speech\(sample,'en'\)/);
  assert.doesNotMatch(preview,/neuralVoiceStatus!==['"]ready['"]/);
  assert.match(preview,/finally\{if\(paused\)await bridge\.resumeWake\(account\)/);
  assert.match(preview,/await refresh\(\)/);

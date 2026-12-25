@@ -2,48 +2,45 @@ package com.veylqon.air
 
 import java.util.Locale
 
-/** A fixed style profile, not a voice identity or an Android speaker guarantee.
- *  Voice names and installation metadata are supplied by the local TTS engine.
- *  No name, prior selection or model output may select a different profile.
- */
+/** Only the checksum-pinned independent English male VITS model is permitted.
+ * Android system voices are intentionally not a synthesis provider for AIR. */
 internal object AirFixedVoiceProfile {
-    const val ID = "air-crimson-neural-v3"
-    internal data class Candidate(
-        val name: String,
-        val locale: Locale,
-        val network: Boolean,
-        val missingData: Boolean,
-        val quality: Int,
-        val latency: Int
-    )
-    internal data class Style(val pitch: Float, val rate: Float)
-
-    // Android voice identifiers generally do not encode gender. Only prefer
-    // a gender if the engine explicitly includes a token in the name.
-    private val male = Regex("(^|[^a-z])(?:male|masculine|man)(?=$|[^a-z])")
-    private val female = Regex("(^|[^a-z])(?:female|feminine|woman)(?=$|[^a-z])")
-    private fun genderPreference(name: String): Int {
-        val normalized = name.lowercase(Locale.ROOT)
-        if (female.containsMatchIn(normalized)) return -1
-        if (male.containsMatchIn(normalized)) return 1
-        return 0
+    const val ID = "air-crimson-neural-v4"
+    const val LOCALE = "en-IN"
+    const val MAX_UTTERANCE_MS = 30_000L
+    val CUES = listOf("Ready, sir.", "Listening.")
+    fun cue(text: String): String? = CUES.firstOrNull { it.equals(text.trim(), ignoreCase = true) }
+    fun supports(locale: String, text: String): Boolean {
+        if (Locale.forLanguageTag(locale).language != "en" || text.isBlank()) return false
+        // Refuse unsupported scripts rather than route them to a different
+        // speaker. Numbers, punctuation and Latin letters remain speakable.
+        return text.codePoints().allMatch {
+            !Character.isLetter(it) || Character.UnicodeScript.of(it) == Character.UnicodeScript.LATIN
+        }
     }
+}
 
-    fun ordered(voices: List<Candidate>, language: Locale): List<Candidate> =
-        voices.asSequence()
-            .filter { !it.network && !it.missingData && it.locale.language == language.language }
-            .sortedWith(compareByDescending<Candidate> { genderPreference(it.name) }
-                .thenByDescending { it.locale.country == language.country }
-                .thenByDescending { it.quality }
-                .thenBy { it.latency }
-                .thenBy { it.name.lowercase(Locale.ROOT) }
-                .thenBy { it.name })
-            .toList()
-
-    // A modest natural register for devices/languages without the dedicated
-    // neural model. Avoid the former exaggerated pitch and EQ distortion.
-    fun style(language: Locale, quick: Boolean = false): Style = when (language.language) {
-        "kn", "hi" -> Style(1f, if (quick) 1f else .95f)
-        else -> Style(.93f, if (quick) 1f else .94f)
+/** Bounded, testable backoff. A successful utterance clears an outage. After
+ * three automatic retries, wait 60 s before accepting a NEW demand. No endless
+ * crash/rebind loop and no permanent "failed once" latch. */
+internal class AirVoiceRecoveryPolicy {
+    private var failures = 0
+    private var eligibleAt = 0L
+    fun failure(now: Long): Long? {
+        failures++
+        val delay = when(failures) {
+            1 -> 1500L
+            2 -> 5000L
+            3 -> 15000L
+            else -> 60000L
+        }
+        eligibleAt = now + delay
+        return if (failures <= 3) delay else null
     }
+    fun demand(now: Long): Boolean {
+        if (now < eligibleAt) return false
+        if (failures > 3) failures = 0
+        return true
+    }
+    fun success() { failures = 0; eligibleAt = 0L }
 }

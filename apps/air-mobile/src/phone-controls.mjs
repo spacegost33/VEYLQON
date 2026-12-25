@@ -4,7 +4,7 @@ export const PHONE_SCOPES=Object.freeze(['alarm','launch','media','message','bro
 export const PHONE_SCOPE_COPY=Object.freeze({
   volume:'Change only music/media volume when you specify a percentage.',
   alarm:'Ask Android Clock to set alarms and timers you specify.',
-  launch:'Open only listed installed apps or Android settings screens when you name one.',
+  launch:'Open only listed installed apps or Android settings panels; AIR never silently switches connectivity or power settings.',
   media:'Request play, pause, next or previous, or ask an installed music player to search by title.',
   browser:'Send only explicitly requested search words, a public HTTPS website, or a Maps search. No screen/tab reading or location access.',
   message:'Review recipient and message, then open Android’s SMS composer. You choose whether to send.'
@@ -14,6 +14,37 @@ export const PHONE_APPS=Object.freeze({
   whatsapp:'WhatsApp',chrome:'Chrome','veylqon health':'VEYLQON Health','veylqon life os':'VEYLQON Life OS','veylqon learn':'VEYLQON Learn','veylqon shop':'VEYLQON Shop',clock:'Clock',settings:'Settings','wifi settings':'Wi-Fi settings','bluetooth settings':'Bluetooth settings','display settings':'Display settings','sound settings':'Sound settings','battery saver settings':'Battery saver settings'
 });
 const APP_ALIAS=Object.freeze({'veyday':'veylqon life os','fitvyn':'veylqon health','skilqon':'veylqon learn','bookvyn':'veylqon shop','health':'veylqon health','veylqon':'veylqon health','life os':'veylqon life os','learn':'veylqon learn','shop':'veylqon shop','you tube':'youtube','you tube music':'youtube music','google chrome':'chrome','android settings':'settings','wi-fi settings':'wifi settings','wi fi settings':'wifi settings','battery settings':'battery saver settings'});
+// Finite settings vocabulary, separate from the model's app-launch schema.
+// Requested on/off describes the user-facing handoff, not a mutation.
+export const SETTINGS_PANELS=Object.freeze({wifi:'Wi-Fi',data:'Mobile data',internet:'Internet connectivity',bluetooth:'Bluetooth',airplane:'Airplane mode',batterySaver:'Battery saver',wireless:'Wireless controls'});
+const SETTINGS_ALIASES=Object.freeze({
+  wifi:'wifi','wi-fi':'wifi','wi fi':'wifi',
+  data:'data','mobile data':'data','cellular data':'data','mobile network':'data','cellular network':'data',
+  internet:'internet','internet connection':'internet','internet connectivity':'internet',
+  bluetooth:'bluetooth','blue tooth':'bluetooth',
+  'airplane mode':'airplane','flight mode':'airplane','aeroplane mode':'airplane',
+  'battery saver':'batterySaver','power saver':'batterySaver','power saving mode':'batterySaver','battery saving mode':'batterySaver',
+  'wireless':'wireless','wireless controls':'wireless','network settings':'wireless','control panel':'wireless','quick settings':'wireless'
+});
+function settingsPanel(text){
+  const name=raw=>Object.hasOwn(SETTINGS_ALIASES,raw)?SETTINGS_ALIASES[raw]:null;
+  const toCommand=(raw,requested)=>{
+    const setting=name(raw);
+    if(!setting||(requested!=='open'&&setting==='wireless'))return null;
+    return {type:'settingsPanel',setting,requested};
+  };
+  let m=text.match(/^(?:turn|switch) (on|off) (?:(?:the|my) )?(.+)$/);
+  if(m)return toCommand(m[2],m[1]);
+  m=text.match(/^(?:turn|switch|set) (?:(?:the|my) )?(.+?) (?:to )?(on|off)$/);
+  if(m)return toCommand(m[1],m[2]);
+  m=text.match(/^(enable|disable) (?:(?:the|my) )?(.+)$/);
+  if(m)return toCommand(m[2],m[1]==='enable'?'on':'off');
+  m=text.match(/^(?:open|show|bring up) (?:(?:the|my) )?(.+)$/);
+  if(!m)return null;
+  // Keep legacy, explicitly named app-settings commands unchanged.
+  if(text.startsWith('open ')&&Object.hasOwn(PHONE_APPS,APP_ALIAS[m[1]]||m[1]))return null;
+  return toCommand(m[1],'open')||toCommand(m[1].replace(/ (?:settings|controls|panel)$/,''),'open');
+}
 const NUM=Object.freeze({hundred:100,seventy:70,eighty:80,zero:0,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15,sixteen:16,seventeen:17,eighteen:18,nineteen:19,twenty:20,thirty:30,forty:40,fifty:50,sixty:60,ninety:90});
 function asNumber(value){
   if(/^\d{1,4}$/.test(value))return Number(value);
@@ -91,6 +122,9 @@ export function parsePhoneCommand(raw){
   const search=chromeSearch||webSearch;
   if(search){const query=search[1].trim();return validWebQuery(query)?{type:'webSearch',query,browser:chromeSearch?'chrome':'default'}:null;}
   const text=single.toLowerCase().replace(/\s+please$/,'').replace(/[.?!]+$/,'').trim();
+  if(/^(?:mute (?:the |my )?(?:music|media)(?: volume)?|turn off (?:the |my )?(?:music|media) volume)$/.test(text))return {type:'volume',percent:0};
+  const panel=settingsPanel(text.replace(/ (?:please|for me)$/,'').trim());
+  if(panel)return panel;
   const alarm=text.match(/^(?:set\s+(?:an?\s+)?alarm\s+(?:for|at)|alarm\s+(?:for|at)|wake\s+me\s+(?:up\s+)?at)\s+(.+)$/);
   if(alarm){const time=parseAlarmTime(alarm[1]);return time?{type:'alarm',...time}:{type:'clarify',scope:'alarm',message:'Please tell me the exact alarm time, including AM or PM, or use a 24-hour time.'};}
   const timer=text.match(new RegExp('^(?:set|start)\\s+(?:an?\\s+)?timer\\s+for\\s+('+NUMBER+')\\s*(second|seconds|sec|minute|minutes|min|hour|hours|hr)$'))||text.match(new RegExp('^(?:set|start)\\s+(?:an?\\s+)?('+NUMBER+')[ -]*(second|seconds|sec|minute|minutes|min|hour|hours|hr)\\s+timer$'))||text.match(new RegExp('^timer\\s+for\\s+('+NUMBER+')\\s*(second|seconds|sec|minute|minutes|min|hour|hours|hr)$'));
@@ -142,6 +176,7 @@ export function scopeForPhoneCommand(c){
   if(c.type==='alarm'&&Number.isInteger(c.hour)&&c.hour>=0&&c.hour<=23&&Number.isInteger(c.minute)&&c.minute>=0&&c.minute<=59)return 'alarm';
   if(c.type==='timer'&&Number.isInteger(c.seconds)&&c.seconds>=1&&c.seconds<=86400)return 'alarm';
   if(c.type==='launch'&&Object.hasOwn(PHONE_APPS,c.app))return 'launch';
+  if(c.type==='settingsPanel'&&typeof c.setting==='string'&&Object.hasOwn(SETTINGS_PANELS,c.setting)&&['open','on','off'].includes(c.requested)&&(c.requested==='open'||c.setting!=='wireless'))return 'launch';
   if(c.type==='media'&&['pause','play','next','previous'].includes(c.action))return 'media';
   if(c.type==='volume'&&Number.isInteger(c.percent)&&c.percent>=0&&c.percent<=100)return 'volume';
   if(c.type==='website'&&validWebsite(c.url)===c.url)return 'browser';
@@ -161,6 +196,7 @@ export function phoneCommandPreview(c){
   if(c.type==='mapSearch')return {title:'Find on Maps',detail:c.query,requiresConfirmation:false};
   if(c.type==='webSearch')return {title:'Search the web',detail:c.query+' · '+(c.browser==='chrome'?'Chrome':'default browser')+' · Google search',requiresConfirmation:false};
   if(c.type==='musicSearch')return {title:'Search and play music',detail:c.query+' · '+(c.player==='default'?'Android music player':PHONE_APPS[c.player]),requiresConfirmation:false};
+  if(c.type==='settingsPanel')return {title:'Open Android settings',detail:SETTINGS_PANELS[c.setting]+(c.requested==='open'?' controls':' · Switch '+c.requested+' yourself in Android'),requiresConfirmation:false};
   if(c.type==='launch')return {title:'Open app',detail:PHONE_APPS[c.app],requiresConfirmation:false};
   return {title:'Phone command',detail:c.type==='clarify'?c.message:c.action||c.direction||'',requiresConfirmation:false};
 }

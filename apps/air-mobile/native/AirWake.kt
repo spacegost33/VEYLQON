@@ -67,8 +67,8 @@ private object WakeSession {
         if(ok)event("AirWakeOverlayChanged",key)
         return ok
     }
-    fun language(ctx:Context,key:String)=prefs(ctx).getString("language:$key","en-IN")?.takeIf{it in setOf("en-IN","kn-IN","hi-IN")}?: "en-IN"
-    fun setLanguage(ctx:Context,key:String,locale:String)=validAccount(key)&&locale in setOf("en-IN","kn-IN","hi-IN")&&prefs(ctx).edit().putString("language:$key",locale).commit()
+    fun language(ctx:Context,key:String)=AirFixedVoiceProfile.LOCALE
+    fun setLanguage(ctx:Context,key:String,locale:String)=validAccount(key)&&locale==AirFixedVoiceProfile.LOCALE&&prefs(ctx).edit().putString("language:$key",locale).commit()
     fun onlineSpeech(ctx:Context,key:String)=validAccount(key)&&prefs(ctx).getBoolean("online:$key",false)
     fun bareWake(ctx:Context,key:String)=validAccount(key)&&prefs(ctx).getBoolean("short-aliases-v2:$key",false)
     fun sensitiveWake(ctx:Context,key:String)=validAccount(key)&&prefs(ctx).getBoolean("sensitive:$key",false)
@@ -185,7 +185,7 @@ class AirWakeModule(private val ctx:ReactApplicationContext):ReactContextBaseJav
     @ReactMethod fun speakReply(account:String,text:String,locale:String,promise:Promise){
         ui.post{
             if(!WakeSession.visible||!WakeSession.validAccount(account)||(ctx.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager).isKeyguardLocked){promise.resolve(false);return@post}
-            replyVoice.speak(text.take(1800),locale,20000L){promise.resolve(it)}
+            replyVoice.speak(text.take(1800),locale,AirFixedVoiceProfile.MAX_UTTERANCE_MS){promise.resolve(it)}
         }
     }
     @ReactMethod fun stopReply(promise:Promise){ui.post{replyVoice.cancel();promise.resolve(true)}}
@@ -215,7 +215,7 @@ class AirWakeModule(private val ctx:ReactApplicationContext):ReactContextBaseJav
     private fun notificationGranted()=WakeSession.notifications(ctx)
     @ReactMethod fun diagnostics(account:String,promise:Promise){Handler(Looper.getMainLooper()).post{promise.resolve(WakeSession.diagnostics(ctx,account))}}
     @ReactMethod fun setSpeechLanguage(account:String,language:String,promise:Promise){
-        val locale=when(language){"kn"->"kn-IN";"hi"->"hi-IN";"en"->"en-IN";else->language}
+        val locale=if(language=="en")AirFixedVoiceProfile.LOCALE else language
         promise.resolve(WakeSession.setLanguage(ctx,account,locale))
     }
     @ReactMethod fun openOverlaySettings(promise:Promise){
@@ -635,12 +635,8 @@ class AirWakeService:Service(){
                     announcedPackage=null;resumeAfterCommand(300L);return@awaitRelease
                 }
                 val locale=WakeSession.language(this,account)
-                val phrase=when(locale){
-                    "kn-IN"->"ಸರ್, $app ನಿಂದ ಅಧಿಸೂಚನೆ ಬಂದಿದೆ."
-                    "hi-IN"->"सर, $app से सूचना आई है।"
-                    else->"Sir, you have a notification from $app."
-                }
-                localVoice.speak(phrase,locale,4500L){
+                val phrase="Sir, you have a notification from $app."
+                localVoice.speak(phrase,locale,8000L){
                     announcedPackage=null
                     if(valid()&&WakeSession.phase=="notification")resumeAfterCommand(300L)
                 }
@@ -756,7 +752,7 @@ class AirWakeService:Service(){
             val reason="Speech engine unavailable. Download offline Android speech data or enable Android speech service in AIR settings."
             WakeSession.problem(reason)
             paused.set(true);setStatus("greeting","AIR · Speech unavailable")
-            localVoice.speak("Sir, please open AIR speech settings.","en-IN",3000L){
+            localVoice.speak("Sir, please open AIR speech settings.","en-IN",7000L){
                 if(valid()&&WakeSession.phase=="greeting"){fallback(null,"Open AIR speech settings");if(!WakeSession.visible&&overlayEnabled()&&bubble.visible())launchPending()}
             }
             return
@@ -764,15 +760,15 @@ class AirWakeService:Service(){
         paused.set(true)
         val locale=WakeSession.language(this,sessionAccount)
         conversation.open(SystemClock.elapsedRealtime())
-        val greeting=if(ownerRequired())when(locale){"kn-IN"->"ಕೇಳುತ್ತಿದ್ದೇನೆ.";"hi-IN"->"सुन रहा हूँ।";else->"Listening."} else when(locale){"kn-IN"->"ನಮಸ್ಕಾರ, ಸರ್.";"hi-IN"->"नमस्ते, सर।";else->"Ready, sir."}
+        val greeting=if(ownerRequired())"Listening." else "Ready, sir."
         setStatus("greeting","AIR · Listening soon")
-        // Native TTS must release before opening the microphone.
-        // Bound the spoken acknowledgment so a slow TTS engine cannot
+        // Fixed neural playback must release before opening the microphone.
+        // Bound the cached acknowledgment so a slow voice worker cannot
         // keep command capture waiting. The HUD reports ready only from ASR.
         localVoice.speak(greeting,locale,if(ownerRequired())2200L else 1400L){spoken->
             if(!valid()||WakeSession.phase!="greeting")return@speak
             if(!hearingAllowed()){fallback(null,"Open AIR to continue");return@speak}
-            if(!spoken)listeningCue()
+            if(!spoken){setStatus("greeting","AIR · Fixed voice unavailable — listening cue");listeningCue()}
             main.postDelayed({
                 if(valid()&&WakeSession.phase=="greeting"){
                     if(hearingAllowed())captureCommand(locale) else resumeAfterCommand(300L)
@@ -806,7 +802,7 @@ class AirWakeService:Service(){
         conversation.close();pendingAlarm=null
         setStatus("reply","AIR · Voice not verified")
         WakeSession.problem(reason)
-        localVoice.speak(reason,locale,4500L){
+        localVoice.speak(reason,locale,10000L){
             if(valid()&&WakeSession.phase=="reply")resumeAfterCommand(400L)
         }
     }
@@ -818,7 +814,7 @@ class AirWakeService:Service(){
                 ownerRejection("Connect your account and enable your enrolled owner voice before giving commands.",locale);return
             }
             val epoch=sessionGeneration
-            val language=when(locale){"kn-IN"->"kn";"hi-IN"->"hi";else->"auto"}
+            val language="en"
             val work=OwnerVoiceRuntime.session(this,account){
                 valid()&&sessionAccount==account&&sessionGeneration==epoch&&hearingAllowed()&&WakeSession.phase=="command"
             }
@@ -881,7 +877,7 @@ class AirWakeService:Service(){
         if(AirConversationWindow.isSleepCommand(text)){
             conversation.close();pendingAlarm=null
             setStatus("reply","AIR · Going to sleep")
-            localVoice.speak("Copy, sir. Standing down.",locale,3000L){if(valid()&&WakeSession.phase=="reply")resumeAfterCommand(300L)}
+            localVoice.speak("Copy, sir. Standing down.",locale,6000L){if(valid()&&WakeSession.phase=="reply")resumeAfterCommand(300L)}
             return
         }
         val prior=pendingAlarm;pendingAlarm=null
@@ -901,7 +897,18 @@ class AirWakeService:Service(){
                 answer.startsWith("Media volume confirmed at ")->"Affirmative, sir. "+answer
                 answer.startsWith("Android could not")||answer.startsWith("Android couldn't")||answer.startsWith("Android did not")||answer.startsWith("Unlock your phone")||answer.startsWith("Enable the ")||answer.startsWith("Scrolling other apps")->"Negative, sir. "+answer
                 else->answer
-            },locale,8000L){if(valid()&&WakeSession.phase=="reply")followupAfterReply()}
+            },locale,15000L){spoken->
+                if(!valid()||WakeSession.phase!="reply")return@speak
+                if(spoken)followupAfterReply() else {
+                    // Keep a visible result for unlocked overlay users even
+                    // when the fixed speaker is recovering. Do not put the
+                    // actual result text in the ongoing system notification.
+                    setStatus("reply","AIR · Fixed voice unavailable")
+                    if(hearingAllowed()&&!WakeSession.visible&&bubble.visible())
+                        bubble.show("Voice unavailable · "+answer.take(140),"reply")
+                    main.postDelayed({if(valid()&&WakeSession.phase=="reply")followupAfterReply()},2000L)
+                }
+            }
             return
         }
         fallback(text,"Open AIR to continue",verifiedOwner)
