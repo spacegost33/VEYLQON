@@ -55,4 +55,4 @@ if(typeof window!=='undefined' && typeof window.setInterval==='function' && type
 export function androidButton(id){const node=el('div',{},link(id));if(typeof window!=='undefined'){liveNodes.set(node,id);refreshReleases().then(()=>node.replaceChildren(link(id)))}return node;}
 export function lifeDownloadActions(install){return el('div',{class:'row app-download-actions'},androidButton('life'),btn('Install PWA',install));}
 export function productDownloadActions(id,install){return id==='life'?lifeDownloadActions(install):androidButton(id);}
-export function lifeDownloadPanel(install){return box(lifeDownloadActions(install),muted('Android: native APK · iPhone or browser: install the Life OS PWA.'));}
+export function lifeDownloadPanel(install){return box(lifeDownloadActions(install),muted('Android: native APK · iPhone or browser: install the Livtide PWA.'));}

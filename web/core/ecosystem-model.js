@@ -1,15 +1,15 @@
 // Stable Life OS web: active Shop and Learn also have dedicated web workspaces.
 // Other specialized product operations remain in their separate apps.
 export const appServices = [
- ['health','VEYLQON Health','Activities, fitness and training progress'],
- ['ai','VEYLQON AIR','Your standalone voice assistant and conversational AI'],
- ['learn','VEYLQON Learn','Courses, study and focus progress'],
+ ['health','Fitvyn','Activities, fitness and training progress'],
+ ['ai','AIR','Your standalone voice assistant and conversational AI'],
+ ['learn','Skilqon','Courses, study and focus progress'],
  ['finance','VEYLQON Finance','Personal finance overview'],
  ['pay','VEYLQON Pay','Recorded payments and invoices'],
  ['cloud','VEYLQON Cloud','Personal storage overview'],
  ['connect','VEYLQON Connect','Communication activity'],
  ['meet','VEYLQON Meet','Meeting history'],
- ['store','VEYLQON Shop','Dropshipping and local retailer marketplace'],
+ ['store','Bookvyn','Dropshipping and local retailer marketplace'],
  ['developer','VEYLQON Developer','Project and testing progress']
 ];
 const ids = new Set(appServices.map(([id])=>id));

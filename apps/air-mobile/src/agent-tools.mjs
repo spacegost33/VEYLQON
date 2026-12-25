@@ -71,8 +71,8 @@ export function validArtifact(a){
 export function lifeTaskCommand(text){
  if(typeof text!=='string'||text.length>1200||/[\u0000-\u001f\u007f]/u.test(text))return null;
  const v=text.trim().replace(/^(?:hey|hi|hello)\s+air[, :]+/i,'').replace(/^please\s+/i,'');
- if(/^(?:show|list|read|what are)\s+(?:me\s+)?(?:my\s+)?(?:veylqon\s+)?life\s+os\s+(?:pending\s+)?tasks[?.!]?$/i.test(v))return {kind:'list'};
- const m=v.match(/^(?:add|create|make)\s+(?:a\s+)?(?:veylqon\s+)?life\s+os\s+task\s+(?:titled|called|named|:)\s+(.+)$/i);
+ if(/^(?:show|list|read|what are)\s+(?:me\s+)?(?:my\s+)?(?:veylqon\s+)?(?:life\s+os|livtide|veyday)\s+(?:pending\s+)?tasks[?.!]?$/i.test(v))return {kind:'list'};
+ const m=v.match(/^(?:add|create|make)\s+(?:a\s+)?(?:veylqon\s+)?(?:life\s+os|livtide|veyday)\s+task\s+(?:titled|called|named|:)\s+(.+)$/i);
  if(m){const title=m[1].trim();return title.length<=180?{kind:'create',title}:{kind:'clarify',reply:'Use a task title of 180 characters or fewer.'}}
  return null;
 }

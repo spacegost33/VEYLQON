@@ -1,6 +1,6 @@
 {
   "name": "nova-life-os-mobile",
-  "version": "1.36.1",
+  "version": "1.36.2",
   "private": true,
   "main": "index.js",
   "scripts": {

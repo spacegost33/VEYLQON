@@ -198,7 +198,7 @@ class AirWakeModule(private val ctx:ReactApplicationContext):ReactContextBaseJav
         if(!AirAccountGate.allows(account)||!AirPhoneConsent.controlAllowed(ctx)||!WakeSession.visible||ctx.currentActivity==null||(ctx.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager).isKeyguardLocked||review !in setOf("","run.start","run.pause","run.resume","run.finish","walk.start","walk.pause","walk.resume","walk.finish","cycle.start","cycle.pause","cycle.resume","cycle.finish","hike.start","hike.pause","hike.resume","hike.finish")){promise.reject("ACTION","Open AIR to review this Health request");return@post}
         val url=if(review.isEmpty())"novahealth://air" else "novahealth://air?review=$review"
         try{ctx.currentActivity!!.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)).setPackage("com.novax.health"));promise.resolve(true)}
-        catch(_:Exception){promise.reject("HEALTH","Install or update VEYLQON Health first")}
+        catch(_:Exception){promise.reject("HEALTH","Install or update Fitvyn first")}
     }}
     init { WakeSession.emitter=ctx;ctx.addLifecycleEventListener(this);WakeSession.visible=ctx.lifecycleState==com.facebook.react.common.LifecycleState.RESUMED }
     override fun getName()="AirWake"

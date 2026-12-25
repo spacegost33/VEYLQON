@@ -59,7 +59,7 @@ class AirAssistantActivity : Activity() {
             setBackgroundColor(Color.rgb(32,41,34))
         }
         layout.addView(TextView(this).apply{
-            text="VEYLQON AIR"
+            text="AIR"
             textSize=24f
             setTextColor(Color.rgb(238,241,232))
             gravity=Gravity.CENTER

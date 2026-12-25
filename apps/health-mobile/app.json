@@ -1,15 +1,15 @@
 {
   "expo": {
-    "name": "VEYLQON Health",
+    "name": "Fitvyn",
     "slug": "nova-health",
-    "version": "1.36.1",
+    "version": "1.36.2",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "scheme": "novahealth",
     "android": {
       "package": "com.novax.health",
-      "versionCode": 51,
+      "versionCode": 52,
       "allowBackup": false,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive.png",
@@ -68,7 +68,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Choose a photo to share with your VEYLQON Health community.",
+          "photosPermission": "Choose a photo to share with your Fitvyn community.",
           "cameraPermission": false
         }
       ],

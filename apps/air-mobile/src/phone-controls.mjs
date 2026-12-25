@@ -11,9 +11,9 @@ export const PHONE_SCOPE_COPY=Object.freeze({
 });
 export const PHONE_APPS=Object.freeze({
   spotify:'Spotify',instagram:'Instagram',youtube:'YouTube','youtube music':'YouTube Music',
-  whatsapp:'WhatsApp',chrome:'Chrome','veylqon health':'VEYLQON Health','veylqon life os':'VEYLQON Life OS','veylqon learn':'VEYLQON Learn','veylqon shop':'VEYLQON Shop',clock:'Clock',settings:'Settings','wifi settings':'Wi-Fi settings','bluetooth settings':'Bluetooth settings','display settings':'Display settings','sound settings':'Sound settings','battery saver settings':'Battery saver settings'
+  whatsapp:'WhatsApp',chrome:'Chrome','veylqon health':'Fitvyn','veylqon life os':'Livtide','veylqon learn':'Skilqon','veylqon shop':'Bookvyn',clock:'Clock',settings:'Settings','wifi settings':'Wi-Fi settings','bluetooth settings':'Bluetooth settings','display settings':'Display settings','sound settings':'Sound settings','battery saver settings':'Battery saver settings'
 });
-const APP_ALIAS=Object.freeze({'veyday':'veylqon life os','fitvyn':'veylqon health','skilqon':'veylqon learn','bookvyn':'veylqon shop','health':'veylqon health','veylqon':'veylqon health','life os':'veylqon life os','learn':'veylqon learn','shop':'veylqon shop','you tube':'youtube','you tube music':'youtube music','google chrome':'chrome','android settings':'settings','wi-fi settings':'wifi settings','wi fi settings':'wifi settings','battery settings':'battery saver settings'});
+const APP_ALIAS=Object.freeze({'livtide':'veylqon life os','veyday':'veylqon life os','fitvyn':'veylqon health','skilqon':'veylqon learn','bookvyn':'veylqon shop','health':'veylqon health','veylqon':'veylqon health','life os':'veylqon life os','learn':'veylqon learn','shop':'veylqon shop','you tube':'youtube','you tube music':'youtube music','google chrome':'chrome','android settings':'settings','wi-fi settings':'wifi settings','wi fi settings':'wifi settings','battery settings':'battery saver settings'});
 // Finite settings vocabulary, separate from the model's app-launch schema.
 // Requested on/off describes the user-facing handoff, not a mutation.
 export const SETTINGS_PANELS=Object.freeze({wifi:'Wi-Fi',data:'Mobile data',internet:'Internet connectivity',bluetooth:'Bluetooth',airplane:'Airplane mode',batterySaver:'Battery saver',wireless:'Wireless controls'});

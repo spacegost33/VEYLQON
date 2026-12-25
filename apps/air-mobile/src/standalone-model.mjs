@@ -10,7 +10,7 @@ export function validNonce(value){return typeof value==='string'&&!!nonceFromUrl
 export function healthReview(text){
  const value=String(text||'').toLowerCase().trim().replace(/[.!?,]+$/,'').replace(/\s+/g,' ');
  if(value.length>100||/\b(?:not|never|don't|dont|and|or|then|maybe|if)\b/.test(value))return null;
- if(/^(?:open|launch|show)(?: the)? (?:veylqon )?health$/.test(value))return {review:'',label:'Open VEYLQON Health'};
+ if(/^(?:open|launch|show)(?: the)? (?:veylqon )?health$/.test(value))return {review:'',label:'Open Fitvyn'};
  // Reuse the Health app's tested explicit named-workout grammar. Repaired
  // speech spellings require clarification in AIR, rather than silently guessing.
  const activity=parseHealthWorkoutCommand(text);

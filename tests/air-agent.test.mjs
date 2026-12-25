@@ -32,6 +32,8 @@ test('bounded local calculator and conversions never evaluate code',()=>{
  assert.equal(wantsAgent('why is the sky blue'),false);
  assert.equal(lifeTaskCommand('do not create life os task titled demo'),null);
  assert.deepEqual(lifeTaskCommand('show my Life OS tasks'),{kind:'list'});
+ assert.deepEqual(lifeTaskCommand('show my Livtide tasks'),{kind:'list'});
+ assert.deepEqual(lifeTaskCommand('create a Livtide task titled Read chapter 5'),{kind:'create',title:'Read chapter 5'});
  assert.deepEqual(lifeTaskCommand('create life os task titled Buy notebook'),{kind:'create',title:'Buy notebook'});
  for(const filename of ['../x.py','a/b.py','file.sh'])assert.throws(()=>validArtifact({filename,language:'python',content:'print("hello")'}));
 });

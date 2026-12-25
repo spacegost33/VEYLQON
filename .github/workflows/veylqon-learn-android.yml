@@ -13,7 +13,7 @@ jobs:
         working-directory: apps/learn-mobile
     env:
       EXPO_PUBLIC_API_ORIGIN: ${{ vars.VEYLQON_API_ORIGIN || 'https://veylqon-api.spacegostchess7.workers.dev' }}
-      APK_NAME: VEYLQON-Learn-1.36.1.apk
+      APK_NAME: VEYLQON-Learn-1.36.2.apk
     steps:
       - uses: actions/checkout@v4
         with:
@@ -80,7 +80,8 @@ jobs:
           if len(got)!=1 or got[0].lower()!=want:
               raise SystemExit('Learn signer mismatch. Refusing to upload an incorrectly signed artifact.')
           PY
-          "$tools/aapt" dump badging "$apk" | grep -F "package: name='com.veylqon.learn' versionCode='13601' versionName='1.36.1'"
+          "$tools/aapt" dump badging "$apk" | grep -F "package: name='com.veylqon.learn' versionCode='13602' versionName='1.36.2'"
+          "$tools/aapt" dump badging "$apk" | grep -F "application-label:'Skilqon'"
           if "$tools/aapt" dump permissions "$apk" | grep -E "android.permission.(RECORD_AUDIO|CAMERA|ACCESS_FINE_LOCATION|ACCESS_COARSE_LOCATION|READ_CONTACTS|REQUEST_INSTALL_PACKAGES|SYSTEM_ALERT_WINDOW|READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE|READ_MEDIA_IMAGES|READ_MEDIA_VIDEO|READ_MEDIA_AUDIO|VIBRATE)"; then
             echo "Unexpected sensitive permission"
             exit 1

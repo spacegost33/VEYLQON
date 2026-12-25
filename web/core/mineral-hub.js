@@ -7,7 +7,7 @@ import {openAirDayPlan} from './air-day-plan.js';
 import {notificationControls} from './notifications.js';
 
 export const hubNavigation=[
- ['▤','Life OS','life','hub'],['▥','Analytics','life','analytics'],
+ ['▤','Livtide','life','hub'],['▥','Analytics','life','analytics'],
  ['▦','Services','home','services'],['◉','AIR','air','hub'],['◎','Profile','account','hub']
 ];
 const categories={
@@ -21,7 +21,7 @@ export const catalogCategories=['All','Health & fitness','Education','Finance','
 export function hubSection(pid,sid){
  if(pid==='life'&&sid==='analytics')return 'Analytics';
  if(pid==='catalog'||pid==='home'&&sid==='services'||pid==='money'||catalogApps.some(x=>x.id===pid))return 'Services';
- if(pid==='air')return 'AIR';if(pid==='account')return 'Profile';return 'Life OS';
+ if(pid==='air')return 'AIR';if(pid==='account')return 'Profile';return 'Livtide';
 }
 function listedApps(state,active){
  return marketplaceListings(state,active).map(a=>({...a,category:categories[a.id],symbol:icons[a.id]}));
@@ -68,22 +68,22 @@ export function serviceCatalog(c){
  el('div',{class:'mineral-catalog-search'},query),filters,status,stage);
 }
 export function catalogDetail(c,id){
- const a=id==='life'?{id,name:'Life OS',description:'Your day, in sync',category:categories.life,symbol:icons.life}:catalogApps.find(a=>a.id===id);
+ const a=id==='life'?{id,name:'Livtide',description:'Your day, in sync',category:categories.life,symbol:icons.life}:catalogApps.find(a=>a.id===id);
  if(!a)return page('Service not found','Choose an app from the catalog.',btn('Browse services',()=>c.go('home','services'),'primary'));
  const release=box(muted('Checking Android availability…'));const note=el('p',{},'');
  const stop=watchMarketplaceCatalog(state=>{
   const r=deferredMarketplaceProducts.includes(id)?null:state.releases[id];release.replaceChildren(muted(releaseLabel(state,id)),...(r?[el('a',{class:'btn primary apk-download',href:r.url},'Download Android APK · '+r.version)]:[]));
-  note.textContent=r?(state.stale?'Last known published release. ':'Published release. ')+(r.url.includes('/VEYLQON-')?'Branded VEYLQON Android APK.':'Legacy release filename; the new branded APK will appear when published.'):'No published Android release is listed here. Existing web workspace data remains available.';
+  note.textContent=r?(state.stale?'Last known published release. ':'Published release. ')+(r.url.includes('/VEYLQON-')?'Signed Android APK. Earlier versions may show the former app name until updated.':'Legacy release filename; the new branded APK will appear when published.'):'No published Android release is listed here. Existing web workspace data remains available.';
  });
  c.cleanup?.(stop);
  const detail=c.overview?.services?.[id];
  return el('section',{class:'mineral-market'},btn('← All services',()=>c.go('home','services'),'small'),
- el('article',{class:'mineral-detail-hero'},icon(a,true),el('div',{class:'mineral-app-copy'},el('div',{class:'eyebrow'},a.category),el('h1',{},id==='store'?'VEYLQON Shop':a.name),muted('VEYLQON service'),el('p',{},a.description),row(btn('Open web workspace',()=>c.go(id),'primary'),id==='health'?btn('Open GPS recorder',()=>c.go('health','gps')):null),release)),
+ el('article',{class:'mineral-detail-hero'},icon(a,true),el('div',{class:'mineral-app-copy'},el('div',{class:'eyebrow'},a.category),el('h1',{},a.name),muted('by VEYLQON'),el('p',{},a.description),row(btn('Open web workspace',()=>c.go(id),'primary'),id==='health'?btn('Open GPS recorder',()=>c.go('health','gps')):null),release)),
  el('div',{class:'mineral-detail-grid'},card(h2('About this app'),el('p',{},a.description+'. Use your existing VEYLQON account.'),muted(id==='health'?'The web workspace includes GPS activity recording. For screen-off tracking, use the Android app.':id==='ai'?'The web workspace includes Life OS drafts; global AIR remains a separate assistant.':'The web workspace is an overview of your saved data. Specialized actions belong to the standalone app.')),card(h2('Platforms & availability'),muted('Web workspace · Android APK when listed'),note),card(h2('Your account'),muted(detail?.connected?'Connected to your account':detail?.hasData?'Saved account data exists; mobile connection is not established.':'No confirmed mobile connection.'),btn('View account workspace',()=>c.go(id)))));
 }
 export function airLanding(c){
  return page('AIR','Your global VEYLQON assistant and health coach.',
  el('section',{class:'mineral-air-hero'},el('div',{class:'mineral-air-orb','aria-hidden':'true'},'◉'),box(el('div',{class:'eyebrow'},'VEYLQON INTELLIGENCE'),el('h2',{},'How can AIR help today?'),muted('Talk or type naturally, in supported English, Kannada, Hindi or mixed speech. Actions use service-specific permissions.'),row(btn('Open AIR',()=>openAir(c),'primary'),btn('Plan my day',()=>openAirDayPlan(c))),androidButton('ai'))),
- el('div',{class:'mineral-detail-grid'},card(h2('Life OS'),muted('Draft tasks and reminders or create a reviewed daily plan.'),btn('Plan with AIR',()=>openAirDayPlan(c))),card(h2('Health agent & coach'),muted('Record a run, pause or resume it, or ask a coaching question in AIR.'),btn('Open AIR controls',()=>openAir(c)),btn('Explore Health',()=>c.go('catalog','health'))),card(h2('Your privacy'),muted('The web version listens only after you tap the microphone. Provider sharing and Health action permissions are separate. Background wake and phone calls are not enabled in the browser.'),btn('Review settings',()=>c.go('account')))));
+ el('div',{class:'mineral-detail-grid'},card(h2('Livtide'),muted('Draft tasks and reminders or create a reviewed daily plan.'),btn('Plan with AIR',()=>openAirDayPlan(c))),card(h2('Health agent & coach'),muted('Record a run, pause or resume it, or ask a coaching question in AIR.'),btn('Open AIR controls',()=>openAir(c)),btn('Explore Fitvyn',()=>c.go('catalog','health'))),card(h2('Your privacy'),muted('The web version listens only after you tap the microphone. Provider sharing and Health action permissions are separate. Background wake and phone calls are not enabled in the browser.'),btn('Review settings',()=>c.go('account')))));
 }
 export function assistantSettings(c){return box(card(h2('AIR permissions'),muted('AIR’s web microphone is off until tapped. Health action permission, AI provider consent and training-data sharing are configured separately in the AIR session. Background wake requires a supported native app and its own permission.'),btn('Open AIR permissions',()=>openAir(c),'primary')),notificationControls(c))}

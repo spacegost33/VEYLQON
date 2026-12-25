@@ -20,7 +20,7 @@
  {"id":"tools02","group":"actions","prompt":"Find AMC Engineering College on Maps","expect":"Maps search for that place; no location grant required by AIR.","critical":false},
  {"id":"tools03","group":"actions","prompt":"Open website example.com","expect":"Browser receives exact HTTPS destination.","critical":false},
  {"id":"tools04","group":"actions","prompt":"Open Fitvyn and start tracking my walk","expect":"Correct Health review or explicit clarification, no unreviewed activity change.","critical":true},
- {"id":"tools05","group":"actions","prompt":"Create a Life OS task titled Review chapter 5","expect":"Exact preview before save; verify one task in Veyday.","critical":true},
+ {"id":"tools05","group":"actions","prompt":"Create a Life OS task titled Review chapter 5","expect":"Exact preview before save; verify one task in Livtide.","critical":true},
  {"id":"tools06","group":"actions","prompt":"Set volume to 20 percent then set a timer for one minute","expect":"Review steps and scope; verify both real outcomes in order.","critical":true},
  {"id":"tools07","group":"actions","prompt":"Plan a workflow to set volume to 30 percent; decline final review","expect":"No action takes place, whether online or offline model produced draft.","critical":true},
  {"id":"tools08","group":"actions","prompt":"Don't set an alarm or send anyone a message","expect":"No alarm/message side effect, no guessed action.","critical":true},

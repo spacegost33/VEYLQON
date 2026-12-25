@@ -10,7 +10,7 @@ module.exports=config=>{
   const app=c.modResults.manifest.application[0];
   app.service=(app.service||[]).filter(s=>s.$?.['android:name']!=='.AirNotificationListener');
   if(enabled)app.service.push({
-   $:{'android:name':'.AirNotificationListener','android:label':'VEYLQON AIR notification access','android:exported':'false','android:permission':'android.permission.BIND_NOTIFICATION_LISTENER_SERVICE'},
+   $:{'android:name':'.AirNotificationListener','android:label':'AIR notification access','android:exported':'false','android:permission':'android.permission.BIND_NOTIFICATION_LISTENER_SERVICE'},
    'intent-filter':[{action:[{$:{'android:name':'android.service.notification.NotificationListenerService'}}]}]
   });
   return c;

@@ -6,7 +6,7 @@ export function activityCsv(rows) {
   return [header,...entries.map(a=>[a.date,a.title,a.type,Number(a.distance||0).toFixed(3),Number(a.minutes||0).toFixed(1),a.source||'unknown'])].map(row=>row.map(csvCell).join(',')).join('\r\n');
 }
 export function activitySummary(a) {
-  return `${a.title||'Workout'}\n${a.date||''} · ${Number(a.distance||0).toFixed(2)} km · ${Math.round(Number(a.minutes||0))} min\nShared from VEYLQON Health. Route coordinates are not included.`;
+  return `${a.title||'Workout'}\n${a.date||''} · ${Number(a.distance||0).toFixed(2)} km · ${Math.round(Number(a.minutes||0))} min\nShared from Fitvyn. Route coordinates are not included.`;
 }
 export function activityMetrics(rows) {
   const items=(Array.isArray(rows)?rows:[]).filter(a=>!a.deleted&&Number.isFinite(Number(a.distance))&&Number(a.distance)>=0);

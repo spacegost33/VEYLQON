@@ -157,13 +157,13 @@ test('actual AIR UI previews all workflow steps, checks scopes, executes exact r
   const calls=[];
   const f=fixture({cached:session(),lifeWrite:true,confirm,phonePermissions:{launch:allowed},
    taskCreate:async opts=>{calls.push(['create',opts.title]);assert.equal(opts.confirmed,true);return {title:opts.title}},
-   phoneExecute:async cmd=>{calls.push(['phone',cmd]);return 'Requested to open VEYLQON Shop.'}});
+   phoneExecute:async cmd=>{calls.push(['phone',cmd]);return 'Requested to open Bookvyn.'}});
   try{
    await f.flush();f.nav('Session').onPress();await f.flush();f.btn('Type instead').onPress();await f.flush();
    f.inputs()[0].props.onChangeText('Workflow: calculate 2+3 then create Life OS task titled "Study and revise" then open Shop');await f.flush();f.btn('Send to AIR').onPress();await f.flush();
    assert.deepEqual(calls,confirm&&allowed?[['create','Study and revise'],['phone',{type:'launch',app:'veylqon shop',expectedAccount:origin+'|owner-1'}]]:[]);
    const preview=f.events.find(e=>e[0]==='confirm'&&e[1]==='Review 3 steps');
-   if(allowed)assert.match(preview[2],/Study and revise[\s\S]+VEYLQON Shop/);
+   if(allowed)assert.match(preview[2],/Study and revise[\s\S]+Bookvyn/);
    else assert.equal(preview,undefined);
    assert.match(f.visibleText(),confirm&&allowed?/handed-off/:allowed?/cancelled/:/blocked/);
   }finally{f.close()}
@@ -210,7 +210,7 @@ test('actual AIR UI asks separate model-draft consent then exact model suggestio
    confirm:title=>title==='Draft a workflow online?'?draftApproval:executeApproval,
    modelDraft:async opts=>{drafts.push(opts);assert.equal(opts.confirmed,true);assert.equal(opts.text,'Plan a workflow to revise');assert.equal(opts.history,undefined);return {kind:'draft',steps:[{kind:'task-create',title:'Revision'},{kind:'launch',app:'veylqon learn'}]}},
    taskCreate:async opts=>{actions.push(opts.title);return {title:opts.title}},
-   phoneExecute:async cmd=>{actions.push(cmd.app);return 'Requested to open VEYLQON Learn.'}});
+   phoneExecute:async cmd=>{actions.push(cmd.app);return 'Requested to open Skilqon.'}});
   try{
    await f.flush();f.nav('Session').onPress();await f.flush();f.btn('Type instead').onPress();await f.flush();
    f.inputs()[0].props.onChangeText('Plan a workflow to revise');await f.flush();f.btn('Send to AIR').onPress();await f.flush();
@@ -218,7 +218,7 @@ test('actual AIR UI asks separate model-draft consent then exact model suggestio
    assert.deepEqual(actions,enabled&&draftApproval&&executeApproval&&allowed?['Revision','veylqon learn']:[]);
    const previews=f.events.filter(e=>e[0]==='confirm');
    if(enabled)assert.equal(previews[0][1],'Draft a workflow online?');
-   if(enabled&&draftApproval&&allowed){assert.equal(previews[1][1],'Review model suggestion · 2 steps');assert.match(previews[1][2],/Revision[\s\S]+VEYLQON Learn/)}
+   if(enabled&&draftApproval&&allowed){assert.equal(previews[1][1],'Review model suggestion · 2 steps');assert.match(previews[1][2],/Revision[\s\S]+Skilqon/)}
    else assert.equal(previews.some(p=>p[1].includes('Review model suggestion')),false);
   }finally{f.close()}
  }

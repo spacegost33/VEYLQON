@@ -96,7 +96,7 @@ function AirOperatingModes({selected,commandModeInfo,busy,onStandby,onCompanion,
  </View>;
 }
 function AirHeader({status,active=false}){
- return <View style={styles.header}><View style={styles.brand}><View style={styles.brandMark}><Glyph symbol="◉" size={25}/></View><View><Text style={styles.brandName}>AIR</Text><Text style={styles.brandByline}>VEYLQON</Text></View></View>
+ return <View style={styles.header}><View style={styles.brand}><View style={styles.brandMark}><Glyph symbol="◉" size={25}/></View><View><Text style={styles.brandName}>AIR</Text><Text style={styles.brandByline}>by VEYLQON</Text></View></View>
  <View style={styles.status} accessibilityLiveRegion="polite"><View style={[styles.statusDot,!active&&{backgroundColor:AIR_THEME.muted}]}/><Text style={styles.statusText}>{status}</Text></View></View>;
 }
 function UpdateNotice({release,fail,disabled=false}){
@@ -109,7 +109,7 @@ function UpdateNotice({release,fail,disabled=false}){
 }
 const ask=(title,text)=>new Promise(resolve=>Alert.alert(title,text,[{text:'Cancel',style:'cancel',onPress:()=>resolve(false)},{text:'Continue',onPress:()=>resolve(true)}],{cancelable:true,onDismiss:()=>resolve(false)}));
 const confirmInboxMessage=draft=>new Promise(resolve=>Alert.alert('Send VEYLQON message?',
- 'To: '+draft.recipient.name+' (@'+draft.recipient.username+')\n\nMessage:\n'+draft.body+'\n\nThis sends one direct message through the VEYLQON Health inbox.',
+ 'To: '+draft.recipient.name+' (@'+draft.recipient.username+')\n\nMessage:\n'+draft.body+'\n\nThis sends one direct message through the Fitvyn inbox.',
  [{text:'Cancel',style:'cancel',onPress:()=>resolve(false)},{text:'Send message',onPress:()=>resolve(true)}],{cancelable:true,onDismiss:()=>resolve(false)}));
 const loadSecure=async(key,fallback)=>{try{const raw=await SecureStore.getItemAsync(key);return raw?JSON.parse(raw):fallback}catch{return fallback}};
 const saveSecure=(key,value)=>SecureStore.setItemAsync(key,JSON.stringify(value));
@@ -215,7 +215,7 @@ function AIR(){
  async function overlay(){
   try{
    if(diag.overlay){await bridge.setOverlayPreference(account,false)}
-   else if(!diag.overlayGranted){await bridge.openOverlaySettings();setError('Enable Display over other apps for VEYLQON AIR, then return and tap Enable Floating AIR. Halo is hidden while asleep.')}
+   else if(!diag.overlayGranted){await bridge.openOverlaySettings();setError('Enable Display over other apps for AIR, then return and tap Enable Floating AIR. Halo is hidden while asleep.')}
    else await bridge.setOverlayPreference(account,true);
    await refresh();
   }catch(e){fail(e)}
@@ -489,7 +489,7 @@ function AIR(){
     }catch(e){
      // The server can commit a message even if the phone times out. Never retry;
      // surface the uncertainty even if the user stopped the current voice turn.
-     if(mounted.current)setAnswer(e.deliveryUncertain?e.message:'No message sent. '+(e?.message||'Check your VEYLQON Health inbox permissions.'));
+     if(mounted.current)setAnswer(e.deliveryUncertain?e.message:'No message sent. '+(e?.message||'Check your Fitvyn inbox permissions.'));
      if(live())await speech(e.deliveryUncertain?e.message:'I could not send that message, sir. Check the status on screen.',replyLanguage);
     }
     return;
@@ -500,7 +500,7 @@ function AIR(){
     keepListening=false;
     if(!context.current.local.health){await reply('Sir, allow the Health connection in permissions first.');return}
     if(namedHealth.review&&!await ask('Health review',namedHealth.label+'? Health will still ask you to review the requested action.')){await reply('Cancelled, sir.');return}
-    if(live()&&context.current.local.health&&await protectedAction()){await bridge.openHealthReview(namedHealth.review);if(live())setAnswer('Opening VEYLQON Health for review.')}
+    if(live()&&context.current.local.health&&await protectedAction()){await bridge.openHealthReview(namedHealth.review);if(live())setAnswer('Opening Fitvyn for review.')}
     return;
    }
    const command=resolveAlarmFollowUp(fullRaw,priorAlarm,{account})||parsePhoneCommand(raw);
@@ -874,8 +874,8 @@ function AIR(){
    <View style={{flexDirection:'row',gap:6}}>{[1,2,3].map(step=><View key={step} accessibilityElementsHidden style={{height:4,borderRadius:2,flex:1,backgroundColor:step<=setupStep?AIR_THEME.accent:AIR_THEME.line}}/>)}</View>
    <Text style={styles.eyebrow}>STEP {setupStep} OF 3 · {setupStep===1?'WAKE MODE':setupStep===2?'OPTIONAL VOICE PROFILE':'READY'}</Text>
    <View style={styles.hero}><Silk phase="rest" size={170}/><Text style={[styles.heroTitle,{textAlign:'center'}]}>{setupStep===1?'Meet your assistant.':setupStep===2?'Make AIR yours.':'You are ready.'}</Text>
-   <Text style={[styles.muted,{textAlign:'center'}]}>{setupStep===1?'Choose when AIR should listen.':setupStep===2?'Set up a private voice profile, when available.':'Choose a language and intelligence options.'}</Text></View>
-   {setupStep===1?<><Card label="Inside AIR only" icon="◉" detail="Respond while this app is open." selected={setupMode==='in_app'} onPress={()=>setSetupMode('in_app')}/><Card label="Background wake" icon="▣" detail="Wake while using other apps, including after swiping AIR from Recent apps when Android permits; visible microphone notification." selected={setupMode==='background'} onPress={()=>setSetupMode('background')}/><Card label="Not now" icon="○" detail={diag.ownerTest?'Voice setup is required for commands in this private research build.':'Use typed commands; enable voice later.'} selected={setupMode==='off'} onPress={()=>setSetupMode('off')}/><Button label="Continue" onPress={async()=>{if(setupMode==='off'||await wakeMode(setupMode))setSetupStep(2)}}/><Text style={styles.muted}>Android asks for microphone access only when you choose voice.</Text></>:setupStep===2?<><Card label="Learn from my first commands" detail="Four consented practice commands, no actions run during enrollment. Local owner filter is experimental and requires a configured OwnerTest build." icon="◈" status={diag.ownerTest?'REQUIRED FOR SPOKEN COMMANDS':'STANDARD RELEASE · OPTIONAL'} onPress={()=>{setOwnerPracticeToken(Date.now());openSettings("Voice")}}/><Button label="Continue without profile" onPress={()=>setSetupStep(3)}/><Button label="Back" secondary onPress={()=>setSetupStep(1)}/></>:<><View style={styles.panel}><Text style={styles.text}>English · fixed AIR voice</Text><Text style={styles.muted}>One independent deep male voice. Spoken interaction uses English only. No automatic voice substitution.</Text></View>{mode==='background'&&<Card label={diag.overlay?'Floating AIR enabled':'Enable floating AIR'} icon="▣" detail="Optional, uses Android display-over-apps. Halo is hidden while asleep." onPress={overlay}/>}<Card label="Automatic intelligence" icon="✧" detail="Cloud reasoning when connected, optional on-device model when offline. One-time approval and Wi-Fi preparation." status="491 MB OPTIONAL MODEL" onPress={()=>enableAutomaticIntelligence().catch(fail)}/><Button label="Finish setup" onPress={async()=>{try{if(!context.current.local.autoPrepare)await enableAutomaticIntelligence();setTab('AIR');await setLocalField('setupComplete',true)}catch(e){fail(e)}}}/><Button label="Back" secondary onPress={()=>setSetupStep(2)}/></>}
+   <Text style={[styles.muted,{textAlign:'center'}]}>{setupStep===1?'Choose when AIR should listen.':setupStep===2?'Set up a private voice profile by recording your voice in AIR.':'Choose a language and intelligence options.'}</Text></View>
+   {setupStep===1?<><Card label="Inside AIR only" icon="◉" detail="Respond while this app is open." selected={setupMode==='in_app'} onPress={()=>setSetupMode('in_app')}/><Card label="Background wake" icon="▣" detail="Wake while using other apps, including after swiping AIR from Recent apps when Android permits; visible microphone notification." selected={setupMode==='background'} onPress={()=>setSetupMode('background')}/><Card label="Not now" icon="○" detail={diag.ownerTest?'Voice setup is required for commands in this private research build.':'Use typed commands; enable voice later.'} selected={setupMode==='off'} onPress={()=>setSetupMode('off')}/><Button label="Continue" onPress={async()=>{if(setupMode==='off'||await wakeMode(setupMode))setSetupStep(2)}}/><Text style={styles.muted}>Android asks for microphone access only when you choose voice.</Text></>:setupStep===2?<><Card label="Record my owner voice" detail="One-time verified model download (about 133 MB), followed by four consented practice commands. No actions run during enrollment. Requires the private OwnerTest build." icon="◈" status={diag.ownerTest?'REQUIRED FOR SPOKEN COMMANDS':'STANDARD RELEASE · OPTIONAL'} onPress={()=>{setOwnerPracticeToken(Date.now());openSettings("Voice")}}/><Button label="Continue without profile" onPress={()=>setSetupStep(3)}/><Button label="Back" secondary onPress={()=>setSetupStep(1)}/></>:<><View style={styles.panel}><Text style={styles.text}>English · fixed AIR voice</Text><Text style={styles.muted}>One independent deep male voice. Spoken interaction uses English only. No automatic voice substitution.</Text></View>{mode==='background'&&<Card label={diag.overlay?'Floating AIR enabled':'Enable floating AIR'} icon="▣" detail="Optional, uses Android display-over-apps. Halo is hidden while asleep." onPress={overlay}/>}<Card label="Automatic intelligence" icon="✧" detail="Cloud reasoning when connected, optional on-device model when offline. One-time approval and Wi-Fi preparation." status="491 MB OPTIONAL MODEL" onPress={()=>enableAutomaticIntelligence().catch(fail)}/><Button label="Finish setup" onPress={async()=>{try{if(!context.current.local.autoPrepare)await enableAutomaticIntelligence();setTab('AIR');await setLocalField('setupComplete',true)}catch(e){fail(e)}}}/><Button label="Back" secondary onPress={()=>setSetupStep(2)}/></>}
    {!!error&&<Text accessibilityLiveRegion="polite" style={styles.warning}>{error}</Text>}
   </View>:<View style={{gap:14}}>
   {tab==='Tools'?<>

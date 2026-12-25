@@ -23,7 +23,7 @@ export function workoutNotification(d,now=Date.now()){
  const sport=['Run','Walk','Cycle','Hike','Workout','Swim'].includes(d.type)?d.type:'Activity';
  const pace=paceText(ms/60000,km).replace(' /km','/km');
  return {
-  title:'VEYLQON Health · '+sport+(paused?' paused':''),
+  title:'Fitvyn · '+sport+(paused?' paused':''),
   body:km.toFixed(2)+' km · '+pace+' avg pace · '+durationText(ms)+(stale?' · Waiting for GPS':''),
   elapsedMs:ms,ticking:!paused
  };

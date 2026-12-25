@@ -178,6 +178,37 @@ class AirOwnerVoiceModule(private val ctx: ReactApplicationContext):ReactContext
             .addCategory(Intent.CATEGORY_OPENABLE).setType("application/zip"),importCode)}
         catch(_:Exception){finish("unavailable")}
     }}
+    // Explicit foreground setup in the standalone private research build.
+    @ReactMethod fun downloadModelPack(account:String,promise:Promise){ui.post{
+        if(!begin(account,"download",promise))return@post
+        val models=OwnerVoiceRuntime.reviewedModels()
+        if(models==null||ctx.packageName!="com.veylqon.air"||!OwnerVoiceRuntime.setCommandMode(ctx,account,false)){finish("unavailable");return@post}
+        val stamp=epoch.get()
+        Thread({
+            val root=ctx.noBackupFilesDir
+            val staging=java.io.File(root,"air-owner-download-"+java.util.UUID.randomUUID())
+            val cancelled={ !current(account,stamp)||!unlocked() }
+            val result=try{
+                // Reclaim abandoned attempts from a previous killed process only
+                // after the entire 15-minute transfer deadline could have elapsed.
+                val cutoff=System.currentTimeMillis()-60L*60*1000
+                root.listFiles()?.filter{it.name.startsWith("air-owner-download-")&&it.lastModified() in 1 until cutoff}?.forEach{it.deleteRecursively()}
+                if(root.usableSpace<OwnerVoiceDownload.totalBytes+32L*1024*1024)"download_storage"
+                else if(!staging.mkdir())"download_failed"
+                else{
+                    val ok=OwnerVoiceDownload.fetchTo(staging,cancelled,{received,total->ui.post{
+                        if(current(account,stamp)&&operation=="download")event("OwnerVoiceDownloadProgress",Arguments.createMap().apply{
+                            putString("account",account);putDouble("receivedBytes",received.toDouble());putDouble("totalBytes",total.toDouble())
+                        })
+                    }})
+                    if(cancelled())"cancelled"
+                    else if(ok&&OwnerVoicePack.installDownloaded(ctx,staging,models,cancelled))"downloaded"
+                    else "download_failed"
+                }
+            }catch(_:Exception){"download_failed"}finally{staging.deleteRecursively()}
+            ui.post{if(current(account,stamp))finish(result)}
+        },"AIR owner model download").start()
+    }}
     @ReactMethod fun enroll(account:String,promise:Promise)=startEnrollment(account,false,false,promise)
     @ReactMethod fun enrollConversation(account:String,promise:Promise)=startEnrollment(account,true,false,promise)
     // Explicit opt-in only. This is a foreground rehearsal; no ordinary command
@@ -277,7 +308,7 @@ class AirOwnerVoiceModule(private val ctx: ReactApplicationContext):ReactContext
     override fun onHostPause(){ui.post{
         // The system credential and file picker are expected visible handoffs.
         // Actual microphone capture/enrollment may not continue in background.
-        if(operation=="command"||operation=="enrollment")cancel()
+        if(operation=="command"||operation=="enrollment"||operation=="download")cancel()
     }}
     override fun onHostDestroy(){ui.post{cancel();subject=""}}
     override fun invalidate(){ui.post{cancel();subject=""};ctx.removeActivityEventListener(events);ctx.removeLifecycleEventListener(this);super.invalidate()}

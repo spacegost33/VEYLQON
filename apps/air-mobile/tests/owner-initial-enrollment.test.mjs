@@ -40,3 +40,36 @@ test('owner UI never launches practice automatically without an explicit entry t
     assert.match(ui,/Confirm, save and require my voice/);
     assert.match(ui,/No command runs/);
 });
+
+test('in-app model setup requires consent and current account, and never starts recording',async()=>{
+ const {canStartOwnerSetup,prepareOwnerVoiceModels}=await import('../../health-mobile/src/owner-voice-enrollment.mjs');
+ const account='owner-1',missing={available:true,packReady:false},ready={account,available:true,packReady:true};
+ assert.equal(canStartOwnerSetup({account,status:missing,foreground:true}),true);
+ assert.equal(canStartInitialVoice({account,status:missing,foreground:true}),false);
+ let calls=[],current=true;
+ const options={account,status:missing,isCurrent:()=>current,confirmDownload:async()=>{calls.push('consent');return true},download:async a=>{calls.push(['download',a]);return {status:'downloaded'}},refresh:async a=>{calls.push(['refresh',a]);return ready}};
+ assert.deepEqual(await prepareOwnerVoiceModels(options),{status:'ready',modelStatus:ready});
+ assert.deepEqual(calls,['consent',['download',account],['refresh',account]]);
+ calls=[];assert.deepEqual(await prepareOwnerVoiceModels({...options,status:ready}),{status:'ready',modelStatus:ready});assert.deepEqual(calls,[]);
+ assert.deepEqual(await prepareOwnerVoiceModels({...options,confirmDownload:async()=>false}),{status:'cancelled'});assert.deepEqual(calls,[]);
+ assert.deepEqual(await prepareOwnerVoiceModels({...options,download:async()=>({status:'download_failed'})}),{status:'download_failed'});
+ assert.deepEqual(await prepareOwnerVoiceModels({...options,refresh:async()=>({...ready,account:'other'})}),{status:'unavailable'});
+ assert.deepEqual(await prepareOwnerVoiceModels({...options,download:async()=>{current=false;return {status:'downloaded'}}}),{status:'cancelled'});
+});
+test('private owner download is pinned, foreground-only and cannot loosen owner gates',()=>{
+ const r=p=>readFileSync(new URL(p,import.meta.url),'utf8');
+ const native=r('../../shared/android/owner-voice/AirOwnerVoiceModule.kt');
+ const downloader=r('../../shared/android/owner-voice/OwnerVoiceDownload.kt');
+ const pack=r('../../shared/android/owner-voice/OwnerVoicePack.kt');
+ const ui=r('../../health-mobile/src/owner-voice-settings.js');
+ assert.match(native,/begin\(account,"download",promise\)/);
+ assert.match(native,/models==null\|\|ctx\.packageName!="com\.veylqon\.air"/);
+ assert.match(native,/operation=="command"\|\|operation=="enrollment"\|\|operation=="download"/);
+ assert.match(downloader,/instanceFollowRedirects=false/);
+ assert.match(downloader,/count<=asset.bytes/);
+ assert.match(downloader,/==asset.sha256/);
+ assert.match(pack,/staging\.canonicalFile\.parentFile!=root\.canonicalFile/);
+ assert.ok(ui.includes('Prepare owner voice (about 133 MB)'));
+ assert.ok(!ui.includes('Import local owner model ZIP'));
+ assert.ok(ui.indexOf('await prepareOwnerVoiceModels')<ui.indexOf('bridge.enrollInitialCommands(account)'));
+});

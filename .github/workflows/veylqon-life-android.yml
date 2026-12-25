@@ -13,7 +13,7 @@ jobs:
         working-directory: apps/life-os-mobile
     env:
       EXPO_PUBLIC_API_ORIGIN: ${{ vars.VEYLQON_API_ORIGIN || 'https://veylqon-api.spacegostchess7.workers.dev' }}
-      APK_NAME: VEYLQON-Life-OS-1.36.1.apk
+      APK_NAME: VEYLQON-Life-OS-1.36.2.apk
     steps:
       - uses: actions/checkout@v4
         with:
@@ -79,7 +79,8 @@ jobs:
           if len(got)!=1 or got[0].lower()!=want:
               raise SystemExit('Life OS signer mismatch. Refusing to upload an incompatible update.')
           PY
-          "$tools/aapt" dump badging "$apk" | grep -F "package: name='com.novax.lifeos' versionCode='10' versionName='1.36.1'"
+          "$tools/aapt" dump badging "$apk" | grep -F "package: name='com.novax.lifeos' versionCode='11' versionName='1.36.2'"
+          "$tools/aapt" dump badging "$apk" | grep -F "application-label:'Livtide'"
           cp "$apk" "$APK_NAME"
       - uses: actions/upload-artifact@v4
         with:

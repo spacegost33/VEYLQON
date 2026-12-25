@@ -4,11 +4,11 @@ import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url));
 const versions=[
- ['life-os-mobile','VEYLQON Life OS','com.novax.lifeos',10,'life','1.36.1'],
- ['health-mobile','VEYLQON Health','com.novax.health',51,'health','1.36.1'],
- ['air-mobile','VEYLQON AIR','com.veylqon.air',13701,'air','1.37.1'],
- ['learn-mobile','VEYLQON Learn','com.veylqon.learn',13601,'learn','1.36.1'],
- ['shop-mobile','VEYLQON Shop','com.veylqon.shop',13307,'store','1.36.1']
+ ['life-os-mobile','Livtide','com.novax.lifeos',11,'life','1.36.2'],
+ ['health-mobile','Fitvyn','com.novax.health',52,'health','1.36.2'],
+ ['air-mobile','AIR','com.veylqon.air',13702,'air','1.37.2'],
+ ['learn-mobile','Skilqon','com.veylqon.learn',13602,'learn','1.36.2'],
+ ['shop-mobile','Bookvyn','com.veylqon.shop',13308,'store','1.36.2']
 ];
 test('five separate app identities preserve package updates and use distinct launcher icons',()=>{
  const hashes=new Set();
@@ -23,4 +23,20 @@ test('five separate app identities preserve package updates and use distinct lau
  assert.equal(hashes.size,5);
  const company=createHash('sha256').update(read('web/assets/nova-icon-512.png')).digest('hex');
  assert.ok(!hashes.has(company));
+});
+
+test('independent visible brands retain unified VEYLQON endorsement and marketplace keys',async()=>{
+ const {marketplaceListings}=await import('../web/core/marketplace.js');
+ const releases=Object.fromEntries(['life','health','ai','learn','store'].map(id=>[id,{}]));
+ assert.deepEqual(marketplaceListings({releases}).map(({id,name})=>[id,name]),[
+  ['life','Livtide'],['health','Fitvyn'],['ai','AIR'],['learn','Skilqon'],['store','Bookvyn']
+ ]);
+ for(const [dir,name] of versions){
+  const path=dir==='health-mobile'?'apps/health-mobile/src/auth-experience.js':`apps/${dir}/App.js`;
+  const body=read(path).toString();assert.ok(body.includes(name));assert.ok(body.includes('by VEYLQON'));
+ }
+ const {parsePhoneCommand,PHONE_APPS}=await import('../apps/air-mobile/src/phone-controls.mjs');
+ for(const [brand,wire] of [['Livtide','veylqon life os'],['Fitvyn','veylqon health'],['Bookvyn','veylqon shop'],['Skilqon','veylqon learn']]){
+  assert.deepEqual(parsePhoneCommand('open '+brand),{type:'launch',app:wire});assert.equal(PHONE_APPS[wire],brand);
+ }
 });

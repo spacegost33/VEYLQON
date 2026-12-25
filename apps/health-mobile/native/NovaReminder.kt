@@ -25,7 +25,7 @@ class NovaReminderReceiver: BroadcastReceiver() {
     val launch = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return
     val open = PendingIntent.getActivity(context,222,launch,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     try {
-      manager.notify(221,builder.setContentTitle("VEYLQON Health").setContentText(if(intent.data!=null)"Your scheduled training is coming up." else "Time to check your daily training plan.")
+      manager.notify(221,builder.setContentTitle("Fitvyn").setContentText(if(intent.data!=null)"Your scheduled training is coming up." else "Time to check your daily training plan.")
         .setSmallIcon(android.R.drawable.ic_dialog_info).setContentIntent(open).setAutoCancel(true).build())
     } catch (_: SecurityException) {}
  }
@@ -197,7 +197,7 @@ class HealthUsageActivity: Activity(){
     setContentView(android.widget.TextView(this).apply {
        setPadding(50,100,50,50)
        textSize=18f
-       text="VEYLQON Health • Health Connect\n\nWhen you tap Read, VEYLQON requests the latest step, exercise, distance or heart rate sample from the past 24 hours. These samples are displayed on this device only. You can revoke each permission in Android Health Connect settings.\n\nGPS workouts are separate. Saved workouts sync to your VEYLQON account under your activity privacy settings."
+       text="Fitvyn • Health Connect\n\nWhen you tap Read, VEYLQON requests the latest step, exercise, distance or heart rate sample from the past 24 hours. These samples are displayed on this device only. You can revoke each permission in Android Health Connect settings.\n\nGPS workouts are separate. Saved workouts sync to your VEYLQON account under your activity privacy settings."
     })
  }
 }

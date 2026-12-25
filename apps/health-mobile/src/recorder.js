@@ -112,8 +112,8 @@ async function startInternal(owner,type,date,options){
  let d=draft(owner);if(d?.submitted||d?.limit)throw Error('Save the existing activity first');if(d?.runningSince)return;
  if(!(await Location.hasServicesEnabledAsync())){if(Platform.OS==='android')await Location.enableNetworkProviderAsync().catch(()=>{});if(!(await Location.hasServicesEnabledAsync()))throw Error('Turn on location services to continue');}
  const fg=await Location.getForegroundPermissionsAsync();if(!fg.granted||(Platform.OS==='android'&&fg.android?.accuracy==='coarse')){await Location.requestForegroundPermissionsAsync();throw Error('Allow precise location, then tap Start again.')}
- const bg=await Location.getBackgroundPermissionsAsync();if(!bg.granted){await Location.requestBackgroundPermissionsAsync();throw Error('Allow location all the time in Android settings, return to VEYLQON Health, then tap Start again.')}
- if(AppState.currentState!=='active')throw Error('Return to VEYLQON Health before starting a recording.');if(!(await TaskManager.isAvailableAsync()))throw Error('Background tracking is unavailable in this build.');
+ const bg=await Location.getBackgroundPermissionsAsync();if(!bg.granted){await Location.requestBackgroundPermissionsAsync();throw Error('Allow location all the time in Android settings, return to Fitvyn, then tap Start again.')}
+ if(AppState.currentState!=='active')throw Error('Return to Fitvyn before starting a recording.');if(!(await TaskManager.isAvailableAsync()))throw Error('Background tracking is unavailable in this build.');
  // A prior failed stop may leave an orphan Expo task; do not register another.
  if(await Location.hasStartedLocationUpdatesAsync(TASK))await Location.stopLocationUpdatesAsync(TASK);
  d=d||{id:Crypto.randomUUID(),type,date,elapsed:0,points:[],autoPause:!!options.autoPause,plannedRoute:options.route||null};const previous={...d};

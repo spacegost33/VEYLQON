@@ -17,6 +17,7 @@ test('original device extensions parse bounded direct requests and keep case in 
  ['open Maps and search for Bengaluru',{type:'mapSearch',query:'Bengaluru'}],
  ['open Fitvyn',{type:'launch',app:'veylqon health'}],
  ['open Skilqon',{type:'launch',app:'veylqon learn'}],
+ ['open Livtide',{type:'launch',app:'veylqon life os'}],
  ['open Veyday',{type:'launch',app:'veylqon life os'}],
  ['open Bookvyn',{type:'launch',app:'veylqon shop'}],
  ]){

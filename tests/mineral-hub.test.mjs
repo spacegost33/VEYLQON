@@ -4,7 +4,7 @@ import {hubNavigation,hubSection,catalogApps,filterCatalog} from '../web/core/mi
 import {appServices,webRoute} from '../web/core/ecosystem-model.js';
 import {validateReleaseCatalog} from '../web/core/app-downloads.js';
 test('hub has exactly five primary destinations; all service and compatibility routes remain distinct',()=>{
- assert.deepEqual(hubNavigation.map(x=>x[1]),['Life OS','Analytics','Services','AIR','Profile']);
+ assert.deepEqual(hubNavigation.map(x=>x[1]),['Livtide','Analytics','Services','AIR','Profile']);
  assert.deepEqual(catalogApps.map(x=>x.id),appServices.map(x=>x[0]));
  for(const a of catalogApps){
   assert.equal(hubSection('catalog',a.id),'Services');
@@ -14,7 +14,7 @@ test('hub has exactly five primary destinations; all service and compatibility r
  assert.equal(hubSection('air','hub'),'AIR');
  assert.equal(hubSection('life','analytics'),'Analytics');
  assert.equal(hubSection('account','privacy'),'Profile');
- assert.equal(hubSection('life','planner'),'Life OS');
+ assert.equal(hubSection('life','planner'),'Livtide');
  assert.deepEqual(webRoute('life','focus'),['learn','hub']);
 });
 test('catalog search, categories and shortcuts only show listed releases or explicitly active development',()=>{
@@ -27,7 +27,7 @@ test('catalog search, categories and shortcuts only show listed releases or expl
  const state={releases:{life:{version:'1.33.3'},health:{version:'1.33.3'},ai:{version:'1.33.3'}}};
  const apps=filterCatalog('','All',[],state,['learn','store','ai']);
  assert.deepEqual(apps.map(a=>[a.id,a.availability]),[['life','released'],['health','released'],['ai','released'],['learn','development'],['store','development']]);
- assert.equal(apps.find(a=>a.id==='store').name,'VEYLQON Shop');
+ assert.equal(apps.find(a=>a.id==='store').name,'Bookvyn');
  assert.deepEqual(filterCatalog('','Shopping',undefined,state,['store']).map(x=>x.id),['store']);
  assert.deepEqual(filterCatalog('','My shortcuts',['store','finance'],state,['store']).map(x=>x.id),['store']);
  assert.equal(filterCatalog('','All',[],{releases:{}},[]).length,0);

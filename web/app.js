@@ -54,7 +54,7 @@ const ctx = { api, get user() { return session.user; }, get schemas() { return s
 function renderLanding(){cleanup();delete document.body.dataset.product;document.body.classList.remove('mineral');document.body.classList.add('light');document.title='VEYLQON | Your digital ecosystem';const listings=el('div',{class:'grid','aria-live':'polite'}),heroDownloads=el('div');app.replaceChildren(el('main',{class:'landing immersive'},el('header',{class:'auth-head landing-header'},brand(),row(btn('Sign in',()=>location.hash='login','primary'))),el('section',{class:'landing-hero'},cosmic(),el('div',{class:'eyebrow'},'THE CONNECTED DIGITAL ECOSYSTEM'),el('h1',{},'One account. ',el('span',{class:'brand-highlight'},'All possibilities.')),el('p',{class:'lead'},'Plan your life and view progress across your VEYLQON applications. Specialized tools will live in their own mobile apps.'),row(btn('Explore VEYLQON',()=>location.hash=session.registration!==false?'register':'login','primary'),btn('Sign in',()=>location.hash='login')),heroDownloads),el('section',{class:'landing-products'},el('div',{class:'section-intro'},el('div',{class:'eyebrow'},'A WORLD OF POSSIBILITIES'),h2('Your whole ecosystem, one identity.')),listings),el('footer',{class:'auth-footer'},el('span',{},'VEYLQON · Your digital ecosystem'),el('nav',{'aria-label':'Legal information',class:'legal-links'},el('a',{href:'/privacy.html'},'Privacy Policy'),el('a',{href:'/terms.html'},'Terms of Service')))));
  cleanups.push(watchMarketplaceCatalog(state=>{
   const apps=marketplaceListings(state);
-  heroDownloads.replaceChildren(apps.some(a=>a.id==='life'&&a.availability==='released')?lifeDownloadPanel(install):box(btn('Install PWA',install),muted('On iPhone or browser: install the Life OS PWA.')));
+  heroDownloads.replaceChildren(apps.some(a=>a.id==='life'&&a.availability==='released')?lifeDownloadPanel(install):box(btn('Install PWA',install),muted('On iPhone or browser: install the Livtide PWA.')));
   listings.replaceChildren(...(apps.length?apps.map(({id,name,description,availability})=>el('section',{class:'card landing-tile'},appIcon(id),h2(name),muted(description),availability==='released'?productDownloadActions(id,install):el('span',{class:'badge'},'Coming soon'))):[empty('No published app listings available right now.')]));
  }));
 }
@@ -70,7 +70,7 @@ document.documentElement.style.removeProperty('--accent');
 const allowed=products.filter(p=>p.id!=='admin'||session.admin);
 let p=allowed.find(x=>x.id===pid)||life;let s=p.sections.find(x=>x[0]===sid&&(p.id!=='pay'||sid!=='wallet'))||p.sections[0];
 const active=hubSection(pid,sid),mainRoute=(!pid||pid==='home'||pid==='life'&&s[0]==='hub'||!allowed.some(x=>x.id===pid)&&!['catalog','air'].includes(pid));
-const title=pid==='catalog'||pid==='home'&&sid==='services'?'Services':pid==='air'?'AIR':pid==='home'&&sid==='activity'?'Activity':mainRoute?'Life OS':pid==='account'?'Profile':s[0]==='hub'?p.name:s[1];
+const title=pid==='catalog'||pid==='home'&&sid==='services'?'Services':pid==='air'?'AIR':pid==='home'&&sid==='activity'?'Activity':mainRoute?'Livtide':pid==='account'?'Profile':s[0]==='hub'?p.name:s[1];
 const avatar=el('button',{class:'avatar',type:'button','aria-label':'My account',onClick:()=>ctx.go('account')},session.user.avatar?el('img',{src:session.user.avatar,alt:''}):session.user.name.slice(0,1).toUpperCase());
 const workspace=el('div',{class:'mineral-workspace',id:'workspace'});
 const rail=el('aside',{class:'mineral-rail'},brand(),muted('THE VEYLQON ECOSYSTEM'),mineralNav(ctx,active),el('div',{class:'mineral-rail-footer'},muted('One account. Every possibility.'),el('div',{class:'mineral-rail-status'},'VEYLQON')));
@@ -87,7 +87,7 @@ try{
   workspace.append(home(ctx));
   if(!session.user.username||!session.user.dob||!session.user.phone)workspace.prepend(card(muted('Complete your account details to personalize VEYLQON.'),btn('Complete profile',()=>ctx.go('account'),'primary')));
  }else{
-  if(p.id==='life'&&s[0]!=='hub')workspace.append(el('div',{class:'mineral-local-nav'},btn('← Life OS',()=>ctx.go('life'),'small')));
+  if(p.id==='life'&&s[0]!=='hub')workspace.append(el('div',{class:'mineral-local-nav'},btn('← Livtide',()=>ctx.go('life'),'small')));
   if(p.id==='account')workspace.append(el('section',{class:'mineral-local-nav'},sectionTiles(p,ctx)));
   if(!['life','account','admin'].includes(p.id))workspace.append(el('div',{class:'mineral-local-nav'},btn('← App details',()=>ctx.go('catalog',p.id),'small'),s[0]!=='hub'?btn('Progress overview',()=>ctx.go(p.id),'small'):null));
   workspace.append(s[2](ctx));
