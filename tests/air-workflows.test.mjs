@@ -144,3 +144,35 @@ test('reference image review binds owned immutable source and only sends fixed m
  const {run:other}=await api('bob',{action:'run',id:b.id,revision:b.revision,request:'image-edit-request02',confirmed:true},{env:e});
  await assert.rejects(advanceWorkflow(db,'bob',other.id,opts),e=>e.status===404);assert.equal(calls,1);
 });
+
+test('public link discovery requires exact review and returns only bounded allowlisted destinations',async t=>{
+ const {db,api}=await setup(t);
+ const e={...env,VEYLQON_AIR_CF_ACCOUNT_ID:'a'.repeat(32),VEYLQON_AIR_BROWSER_TOKEN:'b'.repeat(40)};
+ const {workflow:w}=await api('alice',{action:'save',confirmed:true,workflow:{title:'Discover links',steps:[{kind:'list_links',url:'https://example.com/docs'}]}},{env:e});
+ const {run:r}=await api('alice',{action:'run',id:w.id,revision:w.revision,request:'links-request-00001',confirmed:true},{env:e});
+ let calls=0;
+ const opts={env:e,fetcher:async(url,request)=>{calls++;assert.match(url,/browser-run\/markdown$/);assert.equal(JSON.parse(request.body).url,'https://example.com/docs');
+ return Response.json({success:true,result:'[valid](/docs/start) [duplicate](/docs/start) [external](https://unapproved.example.org/) [private](https://127.0.0.1/) [login](/login) [query](/foo?secret=token) [wrong](//example.com/path) [docs](https://developers.cloudflare.com/docs/) [bad](javascript:alert)'});}};
+ const wait=await advanceWorkflow(db,'alice',r.id,opts);assert.equal(wait.status,'waiting');assert.equal(calls,0);
+ await assert.rejects(advanceWorkflow(db,'alice',r.id,{...opts,approval:'x'.repeat(64)}),e=>e.status===409);
+ await assert.rejects(advanceWorkflow(db,'bob',r.id,{...opts,approval:wait.approval.hash}),e=>e.status===404);
+ const done=await advanceWorkflow(db,'alice',r.id,{...opts,approval:wait.approval.hash});assert.equal(done.status,'completed');assert.equal(calls,1);
+ assert.deepEqual(done.log[0].output.split('\n').filter(x=>x.startsWith('LINK: ')),['LINK: https://example.com/docs/start','LINK: https://developers.cloudflare.com/docs/']);
+ await assert.rejects(api('alice',{action:'public_url',url:'https://example.com/',confirmed:false},{env:e}),e=>e.status===400);
+ await assert.rejects(api('alice',{action:'public_url',url:'https://example.com/?secret=1',confirmed:true},{env:e}),e=>e.status===400);
+ assert.equal((await api('alice',{action:'public_url',url:'https://example.com/docs/start',confirmed:true},{env:e,fetcher:()=>{throw Error('No network should occur')}})).url,'https://example.com/docs/start');
+});
+
+test('connection readiness checks exact owner account and does not execute provider action',async t=>{
+ const {api}=await setup(t);let calls=0;
+ const opts={env,fetcher:async(url,request)=>{
+   calls++;assert.equal(request.method,'GET');
+   if(url.includes('/connected_accounts?'))return Response.json({items:[{user_id:providerUser('alice'),id:'ca_alice123',alias:'Work',toolkit:{slug:'gmail'},status:'ACTIVE'}]});
+   assert.match(url,/\/tools\?/);
+   return Response.json({items:[{slug:'GMAIL_CREATE_EMAIL_DRAFT',toolkit:{slug:'gmail'},name:'Create draft',version:'latest',input_parameters:{properties:{}}}]});
+ }};
+ const result=await api('alice',{action:'connection_check',id:'ca_alice123'},opts);
+ assert.equal(result.connection.active,true);assert.equal(result.tools[0].slug,'GMAIL_CREATE_EMAIL_DRAFT');
+ assert.equal(calls,3);
+ await assert.rejects(api('bob',{action:'connection_check',id:'ca_alice123'},opts),e=>e.status===404);
+});

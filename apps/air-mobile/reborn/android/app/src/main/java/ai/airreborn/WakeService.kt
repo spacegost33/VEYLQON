@@ -39,6 +39,7 @@ class WakeService:Service(),RecognitionListener {
     private var processing=false
     private var voiceTurn:AirNeuralVoice.Turn?=null
     private var speechEpoch=0
+    private var barge:SpeechRecognizer?=null
     private var pending:Step?=null
     private var pendingNoticeId:String?=null
     private var noticeReceiverRegistered=false
@@ -118,25 +119,52 @@ class WakeService:Service(),RecognitionListener {
         if(cue)say("Ready, sir.",2200) else scheduleListen()
     }
     private fun resetIdle(){main.removeCallbacks(nudge);main.removeCallbacks(idle);if(active){main.postDelayed(nudge,(session.followupSeconds-15)*1000L);main.postDelayed(idle,session.followupSeconds*1000L)}}
-    private fun interrupt(){
+    private fun stopBarge(){val b=barge;barge=null;try{b?.cancel();b?.destroy()}catch(_:Exception){}}
+    private fun headsetPresent():Boolean=runCatching{
+        getSystemService(AudioManager::class.java).getDevices(AudioManager.GET_DEVICES_OUTPUTS).any{
+            it.type in setOf(android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES,android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET,android.media.AudioDeviceInfo.TYPE_USB_HEADSET)
+        }
+    }.getOrDefault(false)
+    // Opt-in, wired-headset-only local interruption. Never route this recognizer
+    // to handle(), confirmations, models or tools: its sole authority is stop.
+    private fun startBarge(speech:Int,text:String,attempt:Int=1){
+        if(!session.headsetBargeIn||!headsetPresent()||AirBargeIn.spokenPhrase(text)||Build.VERSION.SDK_INT<31||!SpeechRecognizer.isOnDeviceRecognitionAvailable(this))return
+        stopBarge()
+        val b=runCatching{SpeechRecognizer.createOnDeviceSpeechRecognizer(this)}.getOrNull()?:return
+        barge=b
+        fun check(r:Bundle?){
+            if(barge!==b||speech!=speechEpoch||!speaking||!headsetPresent()||getSystemService(KeyguardManager::class.java).isDeviceLocked)return
+            if(r?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.let(AirBargeIn::matches)==true)interrupt()
+        }
+        b.setRecognitionListener(object:RecognitionListener{
+            override fun onReadyForSpeech(p:Bundle?){};override fun onBeginningOfSpeech(){};override fun onRmsChanged(r:Float){};override fun onBufferReceived(b:ByteArray?){};override fun onEndOfSpeech(){}
+            override fun onError(e:Int){if(barge===b){stopBarge();if(attempt<3&&e in setOf(SpeechRecognizer.ERROR_NO_MATCH,SpeechRecognizer.ERROR_SPEECH_TIMEOUT))main.postDelayed({if(speech==speechEpoch&&speaking)startBarge(speech,text,attempt+1)},450)}}
+            override fun onResults(r:Bundle?){check(r);if(barge===b){stopBarge();if(attempt<3)main.postDelayed({if(speech==speechEpoch&&speaking)startBarge(speech,text,attempt+1)},450)}}
+            override fun onPartialResults(r:Bundle?){check(r)}
+            override fun onEvent(t:Int,p:Bundle?){}
+        })
+        try{b.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(RecognizerIntent.EXTRA_LANGUAGE,"en-IN").putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,true).putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS,true).putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,1))}catch(_:Exception){stopBarge()}
+    }
+    private fun interrupt(){stopBarge();
         epoch++;speechEpoch++;LocalModel.cancel();pending=null;queue.clear();processing=false;recognizer?.cancel();voiceTurn?.cancel();voiceTurn=null;speaking=false
         publish("Interrupted, sir. Listening again.");resetIdle();scheduleListen(100)
     }
-    private fun dormant(){
+    private fun dormant(){stopBarge();
         epoch++;speechEpoch++;LocalModel.cancel();pending=null;queue.clear();processing=false;active=false;voiceTurn?.cancel();voiceTurn=null;speaking=false
         main.removeCallbacks(nudge);main.removeCallbacks(idle);hideOverlay()
         publish("Standing by. Say ${session.name} to wake.");scheduleListen()
     }
     private fun say(text:String,limit:Long=16000,resetFollowup:Boolean=true,after:()->Unit={}){
-        val speech=++speechEpoch
+        stopBarge();val speech=++speechEpoch
         V2Conversation.add("AIR",text);publish(text);if(recognizer!=null)recognizer?.cancel();main.removeCallbacks(listen);speaking=true
         if(voiceTurn!=null){voiceTurn?.cancel();voiceTurn=null}
-        val finish={if(speech==speechEpoch){speaking=false;voiceTurn=null;if(armed){if(resetFollowup)resetIdle();scheduleListen(200);after()}} }
+        val finish={if(speech==speechEpoch){stopBarge();speaking=false;voiceTurn=null;if(armed){if(resetFollowup)resetIdle();scheduleListen(200);after()}} }
         val turn=AirNeuralVoice.speak(text,limit){ok,started->
             if(speech==speechEpoch&&!ok&&!started)try{ToneGenerator(AudioManager.STREAM_MUSIC,35).apply{startTone(ToneGenerator.TONE_PROP_BEEP,110);main.postDelayed({release()},180)}}catch(_:Exception){}
             finish()
         }
         voiceTurn=turn
+        if(turn!=null)main.postDelayed({if(speech==speechEpoch&&speaking)startBarge(speech,text)},350)
         if(turn==null){try{ToneGenerator(AudioManager.STREAM_MUSIC,35).apply{startTone(ToneGenerator.TONE_PROP_BEEP,100);main.postDelayed({release()},170)}}catch(_:Exception){};finish()}
     }
     private fun handle(input:String){
@@ -193,10 +221,12 @@ class WakeService:Service(),RecognitionListener {
     private fun ask(input:String,retry:Boolean=false){
         val token=session.token()?:return
         LocalMath.solve(input)?.let{say(it){next()};return}
-        processing=true;val current=++epoch
+        processing=true;val current=++epoch;val contextEpoch=AirDialogue.epoch()
+        val question=input.replace(Regex("^(?:cloud|offline) answer ",RegexOption.IGNORE_CASE),"")
+        val cloudHistory=session.cloudDialogue
         publish("Working, sir.");scheduleListen()
         workers.execute{
-            var answer:String
+            var answer:String;var contextRoute:Boolean?=null
             var artifact:String?=null
             var quota=false
             var success=false
@@ -209,13 +239,13 @@ class WakeService:Service(),RecognitionListener {
                         artifact=result.artifact?.toString()
                         if(artifact!=null)answer+=" Code draft prepared. Review the file in AIR before asking me to execute it."
                     }
-                }else if(input.startsWith("offline answer ",true))answer=LocalModel.answer(this,input.removePrefix("offline answer "))?:"Offline model is not ready, sir."
+                }else if(input.startsWith("offline answer ",true)){val result=LocalModel.answer(this,AirDialogue.prompt(question,false));if(result!=null)contextRoute=false;answer=result?:"Offline model is not ready, sir."}
                 else if(input.startsWith("cloud answer ",true)){
-                    if(!session.cloud)answer="Cloud access is disabled, sir." else answer=BrainClient.answer(input.substringAfter("cloud answer "),token,session.language){partial->main.post{if(epoch==current&&active)publish(partial)}}
-                }else answer=LocalModel.answer(this,input) ?: "Offline model is not ready, sir. Download the optional 219 MB model, or say cloud answer followed by your question if you want to use cloud quota."
+                    if(!session.cloud)answer="Cloud access is disabled, sir." else {answer=BrainClient.answer(AirDialogue.prompt(question,true,cloudHistory),token,session.language){partial->main.post{if(epoch==current&&active)publish(partial)}};if(cloudHistory)contextRoute=true}
+                }else {val result=LocalModel.answer(this,AirDialogue.prompt(question,false));if(result!=null)contextRoute=false;answer=result ?: "Offline model is not ready, sir. Download the optional 219 MB model, or say cloud answer followed by your question if you want to use cloud quota."}
             }catch(e:Exception){quota=e.message?.contains("quota",true)==true;answer="Negative, sir. "+(e.message?.take(160)?:"Answer unavailable. Try again later.")
                 if(quota)answer+=" Say postpone this task, download offline model, or ask for a limited offline answer."}
-            main.post{if(epoch!=current||!active||!armed)return@post;processing=false;if(artifact!=null)draft=artifact;if(quota)lastQuotaQuestion=input;if(retry&&success)session.clearDeferred();say(answer){next()}}
+            main.post{if(epoch!=current||!active||!armed)return@post;processing=false;contextRoute?.let{AirDialogue.remember(contextEpoch,it,question,answer)};if(artifact!=null)draft=artifact;if(quota)lastQuotaQuestion=input;if(retry&&success)session.clearDeferred();say(answer){next()}}
         }
     }
     private fun downloadModel(){
@@ -331,5 +361,5 @@ class WakeService:Service(),RecognitionListener {
     override fun onEndOfSpeech(){}
     override fun onPartialResults(partialResults:Bundle?){}
     override fun onEvent(eventType:Int,params:Bundle?){}
-    override fun onDestroy(){armed=false;running=false;active=false;epoch++;speechEpoch++;draft=null;workflowDraft=null;NotificationBridge.clear();if(noticeReceiverRegistered)unregisterReceiver(noticeReceiver);LocalModel.cancel();main.removeCallbacksAndMessages(null);voiceTurn?.cancel();AirNeuralVoice.release();detector?.stop();recognizer?.destroy();hideOverlay();workers.shutdownNow();publish("AIR standby disabled.");super.onDestroy()}
+    override fun onDestroy(){stopBarge();armed=false;running=false;active=false;epoch++;speechEpoch++;draft=null;workflowDraft=null;NotificationBridge.clear();if(noticeReceiverRegistered)unregisterReceiver(noticeReceiver);LocalModel.cancel();main.removeCallbacksAndMessages(null);voiceTurn?.cancel();AirNeuralVoice.release();detector?.stop();recognizer?.destroy();hideOverlay();workers.shutdownNow();publish("AIR standby disabled.");super.onDestroy()}
 }

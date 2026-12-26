@@ -38,6 +38,7 @@ class WorkflowActivity:Activity(){
     private var fileFilter=""
     private var chatFilter=""
     private var runFilter="All"
+    private var awaitingConnectorReturn=false
     private val red=Color.rgb(194,60,72)
     private fun ink()=if(light)Color.rgb(40,29,32) else Color.rgb(245,235,232)
     private fun muted()=if(light)Color.rgb(110,90,95) else Color.rgb(168,151,158)
@@ -75,7 +76,7 @@ class WorkflowActivity:Activity(){
     private fun group():LinearLayout=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(14),dp(10),dp(14),dp(10));background=shape(card());box.addView(this,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(10)})}
     private fun row(parent:LinearLayout=box)=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL;parent.addView(this,LinearLayout.LayoutParams(-1,-2))}
     override fun onCreate(b:Bundle?){super.onCreate(b);session=Session(this);if(session.token()==null){finish();return};light=getSharedPreferences("air_hq",MODE_PRIVATE).getBoolean("light",false);open("Overview")}
-    override fun onResume(){super.onResume();if(::session.isInitialized&&session.token()==null)finish()}
+    override fun onResume(){super.onResume();if(::session.isInitialized&&session.token()==null){finish();return};if(awaitingConnectorReturn){awaitingConnectorReturn=false;open("Network")}}
     override fun onDestroy(){epoch++;pendingExport=null;worker.shutdownNow();super.onDestroy()}
     private fun screen(tab:String){
         epoch++;current=tab;window.statusBarColor=bg();window.navigationBarColor=bg()
@@ -84,12 +85,12 @@ class WorkflowActivity:Activity(){
         val header=row();t("AIR  /  COMMAND CENTER",14f,true,red,header).apply{layoutParams=LinearLayout.LayoutParams(0,-2,1f)};btn(if(light)"Dark" else "Light",header){light=!light;getSharedPreferences("air_hq",MODE_PRIVATE).edit().putBoolean("light",light).apply();if(current=="Builder")builder() else open(current)}
         t(tab,30f,true)
         val strip=HorizontalScrollView(this).apply{isHorizontalScrollBarEnabled=false};val tabs=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL};strip.addView(tabs);box.addView(strip)
-        listOf("Overview","Network","Workflows","Schedules","Chats","Files","Activity").forEach{n->btn(n,tabs){open(n)}.apply{if(n==tab)background=shape(card(),12,true)}}
+        listOf("Overview","Network","Browser","Workflows","Schedules","Chats","Files","Activity").forEach{n->btn(n,tabs){open(n)}.apply{if(n==tab)background=shape(card(),12,true)}}
         val r=row();btn("Talk to AIR",r){finish()};btn("Refresh",r){if(current=="Builder")builder() else open(current)}
     }
     private fun open(tab:String){
         screen(tab);t("Synchronizing account workspace…",13f,false,muted())
-        work({api()}){d->data=d;screen(tab);when(tab){"Overview"->overview();"Network"->network();"Workflows"->workflows();"Schedules"->schedules();"Files"->files();"Chats"->chats();"Activity"->activity()}}
+        work({api()}){d->data=d;screen(tab);when(tab){"Overview"->overview();"Network"->network();"Browser"->browser();"Workflows"->workflows();"Schedules"->schedules();"Files"->files();"Chats"->chats();"Activity"->activity()}}
     }
     private fun overview(){
         val w=rows(data.optJSONArray("workflows"));val r=rows(data.optJSONArray("runs"))
@@ -100,7 +101,7 @@ class WorkflowActivity:Activity(){
         val cards=group();t("${w.size} workflows  ·  ${r.size} recent runs",20f,true,parent=cards);t("${r.count{it.optString("status")=="completed"}} completed  •  ${r.count{it.optString("status")=="waiting"}} awaiting approval",14f,false,muted(),cards)
         t(if(data.optBoolean("providerConfigured"))"Connected-app catalog available" else "Connected-app provider not configured",14f,false,muted(),cards);t("Web search: "+if(data.optBoolean("webSearchConfigured"))"Ready" else "Setup required",13f,false,muted(),cards);t("Image generation: "+if(data.optBoolean("imageEnabled"))"Enabled" else "Operator opt-in required",13f,false,muted(),cards);t("Public browser: "+if(data.optBoolean("browserConfigured"))"Ready" else "Setup required",13f,false,muted(),cards);t("Reference editing: "+if(data.optBoolean("imageEditEnabled"))"Ready" else "Operator opt-in required",13f,false,muted(),cards)
         box.addView(RunChart(this,light,r.map{it.optString("status")}),LinearLayout.LayoutParams(-1,dp(165)).apply{topMargin=dp(10)})
-        btn("Build a workflow"){newBuilder()};btn("Explore connected apps"){open("Network")};btn("Saved conversations"){open("Chats")};btn("View activity"){open("Activity")}
+        btn("Build a workflow"){newBuilder()};btn("Public browser workspace"){open("Browser")};btn("Explore connected apps"){open("Network")};btn("Saved conversations"){open("Chats")};btn("View activity"){open("Activity")}
         r.take(3).forEach{runCard(it)}
     }
     private fun network(){
@@ -111,10 +112,41 @@ class WorkflowActivity:Activity(){
         }
         work({api(json("action" to "accounts"))}){a->accounts=a.optJSONArray("accounts")?:JSONArray();renderNetwork()}
     }
+    private fun browser(){
+        t("Reviewed public navigation",20f,true)
+        t("AIR can read public pages or discover links on approved hosts. It never signs into sites, submits forms or controls your private browser session.",14f,false,muted())
+        val url=field("Approved public HTTPS URL","https://example.com/")
+        btn("Open in Android browser"){reviewPublicUrl(url.text.toString())}
+        btn("Build page-reading workflow"){newBrowserWorkflow("read_page",url.text.toString())}
+        btn("Build link-discovery workflow"){newBrowserWorkflow("list_links",url.text.toString())}
+        if(!data.optBoolean("browserConfigured"))t("Browser Run token missing. Manual browser opening remains available after URL validation.",13f,false,muted())
+    }
+    private fun newBrowserWorkflow(kind:String,url:String){
+        editId=null;revision=0;titleDraft=if(kind=="list_links")"Discover public links" else "Read public page"
+        steps.clear();steps.add(json("kind" to kind,"url" to url));builder()
+    }
+    private fun reviewPublicUrl(raw:String){
+        val value=raw.trim();if(value.isBlank()){error("Enter a public HTTPS URL");return}
+        prompt("Open external browser?",value+"\nAndroid opens the page; redirects and sign-ins remain under your control."){
+            work({api(json("action" to "public_url","url" to value,"confirmed" to true))}){v->
+                try{val u=Uri.parse(v.getString("url"));require(u.scheme=="https"&&!u.host.isNullOrBlank()&&u.userInfo==null&&u.port==-1&&u.query==null&&u.fragment==null)
+                    startActivity(Intent(Intent.ACTION_VIEW,u).addCategory(Intent.CATEGORY_BROWSABLE))
+                }catch(_:Exception){error("No supported browser or approved URL")}
+            }
+        }
+    }
+    private fun connectionReadiness(account:JSONObject){
+        work({api(json("action" to "connection_check","id" to account.optString("id")))}){v->
+            val live=v.getJSONObject("connection");val actions=rows(v.optJSONArray("tools"))
+            val details=if(!live.optBoolean("active"))"Provider reports "+live.optString("status")+". Reauthorize before running a workflow." else if(actions.isEmpty())"Connected, but no approved AIR actions are available for this toolkit." else "Provider confirms this connection is active. Execution still requires review.\n\n"+actions.joinToString("\n"){it.optString("name")+" · "+it.optString("slug")}
+            AlertDialog.Builder(this).setTitle("Live tool catalog · "+account.optString("alias")).setMessage(details).setPositiveButton("OK",null).show()
+        }
+    }
     private fun renderNetwork(){
         val active=rows(accounts).filter{it.optBoolean("active")}
         box.addView(NetworkView(this,light,active.map{it.optString("toolkit")}),LinearLayout.LayoutParams(-1,dp(240)))
         rows(accounts).forEach{a->val c=group();t(a.optString("toolkit").uppercase(),17f,true,parent=c);t(a.optString("alias")+"  ·  "+a.optString("status"),13f,false,muted(),c)
+            if(a.optBoolean("active"))btn("Check approved actions",c){connectionReadiness(a)}
             btn("Disconnect",c){prompt("Disconnect app?","Revoke AIR access for "+a.optString("alias")){work({api(json("action" to "disconnect","id" to a.optString("id"),"confirmed" to true))}){open("Network")}}}
         }
         val q=field("Search app catalog",search);btn("Search apps"){search=q.text.toString().trim();cursor="";loadCatalog()}
@@ -127,7 +159,7 @@ class WorkflowActivity:Activity(){
             rows(catalog).forEach{app->val c=group();val slug=app.optString("slug");t(app.optString("name"),17f,true,parent=c);t(app.optString("description"),13f,false,muted(),c)
                 val linked=rows(accounts).any{it.optString("toolkit")==slug&&it.optBoolean("active")}
                 if(linked)t("CONNECTED",12f,true,red,c)else if(app.optBoolean("connectable"))btn("Connect",c){prompt("Authorize "+app.optString("name")+"?","Open the provider's secure consent page. AIR never asks for your password."){work({api(json("action" to "connect","toolkit" to slug,"confirmed" to true))}){v->
-                    val u=Uri.parse(v.optString("url"));if(u.scheme=="https"&&u.host in setOf("app.composio.dev","connect.composio.dev")){startActivity(Intent(Intent.ACTION_VIEW,u));Toast.makeText(this,"Return and refresh after connecting",Toast.LENGTH_LONG).show()}else error("Invalid authorization link")
+                    val u=Uri.parse(v.optString("url"));if(u.scheme=="https"&&u.host in setOf("app.composio.dev","connect.composio.dev")){awaitingConnectorReturn=true;try{startActivity(Intent(Intent.ACTION_VIEW,u));Toast.makeText(this,"Return to AIR after authorization",Toast.LENGTH_LONG).show()}catch(_:Exception){awaitingConnectorReturn=false;error("Authorization browser not available")}}else error("Invalid authorization link")
                 }}}else t("No account connection available",12f,false,muted(),c)
             }
             if(cursorNext.isNotBlank())btn("Next page"){cursor=cursorNext;loadCatalog()}
@@ -167,7 +199,7 @@ class WorkflowActivity:Activity(){
             c.setOnDragListener{_,event->when(event.action){DragEvent.ACTION_DRAG_STARTED->event.localState is Int;DragEvent.ACTION_DROP->{val from=event.localState as? Int;if(from!=null&&from in steps.indices&&from!=i){val n=steps.removeAt(from);steps.add(i.coerceAtMost(steps.size),n);builder()};true};else->true}}
             val r=row(c);btn("Edit",r){editNode(node.optString("kind"),i,node)};btn("↑",r){if(i>0){java.util.Collections.swap(steps,i,i-1);builder()}};btn("↓",r){if(i<steps.lastIndex){java.util.Collections.swap(steps,i,i+1);builder()}};btn("Remove",r){steps.removeAt(i);builder()}
         }
-        btn("Add node"){if(steps.size>=8){error("Eight-node limit per workflow");return@btn};val kinds=arrayOf("research","summarize","file","task","read_file","connector","image","web_search","read_page","edit_image");AlertDialog.Builder(this).setTitle("Add node").setItems(arrayOf("Wikipedia research","Cloud summary","Save text / CSV file","Create Livtide task","Read owned file","Connected app action","Generate image","General web search","Read approved public webpage","Edit owned reference image")){_,i->editNode(kinds[i],null,null)}.show()}
+        btn("Add node"){if(steps.size>=8){error("Eight-node limit per workflow");return@btn};val kinds=arrayOf("research","summarize","file","task","read_file","connector","image","web_search","read_page","list_links","edit_image");AlertDialog.Builder(this).setTitle("Add node").setItems(arrayOf("Wikipedia research","Cloud summary","Save text / CSV file","Create Livtide task","Read owned file","Connected app action","Generate image","General web search","Read approved public webpage","Discover approved page links","Edit owned reference image")){_,i->editNode(kinds[i],null,null)}.show()}
         btn("Generate from a goal"){aiDraft()}
         btn("Save workflow"){if(titleDraft.isBlank()||steps.isEmpty()){error("Set a name and add at least one node");return@btn};val wf=json("title" to titleDraft,"steps" to JSONArray(steps));prompt("Save reviewed workflow?",wf.toString(2).take(12000)){val payload=json("action" to "save","workflow" to wf,"confirmed" to true);editId?.let{payload.put("id",it).put("revision",revision)};work({api(payload)}){loadSaved(it.getJSONObject("workflow"))}}}
         if(editId!=null)btn("Delete workflow"){prompt("Delete workflow?","Any saved history for this workflow will also be removed. Cancel active runs first."){work({api(json("action" to "delete","id" to editId,"confirmed" to true))}){open("Workflows")}}}
@@ -191,7 +223,7 @@ class WorkflowActivity:Activity(){
             };return
         }
         val form=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(18),dp(10),dp(18),dp(10))}
-        val labels=when(kind){"research","web_search"->listOf("query");"read_page"->listOf("url");"summarize"->listOf("instruction");"file"->listOf("name","content");"task"->listOf("title");"image"->listOf("prompt","name");"read_file"->listOf("id");else->return}
+        val labels=when(kind){"research","web_search"->listOf("query");"read_page","list_links"->listOf("url");"summarize"->listOf("instruction");"file"->listOf("name","content");"task"->listOf("title");"image"->listOf("prompt","name");"read_file"->listOf("id");else->return}
         if(kind=="read_file"){
             work({api()}){d->val list=rows(d.optJSONArray("files"));if(list.isEmpty()){error("Upload a file first.");return@work};AlertDialog.Builder(this).setTitle("Choose owned file").setItems(list.map{it.optString("name")}.toTypedArray()){_,i->addNode(index,json("kind" to kind,"id" to list[i].optString("id")))}.show()};return
         }
@@ -251,7 +283,7 @@ class WorkflowActivity:Activity(){
     private fun runCard(r:JSONObject){val c=group();t(r.optString("title"),17f,true,parent=c);t(r.optString("status").uppercase()+"  ·  ${r.optInt("cursor")}/${r.optInt("total")} nodes",13f,true,red,c);btn("Inspect run",c){work({api(json("action" to "inspect","id" to r.optString("id")))}){showRun(it.getJSONObject("run"))}}}
     private fun showRun(r:JSONObject){
         screen("Activity");t(r.optString("title"),21f,true);t(r.optString("status").uppercase(),15f,true,red)
-        rows(r.optJSONArray("log")).forEach{v->val c=group();t("Node ${v.optInt("index")+1} · "+v.optString("kind")+" · "+v.optString("status"),15f,true,parent=c);t(v.optString("output"),14f,parent=c).setTextIsSelectable(true)}
+        rows(r.optJSONArray("log")).forEach{v->val c=group();t("Node ${v.optInt("index")+1} · "+v.optString("kind")+" · "+v.optString("status"),15f,true,parent=c);t(v.optString("output"),14f,parent=c).setTextIsSelectable(true);if(v.optString("kind")=="list_links"&&v.optString("status")=="completed"){v.optString("output").lineSequence().filter{it.startsWith("LINK: https://")}.take(10).forEach{line->val url=line.removePrefix("LINK: ");btn("Review link: "+url.take(70),c){reviewPublicUrl(url)}}}}
         val id=r.optString("id")
         if(r.optString("status")=="queued")btn("Continue workflow"){advance(id)}
         if(r.optString("status")=="waiting"){

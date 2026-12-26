@@ -192,7 +192,7 @@ class MainActivity:Activity(){
     private fun voicePage(){
         screen();text("AIR  /  VOICE SESSION",13f,red,true);art(235)
         status=text(WakeService.lastStatus,20f,ink,true)
-        text("Hands-free turn-based voice. Interrupt a response whenever needed.",13f,muted)
+        text("Hands-free voice turns. Enable wired-headset spoken interrupt in Intelligence settings, or use the interrupt control.",13f,muted)
         consoleLog=text(V2Conversation.render(),14f,ink).apply{setTextIsSelectable(true)}
         button("Connect voice"){startTalk=true;requestMic()}
         button("Interrupt / listen now"){
@@ -240,15 +240,16 @@ class MainActivity:Activity(){
         if(step.action in setOf("notification_reply","defer_task","retry_task")){reply("Arm voice mode to use this command, sir.");return}
         if(step.action=="ask"){
             status?.text="Working, sir."
-            worker.execute{val answer=try{
+            val contextEpoch=AirDialogue.epoch();val cloudHistory=session.cloudDialogue;val question=input.replace(Regex("^(?:cloud|offline) answer ",RegexOption.IGNORE_CASE),"")
+            worker.execute{var contextRoute:Boolean?=null;val answer=try{
                 when{
-                    CommandCore.complex(input)->{require(session.cloud){"Cloud access disabled."};val result=BrainClient.agent(input,token,session.language){}
+                    CommandCore.complex(input)->{require(session.cloud){"Cloud access disabled."};val result=BrainClient.agent(input,token,session.language){partial->runOnUiThread{if(generation==viewGeneration&&job==typedEpoch&&token==session.token())status?.text=partial}}
                         runOnUiThread{if(generation==viewGeneration&&job==typedEpoch&&token==session.token())result.artifact?.let{WakeService.draft=it.toString()}}
                         result.reply+if(result.artifact!=null)" Code draft ready for review." else ""}
-                    input.startsWith("cloud answer ",true)->{require(session.cloud){"Cloud access disabled."};BrainClient.answer(input.substringAfter("cloud answer "),token,session.language){}}
-                    else->LocalModel.answer(this,input)?:"Offline model is not ready. Download it or explicitly ask for a cloud answer."
+                    input.startsWith("cloud answer ",true)->{require(session.cloud){"Cloud access disabled."};BrainClient.answer(AirDialogue.prompt(question,true,cloudHistory),token,session.language){partial->runOnUiThread{if(generation==viewGeneration&&job==typedEpoch&&token==session.token())status?.text=partial}}.also{if(cloudHistory)contextRoute=true}}
+                    else->LocalModel.answer(this,AirDialogue.prompt(question,false))?.also{contextRoute=false}?:"Offline model is not ready. Download it or explicitly ask for a cloud answer."
                 }
-            }catch(e:Exception){e.message?:"Answer unavailable."};runOnUiThread{reply(answer)}};return
+            }catch(e:Exception){e.message?:"Answer unavailable."};runOnUiThread{if(generation==viewGeneration&&job==typedEpoch&&token==session.token()){contextRoute?.let{AirDialogue.remember(contextEpoch,it,question,answer)};reply(answer)}}};return
         }
         val execute={if(generation==viewGeneration&&job==typedEpoch&&token==session.token())reply(DeviceActions(this).run(step).text)}
         if(CommandCore.review(step))AlertDialog.Builder(this).setTitle("Confirm requested action").setMessage(input).setPositiveButton("Confirm"){_,_->execute()}.setNegativeButton("Cancel"){_,_->reply("Cancelled, sir.")}.show() else execute()
@@ -391,6 +392,12 @@ class MainActivity:Activity(){
         val lang=field("Speech recognition locale");lang.setText(session.language)
         val delay=field("Follow-up seconds (60–300)",type=InputType.TYPE_CLASS_NUMBER);delay.setText(session.followupSeconds.toString())
         button("Save wake settings"){session.name=name.text.toString();session.followupSeconds=delay.text.toString().toIntOrNull()?:60;session.language=lang.text.toString().takeIf{it.matches(Regex("[a-z]{2}-[A-Z]{2}"))}?:"en-IN";if(WakeService.running)stopService(Intent(this,WakeService::class.java));dashboard()}
+        val cloudContext=Switch(this).apply{text="Include recent cloud answer history (text only)";setTextColor(ink);isChecked=session.cloudDialogue}
+        box.addView(cloudContext)
+        cloudContext.setOnCheckedChangeListener{_,v->if(v){if(!session.cloud){cloudContext.isChecked=false;text("Enable cloud answers first.",13f,muted)}else AlertDialog.Builder(this).setTitle("Cloud conversation context").setMessage("Recent cloud questions and answers may be included in subsequent cloud requests, within the existing text limit. Offline history and device actions remain private. Disable this switch to clear history.").setPositiveButton("Allow"){_,_->session.cloudDialogue=true}.setNegativeButton("Cancel"){_,_->cloudContext.isChecked=false}.show()}else session.cloudDialogue=false}
+        val bargeIn=Switch(this).apply{text="Experimental wired-headset spoken interrupt";setTextColor(ink);isChecked=session.headsetBargeIn}
+        box.addView(bargeIn);bargeIn.setOnCheckedChangeListener{_,v->session.headsetBargeIn=v}
+        text("With supported wired headphones, say AIR interrupt during playback. Local recognition can only stop speech; it never executes actions. If unavailable use the interrupt button.",13f,muted)
         val cloud=Switch(this).apply{text="Allow text-only cloud answers";setTextColor(ink);isChecked=session.cloud}
         cloud.setOnCheckedChangeListener{_,v->if(v)AlertDialog.Builder(this).setTitle("Cloud answers").setMessage("Only text questions are sent to the existing VEYLQON model. Cloud quota may apply. Allow?").setPositiveButton("Allow"){_,_->session.cloud=true}.setNegativeButton("Cancel"){_,_->cloud.isChecked=false}.setOnCancelListener{cloud.isChecked=false}.show()else session.cloud=false}
         box.addView(cloud)

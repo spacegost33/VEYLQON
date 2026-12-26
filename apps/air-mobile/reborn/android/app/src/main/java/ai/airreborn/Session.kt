@@ -50,7 +50,7 @@ class Session(private val ctx:Context) {
     var followupSeconds:Int
         get()=p.getInt("followup",60).coerceIn(60,300)
         set(v){p.edit().putInt("followup",v.coerceIn(60,300)).apply()}
-    fun clear(){p.edit().remove("token").remove("expires").remove("verified").remove("cloud").remove("deferred").apply()}
+    fun clear(){p.edit().remove("token").remove("expires").remove("verified").remove("cloud").remove("cloudDialogue").remove("headsetBargeIn").remove("deferred").apply()}
     fun verify(ok:Boolean){p.edit().putBoolean("verified",ok).apply()}
     var name:String
         get()=p.getString("name","AIR") ?: "AIR"
@@ -58,7 +58,13 @@ class Session(private val ctx:Context) {
     var language:String
         get()=p.getString("language","en-IN")?:"en-IN"
         set(v){p.edit().putString("language",v).apply()}
+    var cloudDialogue:Boolean
+        get()=p.getBoolean("cloudDialogue",false)&&cloud
+        set(v){p.edit().putBoolean("cloudDialogue",v).apply();if(!v)AirDialogue.clear()}
+    var headsetBargeIn:Boolean
+        get()=p.getBoolean("headsetBargeIn",false)
+        set(v){p.edit().putBoolean("headsetBargeIn",v).apply()}
     var cloud:Boolean
         get()=p.getBoolean("cloud",false)
-        set(v){p.edit().putBoolean("cloud",v).apply()}
+        set(v){if(!v){p.edit().putBoolean("cloud",false).remove("cloudDialogue").apply();AirDialogue.clear()}else p.edit().putBoolean("cloud",true).apply()}
 }

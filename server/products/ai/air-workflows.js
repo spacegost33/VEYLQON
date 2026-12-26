@@ -2,7 +2,7 @@ import {assert,uuid,now} from '../../core/util.js';
 import {createHash} from 'node:crypto';
 import {createRecord} from '../../core/records.js';
 import {airResearch} from './air-research.js';
-import {publicPage,browserReady,readPublicPage,imageEditReady,editReferenceImage} from './air-browser-media.js';
+import {publicPage,browserReady,readPublicPage,listPublicLinks,imageEditReady,editReferenceImage} from './air-browser-media.js';
 import {veylqonAgentModelConfig,cloudRequestOptions,managedAirQuota} from './veylqon-provider.js';
 import {isConnectorConfigured,accountList,catalog,connect,disconnect,toolsFor,executeConnector,approvedTool} from './air-connectors.js';
 
@@ -36,7 +36,7 @@ export function validateWorkflow(input,env=process.env){
  const steps=input.steps.map((s,i)=>{
   assert(plain(s),'Invalid step');
   if(s.kind==='research'||s.kind==='web_search'){fields(s,['kind','query']);const q=text(s.query,200);assert(!/\b(?:my (?:account|password|messages?|contacts?|address|location|phone|email|otp|token)|(?:api|access|secret) key|password|otp|verification code|bearer token)\b|[\w.+-]+@[\w.-]+\.[a-z]{2,}|(?:\+?\d[\s()-]*){10,}/i.test(q),'Only public search queries are supported');return {kind:s.kind,query:q}}
-  if(s.kind==='read_page'){fields(s,['kind','url']);return {kind:s.kind,url:publicPage(text(s.url,500),env)}}
+  if(s.kind==='read_page'||s.kind==='list_links'){fields(s,['kind','url']);return {kind:s.kind,url:publicPage(text(s.url,500),env)}}
   if(s.kind==='edit_image'){fields(s,['kind','id','prompt','name']);assert(idOk(s.id),'Choose an owned reference image');const name=safeFileName(s.name);assert(mimeOf(name).startsWith('image/'),'Edited image filename must be PNG or JPEG');return {kind:s.kind,id:s.id,prompt:text(s.prompt,2048),name}}
   if(s.kind==='summarize'){fields(s,['kind','instruction']);assert(i>0,'Summary needs a prior output');return {kind:s.kind,instruction:text(s.instruction,500)}}
   if(s.kind==='task'){fields(s,['kind','title']);return {kind:s.kind,title:text(s.title,180)}}
@@ -91,7 +91,7 @@ function materialize(step,log){
  if(step.kind==='file')return {...step,content:replaceOutput(step.content,log).slice(0,12000)};
  return step;
 }
-const needReview=s=>['connector','summarize','image','web_search','read_page','edit_image'].includes(s.kind);
+const needReview=s=>['connector','summarize','image','web_search','read_page','list_links','edit_image'].includes(s.kind);
 async function modelCall(messages,opts={},json=false){
  const cfg=opts.modelConfig??veylqonAgentModelConfig(opts.env||process.env);assert(cfg,'AIR cloud model not configured',503);
  const resp=await (opts.fetcher||fetch)(cfg.endpoint,{method:'POST',redirect:'error',signal:AbortSignal.timeout(30000),headers:{Authorization:'Bearer '+cfg.key,'Content-Type':'application/json'},body:JSON.stringify({model:cfg.model,messages,temperature:0,max_tokens:json?1600:800,stream:false,...cloudRequestOptions(cfg,{json})})});
@@ -103,7 +103,7 @@ export async function draftWorkflow(ctx,opts={}){
  const b=await ctx.body();fields(b,['goal','confirmed']);assert(b.confirmed===true,'Confirm sending only this workflow goal to the cloud model');
  const goal=text(b.goal,1000);await quota(ctx);
  // No private documents, account tokens, screen content or notifications are sent to the planner.
- const notes='Return JSON {"title":"...","steps":[...]} only. Build 1–8 nodes only from these shapes: {"kind":"research","query":"public encyclopedia topic"}; {"kind":"web_search","query":"public web search"}; {"kind":"summarize","instruction":"literal summary instruction"} (must follow an output); {"kind":"file","name":"report.txt","content":"{{previous}}"} (txt,md,csv only; exact previous output or literal content); {"kind":"task","title":"literal Livtide task title"}; {"kind":"image","prompt":"original text prompt","name":"image.jpg"}; {"kind":"connector","toolkit":"from catalog","tool":"exact slug","account":"account_ref from catalog","version":"exact version","args":{}}. Connector arguments must follow the supplied schema. Use {{previous}} or {{output:2}} (1-based earlier step) only as text content, never as recipient, account, address, URL or other destination. Never invent recipients, dates, identifiers or credentials; if details or connections are missing, create a local draft instead. All connected-app actions and cloud summaries are reviewed separately before execution. No fabricated facts or claims of execution. Never add unsupported steps.';
+ const notes='Return JSON {"title":"...","steps":[...]} only. Build 1–8 nodes only from these shapes: {"kind":"research","query":"public encyclopedia topic"}; {"kind":"web_search","query":"public web search"}; {"kind":"read_page","url":"explicit approved public HTTPS URL"}; {"kind":"list_links","url":"explicit approved public HTTPS URL"}; {"kind":"summarize","instruction":"literal summary instruction"} (must follow an output); {"kind":"file","name":"report.txt","content":"{{previous}}"} (txt,md,csv only; exact previous output or literal content); {"kind":"task","title":"literal Livtide task title"}; {"kind":"image","prompt":"original text prompt","name":"image.jpg"}; {"kind":"connector","toolkit":"from catalog","tool":"exact slug","account":"account_ref from catalog","version":"exact version","args":{}}. Connector arguments must follow the supplied schema. Use {{previous}} or {{output:2}} (1-based earlier step) only as text content, never as recipient, account, address, URL or other destination. Never invent recipients, dates, identifiers or credentials; if details or connections are missing, create a local draft instead. All connected-app actions and cloud summaries are reviewed separately before execution. No fabricated facts or claims of execution. Never add unsupported steps.';
  const refs=new Map(),descriptions=[];
  if(isConnectorConfigured(opts.env)){
   try{
@@ -156,6 +156,7 @@ async function outputFor(db,owner,step,opts={}){
  if(step.kind==='research'){const r=await airResearch({user:{id:owner},body:async()=>({query:step.query,language:'en',consent:true})},opts.research||{});return r.results.map(x=>x.title+' — '+x.summary+'\n'+x.url).join('\n\n')||'No public reference results.'}
  if(step.kind==='web_search')return webSearch(step,opts);
  if(step.kind==='read_page')return readPublicPage(step,opts);
+ if(step.kind==='list_links')return listPublicLinks(step,opts);
  if(step.kind==='edit_image'){const input=await readFile(db,owner,step.id);const edited=await editReferenceImage(input,step,opts);const name=step.name.replace(/\.(png|jpe?g)$/i,edited.mime==='image/png'?'.png':'.jpg');const f=await storeFile(db,owner,name,edited.mime,edited.data);return 'Edited and saved AIR image: '+f.name+' · '+f.id}
  if(step.kind==='task'){const r=await createRecord(db,owner,'lo.tasks',{title:step.title,status:'Planned',priority:'Medium'});return 'Verified Livtide task: '+r.title+' · '+r.id}
  if(step.kind==='file'){const r=await storeFile(db,owner,step.name,mimeOf(step.name),step.content);return 'Saved AIR file: '+r.name+' · '+r.id}
@@ -212,6 +213,13 @@ export async function airWorkflows(ctx,opts={}){
  switch(b.action){
  case 'get':return {workflow:workflowView(await ownedWorkflow(db,owner,b.id))};
  case 'catalog':return catalog({search:b.search||'',cursor:b.cursor||''},opts);
+ case 'public_url':fields(b,['action','url','confirmed']);confirmed();return {url:publicPage(text(b.url,500),opts.env)};
+ case 'connection_check':{
+  fields(b,['action','id']);
+  const connection=(await accountList(owner,opts)).find(a=>a.id===b.id);
+  assert(connection,'Connection not found',404);
+  return {connection,tools:connection.active?await toolsFor(owner,connection.toolkit,opts):[]};
+ }
  case 'accounts':return {accounts:await accountList(owner,opts)};
  case 'connect':confirmed();return connect(owner,b.toolkit,opts);
  case 'disconnect':confirmed();return disconnect(owner,b.id,opts);
@@ -232,7 +240,7 @@ export async function airWorkflows(ctx,opts={}){
  case 'run':{confirmed();const w=await ownedWorkflow(db,owner,b.id);assert(w.revision===b.revision,'Workflow changed; reopen',409);assert(typeof b.request==='string'&&/^[A-Za-z0-9_-]{16,80}$/.test(b.request),'Invalid run request');const r=await db.transaction(tx=>createRun(db,owner,w,b.request,tx));return {run:runView(r)}}
  case 'inspect':return {run:runView(await ownedRun(db,owner,b.id))};
  case 'advance':return {run:await advanceWorkflow(db,owner,b.id,opts)};
- case 'approve':{confirmed();assert(typeof b.hash==='string'&&/^[a-f0-9]{64}$/.test(b.hash),'Invalid approval');const r=await ownedRun(db,owner,b.id);if(['summarize','image','edit_image','read_page','web_search'].includes(JSON.parse(r.approval||'{}').step?.kind))await quota(ctx);return {run:await advanceWorkflow(db,owner,b.id,{...opts,approval:b.hash})}}
+ case 'approve':{confirmed();assert(typeof b.hash==='string'&&/^[a-f0-9]{64}$/.test(b.hash),'Invalid approval');const r=await ownedRun(db,owner,b.id);if(['summarize','image','edit_image','read_page','list_links','web_search'].includes(JSON.parse(r.approval||'{}').step?.kind))await quota(ctx);return {run:await advanceWorkflow(db,owner,b.id,{...opts,approval:b.hash})}}
  case 'cancel':{confirmed();await ownedRun(db,owner,b.id);const result=await db.query("UPDATE aw_runs SET status='cancelled',approval=NULL,updated=? WHERE id=? AND owner=? AND status IN ('queued','waiting')",[now(),b.id,owner]);assert(result.count===1,'Run is not cancellable; a dispatched action may finish',409);return {ok:true}}
  case 'upload':confirmed();return {file:await storeFile(db,owner,b.name,b.mime,b.content)};
  case 'read_file':return {file:await readFile(db,owner,b.id)};

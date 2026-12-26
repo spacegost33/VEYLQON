@@ -13,5 +13,5 @@ object V2Conversation {
     }
     @Synchronized fun render():String =
         if(lines.isEmpty())"Standing by, sir." else lines.joinToString("\n\n"){line->"${line.speaker}: ${line.text}"}
-    @Synchronized fun clear(){lines.clear()}
+    @Synchronized fun clear(){lines.clear();AirDialogue.clear()}
 }
