@@ -7,8 +7,13 @@ on:
         type: choice
         options:
           - private
+          - upgrade-test
           - production
         default: private
+      upgrade_test_confirmed:
+        description: "Owner approves in-place upgrade testing; no public release"
+        type: boolean
+        default: false
       production_confirmed:
         description: "Only after device tests and voice/model redistribution review"
         type: boolean
@@ -31,13 +36,19 @@ jobs:
       - name: Validate production build approval
         env:
           BUILD_MODE: ${{ inputs.build_mode }}
+          TEST_CONFIRMED: ${{ inputs.upgrade_test_confirmed }}
           CONFIRMED: ${{ inputs.production_confirmed }}
           APPROVED: ${{ vars.AIR_REBORN_PRODUCTION_APPROVED }}
           NOTIFICATION_RESEARCH: ${{ inputs.notification_research }}
           EXPECTED_SIGNER: '1f77b9ed4a491bd7269b1a6d75a79ec6cc927410c84fbaa03644ad705bdfa0f7'
         run: |
-          if [[ "$BUILD_MODE" == production ]]; then
-            [[ "$GITHUB_REF" == refs/heads/main && "$CONFIRMED" == true && "$APPROVED" == true && "$NOTIFICATION_RESEARCH" == false ]] || { echo "AIR production is gated on main, device tests, license review, and explicit approval"; exit 1; }
+          if [[ "$BUILD_MODE" == production || "$BUILD_MODE" == upgrade-test ]]; then
+            [[ "$GITHUB_REF" == refs/heads/main && "$NOTIFICATION_RESEARCH" == false ]] || exit 1
+            if [[ "$BUILD_MODE" == production ]]; then
+              [[ "$CONFIRMED" == true && "$APPROVED" == true ]] || exit 1
+            else
+              [[ "$TEST_CONFIRMED" == true ]] || exit 1
+            fi
             signer="$(printf '%s' "$EXPECTED_SIGNER" | tr -d ':' | tr '[:upper:]' '[:lower:]')"
             [[ "$signer" =~ ^[0-9a-f]{64}$ ]] || { echo "Verified certificate fingerprint is invalid"; exit 1; }
           fi
@@ -82,8 +93,8 @@ jobs:
           path: apps/air-mobile/reborn/android/app/build/outputs/apk/notificationLab/debug/*.apk
           if-no-files-found: error
 
-      - name: Build production-compatible AIR using original signer
-        if: inputs.build_mode == 'production'
+      - name: Build AIR using original signer
+        if: inputs.build_mode == 'production' || inputs.build_mode == 'upgrade-test'
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           AIR_REBORN_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -111,6 +122,13 @@ jobs:
           cert="$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$apk" | awk -F ': ' '/Signer #1 certificate SHA-256 digest:/{print $2}' | tr -d ':' | tr '[:upper:]' '[:lower:]')"
           expected="$(printf '%s' "$EXPECTED_SIGNER" | tr -d ':' | tr '[:upper:]' '[:lower:]')"
           [[ "$cert" == "$expected" ]] || { echo "Signer mismatch — refusing to upload production-compatible APK"; exit 1; }
+      - uses: actions/upload-artifact@v4
+        if: inputs.build_mode == 'upgrade-test'
+        with:
+          name: AIR-1.38.0-original-app-upgrade-test-not-for-publication
+          path: apps/air-mobile/reborn/android/app/build/outputs/apk/standard/release/*.apk
+          if-no-files-found: error
+          retention-days: 3
       - uses: actions/upload-artifact@v4
         if: inputs.build_mode == 'production'
         with:
