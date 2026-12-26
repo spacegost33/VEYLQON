@@ -8,7 +8,7 @@ import java.io.IOException
 object BrainClient {
     const val BASE="https://veylqon-api.spacegostchess7.workers.dev"
     fun json(path:String,body:JSONObject?=null,token:String?=null):JSONObject {
-        require(path in setOf("/api/mobile/login","/api/mobile/register","/api/session","/api/logout","/api/auth/send-verification-code","/api/auth/verify-code","/api/records","/api/ai/air-agent/tasks"))
+        require(path in setOf("/api/mobile/login","/api/mobile/register","/api/session","/api/logout","/api/auth/send-verification-code","/api/auth/verify-code","/api/records","/api/ai/air-agent/tasks","/api/ai/air-memory","/api/ai/air-research","/api/ai/air-admin"))
         val c=URL(BASE+path).openConnection() as HttpsURLConnection
         try{
             c.connectTimeout=8000;c.readTimeout=12000;c.instanceFollowRedirects=false;c.requestMethod=if(body!=null)"POST" else "GET"

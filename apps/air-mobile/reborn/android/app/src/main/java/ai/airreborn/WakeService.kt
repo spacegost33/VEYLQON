@@ -140,7 +140,7 @@ class WakeService:Service(),RecognitionListener {
         pending?.let{p ->
             if(SystemClock.elapsedRealtime()>pendingUntil){pending=null;queue.clear();say("Confirmation expired. Repeat the command, sir.");return}
             when(CommandCore.confirmation(input)){
-                1->{pending=null;if(p.action=="life_create"||p.action=="execute_draft"){remoteAction(p);return}
+                1->{pending=null;if(p.action in setOf("life_create","execute_draft","memory_save","memory_clear","research")){remoteAction(p);return}
                     if(p.action=="download_model"){downloadModel();return}
                     if(p.action=="defer_task"){deferTask(p.arg);return}
                     if(p.action=="retry_task"){ask(p.arg,true);return};val r=if(p.action=="notification_reply")NotificationBridge.reply(this,pendingNoticeId.orEmpty(),p.arg) else device.run(p);pendingNoticeId=null;say("Affirmative, sir. "+r.text){if(r.proceed)next() else queue.clear()};return}
@@ -171,11 +171,11 @@ class WakeService:Service(),RecognitionListener {
         }
         if(CommandCore.review(step)){
             pending=step;pendingUntil=SystemClock.elapsedRealtime()+60000
-            val details=when(step.action){"timer"->"${step.number} second timer";"alarm"->"alarm at %02d:%02d".format(step.number/60,step.number%60);"execute_draft"->"running the reviewed Python draft "+(draft?.let{org.json.JSONObject(it).optString("filename")}?: "unknown");"download_model"->"downloading the optional 219 megabyte private local model";"defer_task"->"saving this question for later: ${step.arg}";"retry_task"->"retrying this saved cloud task: ${step.arg}";else->"${step.action}: ${step.arg}"}
+            val details=when(step.action){"timer"->"${step.number} second timer";"alarm"->"alarm at %02d:%02d".format(step.number/60,step.number%60);"execute_draft"->"running the reviewed Python draft "+(draft?.let{org.json.JSONObject(it).optString("filename")}?: "unknown");"download_model"->"downloading the optional 219 megabyte private local model";"defer_task"->"saving this question for later: ${step.arg}";"retry_task"->"retrying this saved cloud task: ${step.arg}";"memory_save"->"saving this fact to your VEYLQON account: ${step.arg}";"memory_clear"->"permanently deleting all AIR memory for your account";"research"->"sending this exact public query to Wikipedia: ${step.arg}";else->"${step.action}: ${step.arg}"}
             say("Confirm $details, sir?");return
         }
         if(step.action=="ask"){ask(step.arg);return}
-        if(step.action=="life_list"){remoteAction(step);return}
+        if(step.action in setOf("life_list","memory_list")){remoteAction(step);return}
         val result=device.run(step)
         say(result.text){if(result.proceed)next() else{queue.clear();resetIdle()}}
     }
@@ -232,6 +232,24 @@ class WakeService:Service(),RecognitionListener {
         workers.execute{
             val message=try{
                 when(step.action){
+                    "memory_save","memory_clear"->{
+                        val payload=org.json.JSONObject().put("action",if(step.action=="memory_save")"remember" else "clear").put("confirmed",true)
+                        if(step.action=="memory_save")payload.put("fact",step.arg)
+                        val r=BrainClient.json("/api/ai/air-memory",payload,token);require(r.optBoolean("ok"))
+                        if(step.action=="memory_save")"Fact saved to your account, sir." else "Your AIR memory has been cleared, sir."
+                    }
+                    "memory_list"->{
+                        val entries=BrainClient.json("/api/ai/air-memory",token=token).optJSONArray("memories")?:throw IllegalStateException("Memory unavailable")
+                        if(entries.length()==0)"No saved facts, sir." else "You have ${entries.length()} saved facts, sir. "+(0 until minOf(3,entries.length())).joinToString("; "){entries.getJSONObject(it).optString("fact")}+". Open My memory to view all."
+                    }
+                    "research"->{
+                        val result=BrainClient.json("/api/ai/air-research",org.json.JSONObject().put("query",step.arg).put("language",session.language.substringBefore("-").takeIf{it in setOf("en","kn","hi")}?: "en").put("consent",true),token)
+                        val rows=result.optJSONArray("results")?:throw IllegalStateException("Reference unavailable")
+                        if(rows.length()==0)"No public reference results, sir." else {
+                            val first=rows.getJSONObject(0)
+                            "Wikipedia reference: "+first.optString("title")+". "+first.optString("summary").take(600)+" Source: "+first.optString("url")
+                        }
+                    }
                     "life_list"->{val list=BrainClient.json("/api/ai/air-agent/tasks",token=token).optJSONArray("tasks")?:throw IllegalStateException("Task list unavailable");(0 until minOf(list.length(),12)).joinToString("; "){i->list.getJSONObject(i).optString("title")}.ifBlank{"No pending Life OS tasks."}}
                     "life_create"->{val title=step.arg.trim();require(title.length in 1..180);val body=org.json.JSONObject().put("kind","lo.tasks").put("data",org.json.JSONObject().put("title",title).put("status","Planned").put("priority","Medium"));val r=BrainClient.json("/api/records",body,token);require(r.optString("id").isNotBlank()&&r.optString("kind")=="lo.tasks"&&r.optString("title")==title); "Task created and verified, sir."}
                     "execute_draft"->{val r=BrainClient.execute(org.json.JSONObject(artifact!!),token); "Python result: "+r.optString("status")+". "+(r.optString("stdout")+" "+r.optString("stderr")).take(1000)}

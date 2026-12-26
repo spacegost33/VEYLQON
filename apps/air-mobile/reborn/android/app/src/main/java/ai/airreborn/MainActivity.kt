@@ -160,9 +160,33 @@ class MainActivity:Activity(){
         button("Clear conversation"){V2Conversation.clear();refreshConsole()}
         text("Conversation stays in memory on this device. Only authorized text questions go to VEYLQON cloud.",12f,muted)
         text("Voice pack: ${AirNeuralVoice.status()} • independent British male",12f,muted)
+        button("My memory"){memoryPage()}
         button("Review code draft"){reviewDraft()}
         button("Intelligence and wake settings"){settings()}
         button("Sign out"){signout()}
+        val epoch=viewGeneration
+        session.token()?.let{token->worker.execute{
+            val admin=runCatching{BrainClient.json("/api/ai/air-admin",token=token)}.getOrNull()
+            if(admin?.optBoolean("admin")==true)runOnUiThread{if(epoch==viewGeneration)button("AIR administration"){adminPage()}}
+        }}
+    }
+    private fun adminPage(){
+        screen();text("AIR administration",28f,ink,true);text("AIR operator status only. Model and quota settings are managed by the authorized Cloudflare operator.",13f,muted)
+        val msg=text("Loading…",14f,muted);val epoch=viewGeneration
+        val token=session.token()?:run{welcome();return}
+        worker.execute{try{
+            val a=BrainClient.json("/api/ai/air-admin",token=token);require(a.optBoolean("admin"))
+            runOnUiThread{if(epoch==viewGeneration){
+                msg.text="Cloud configured: ${a.optBoolean("cloudConfigured")}"
+                text("Conversational model: ${a.optString("conversationModel")}")
+                text("Advanced model: ${a.optString("advancedModel")}")
+                val q=a.optJSONObject("quota")
+                text(if(q==null)"Managed request quota unavailable." else "Daily request limits: ${q.optInt("perUser")} per account / ${q.optInt("global")} global")
+                text("Public reference lookup: ${a.optBoolean("referenceLookup")}")
+                text("Total saved memory facts: ${a.optInt("savedFacts")}")
+            }}
+        }catch(e:Exception){runOnUiThread{if(epoch==viewGeneration)msg.text="AIR admin access unavailable."}}}
+        button("Back"){dashboard()}
     }
     private fun requestMic(){
         if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO),101);return}
@@ -187,12 +211,69 @@ class MainActivity:Activity(){
         button("Back"){dashboard()}
     }
     private var exportDraft:String?=null
+    private var exportMemory:Pair<String,String>?=null
     override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?){
         super.onActivityResult(requestCode,resultCode,data)
+        if(requestCode==203){
+            val value=exportMemory;exportMemory=null
+            if(resultCode==RESULT_OK&&value!=null&&value.first==session.token()&&data?.data!=null)try{
+                contentResolver.openOutputStream(data.data!!,"wt")?.use{it.write(value.second.toByteArray(Charsets.UTF_8))}?:throw IllegalStateException("No stream")
+                Toast.makeText(this,"Memory exported",Toast.LENGTH_SHORT).show()
+            }catch(_:Exception){Toast.makeText(this,"Memory export failed",Toast.LENGTH_LONG).show()}
+            return
+        }
         if(requestCode==202&&resultCode==RESULT_OK){
             val value=exportDraft;exportDraft=null
             if(value!=null&&data?.data!=null)try{val artifact=BrainClient.validateArtifact(JSONObject(value));contentResolver.openOutputStream(data.data!!,"wt")?.use{it.write(artifact.optString("content").toByteArray())}?:throw IllegalStateException("No stream");Toast.makeText(this,"Exported draft",Toast.LENGTH_SHORT).show()}catch(e:Exception){Toast.makeText(this,"Export failed",Toast.LENGTH_LONG).show()}
         }
+    }
+    private fun memoryPage(){
+        screen();text("My memory",28f,ink,true)
+        text("Saved facts belong to your VEYLQON account. Only explicit requests are stored. Memory is not automatically sent to a model.",13f,muted)
+        val msg=text("Loading…",14f,muted);val epoch=viewGeneration
+        val token=session.token()?:run{welcome();return}
+        fun change(payload:JSONObject){
+            msg.text="Saving…"
+            worker.execute{try{
+                require(BrainClient.json("/api/ai/air-memory",payload.put("confirmed",true),token).optBoolean("ok"))
+                runOnUiThread{if(epoch==viewGeneration)memoryPage()}
+            }catch(e:Exception){runOnUiThread{if(epoch==viewGeneration)msg.text=e.message?:"Memory change failed."}}}
+        }
+        val newFact=field("Fact to remember")
+        button("Save fact"){
+            val value=newFact.text.toString().trim()
+            if(value.length !in 1..300){msg.text="Enter 1–300 characters.";return@button}
+            AlertDialog.Builder(this).setTitle("Remember this fact?").setMessage(value).setPositiveButton("Save"){_,_->change(JSONObject().put("action","remember").put("fact",value))}.setNegativeButton("Cancel",null).show()
+        }
+        button("Clear all memory"){
+            AlertDialog.Builder(this).setTitle("Delete all saved AIR memory?").setMessage("This permanently removes your saved AIR facts from your account.").setPositiveButton("Delete"){_,_->change(JSONObject().put("action","clear"))}.setNegativeButton("Cancel",null).show()
+        }
+        button("Back"){dashboard()}
+        worker.execute{try{
+            val rows=BrainClient.json("/api/ai/air-memory",token=token).optJSONArray("memories")?:throw IllegalStateException("Memory unavailable")
+            runOnUiThread{if(epoch!=viewGeneration)return@runOnUiThread
+                msg.text="${rows.length()} saved facts."
+                if(rows.length()>0)button("Export memory"){
+                    val snapshot=(0 until rows.length()).joinToString("\n"){rows.getJSONObject(it).optString("fact")}
+                    AlertDialog.Builder(this).setTitle("Export saved AIR facts?").setMessage("Choose where to save a plain-text copy.").setPositiveButton("Export"){_,_->
+                        exportMemory=token to snapshot
+                        startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("text/plain").putExtra(Intent.EXTRA_TITLE,"AIR-memory.txt"),203)
+                    }.setNegativeButton("Cancel",null).show()
+                }
+                for(i in 0 until rows.length()){
+                    val row=rows.getJSONObject(i)
+                    val value=field("Remembered fact");value.setText(row.optString("fact"))
+                    button("Save edited fact"){
+                        val fact=value.text.toString().trim()
+                        if(fact.length !in 1..300){msg.text="Enter 1–300 characters.";return@button}
+                        AlertDialog.Builder(this).setTitle("Update remembered fact?").setMessage(fact).setPositiveButton("Save"){_,_->change(JSONObject().put("action","edit").put("id",row.optString("id")).put("revision",row.optInt("revision")).put("fact",fact))}.setNegativeButton("Cancel",null).show()
+                    }
+                    button("Forget this fact"){
+                        AlertDialog.Builder(this).setMessage("Delete this remembered fact?").setPositiveButton("Delete"){_,_->change(JSONObject().put("action","forget").put("id",row.optString("id")).put("revision",row.optInt("revision")))}.setNegativeButton("Cancel",null).show()
+                    }
+                }
+            }
+        }catch(e:Exception){runOnUiThread{if(epoch==viewGeneration)msg.text=e.message?:"Memory unavailable."}}}
     }
     private fun deviceSetup(){
         screen();text("Device control",28f,ink,true);text("Microphone, background indicator and optional transparent Ember overlay. No unrestricted screen or notification access.",14f,muted)
@@ -206,6 +287,8 @@ class MainActivity:Activity(){
         screenOpt.setOnCheckedChangeListener{_,v->
             getSharedPreferences("air_control",MODE_PRIVATE).edit().putBoolean("read_screen",v).apply()
         };box.addView(screenOpt)
+        button("Allow flashlight access"){if(checkSelfPermission(Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED)requestPermissions(arrayOf(Manifest.permission.CAMERA),104) else text("Flashlight permission granted.",13f,muted)}
+        text("Camera permission is used only for flashlight control, never for image capture.",12f,muted)
         button("Enable Ember overlay"){startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:$packageName")))}
         text("Alarms and timers use the Clock app; calendar drafts require saving. Wi-Fi, Bluetooth and mobile-data controls use Android settings.",14f,muted)
         if(packageName.endsWith(".notificationlab")){
@@ -236,7 +319,7 @@ class MainActivity:Activity(){
         button("Back"){dashboard()}
     }
     private fun signout(){
-        val token=session.rawToken();stopService(Intent(this,WakeService::class.java));session.clear();V2Conversation.clear();getSharedPreferences("air_review",MODE_PRIVATE).edit().clear().apply();WakeService.draft=null;NotificationBridge.clear();getSharedPreferences("air_control",MODE_PRIVATE).edit().clear().apply();welcome()
+        val token=session.rawToken();stopService(Intent(this,WakeService::class.java));session.clear();exportMemory=null;V2Conversation.clear();getSharedPreferences("air_review",MODE_PRIVATE).edit().clear().apply();WakeService.draft=null;NotificationBridge.clear();getSharedPreferences("air_control",MODE_PRIVATE).edit().clear().apply();welcome()
         if(token!=null)worker.execute{try{BrainClient.json("/api/logout",JSONObject(),token)}catch(_:Exception){}}
     }
     override fun onPause(){hidePasswords.forEach{it()};super.onPause()}

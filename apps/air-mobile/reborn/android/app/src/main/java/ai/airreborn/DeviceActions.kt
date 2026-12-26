@@ -1,6 +1,8 @@
 package ai.airreborn
 
 import android.app.*
+import android.hardware.camera2.CameraManager
+import android.hardware.camera2.CameraCharacteristics
 import android.content.*
 import android.net.Uri
 import android.os.Build
@@ -25,6 +27,14 @@ class DeviceActions(private val ctx:Context){
             "time"->ActionResult(DateFormat.getTimeInstance(DateFormat.SHORT).format(Date()))
             "date"->ActionResult(DateFormat.getDateInstance(DateFormat.FULL).format(Date()))
             "battery"->{val b=ctx.getSystemService(BatteryManager::class.java).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);ActionResult(if(b in 0..100)"Battery is $b percent." else "Battery level unavailable.")}
+            "torch"->try{
+                require(s.arg in setOf("on","off"))
+                val manager=ctx.getSystemService(CameraManager::class.java)
+                val id=manager.cameraIdList.firstOrNull{manager.getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_AVAILABLE)==true}
+                if(id==null)ActionResult("No supported flashlight on this device.",false)
+                else{manager.setTorchMode(id,s.arg=="on");ActionResult("Flashlight ${s.arg} requested, sir.")}
+            }catch(_:SecurityException){ActionResult("Flashlight permission is needed. Open AIR Device control setup.",false)}
+            catch(_:Exception){ActionResult("Flashlight unavailable, sir.",false)}
             "home"->launch(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),"Home screen requested.")
             "open"->open(s.arg)
             "timer"->launch(Intent(AlarmClock.ACTION_SET_TIMER).putExtra(AlarmClock.EXTRA_LENGTH,s.number).putExtra(AlarmClock.EXTRA_SKIP_UI,false),"Timer request opened in your clock app. Check its display.")

@@ -118,14 +118,14 @@ jobs:
           gradle :app:assembleStandardRelease -PairProduction=true --no-daemon
           apk="$(find app/build/outputs/apk/standard/release -name '*.apk' -type f -print -quit)"
           test -f "$apk"
-          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" | grep -F "package: name='com.veylqon.air' versionCode='20000' versionName='2.0.0'"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" | grep -F "package: name='com.veylqon.air' versionCode='20002' versionName='2.2.0'"
           cert="$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$apk" | awk -F ': ' '/Signer #1 certificate SHA-256 digest:/{print $2}' | tr -d ':' | tr '[:upper:]' '[:lower:]')"
           expected="$(printf '%s' "$EXPECTED_SIGNER" | tr -d ':' | tr '[:upper:]' '[:lower:]')"
           [[ "$cert" == "$expected" ]] || { echo "Signer mismatch — refusing to upload production-compatible APK"; exit 1; }
       - uses: actions/upload-artifact@v4
         if: inputs.build_mode == 'upgrade-test'
         with:
-          name: AIR-2.0.0-original-app-upgrade-test-not-for-publication
+          name: AIR-2.2.0-original-app-upgrade-test-not-for-publication
           path: apps/air-mobile/reborn/android/app/build/outputs/apk/standard/release/*.apk
           if-no-files-found: error
           retention-days: 3

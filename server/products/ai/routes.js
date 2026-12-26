@@ -9,6 +9,8 @@ import {airAnswerStream} from './air-answer-stream.js';
 import {airAgent,airAgentTasks,airAgentExecute} from './air-agent.js';
 import {airPlanDraft} from './air-plan-draft.js';
 import {airResearch} from './air-research.js';
+import {airMemory} from './air-memory.js';
+import {airAdmin} from './air-admin.js';
 import {AIR_MODEL_VERSION} from '../../../apps/health-mobile/src/air-model.mjs';
 // OpenAI-compatible chat adapters. Models must be set explicitly by the operator.
 const providers = { gemini: ['GEMINI', 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions'], grok: ['GROK', 'https://api.x.ai/v1/chat/completions'], deepseek: ['DEEPSEEK', 'https://api.deepseek.com/chat/completions'], groq: ['GROQ', 'https://api.groq.com/openai/v1/chat/completions'], openrouter: ['OPENROUTER', 'https://openrouter.ai/api/v1/chat/completions'], openai: ['OPENAI', 'https://api.openai.com/v1/chat/completions'] };
@@ -26,6 +28,8 @@ export default async function ai(ctx) {
         return send(configuration(ctx));
     if (path === '/api/ai/life-draft' && method === 'POST')
         return send(await draftLifeAction(ctx, completeChat));
+    if (path === '/api/ai/air-admin')return send(await airAdmin(ctx));
+    if (path === '/api/ai/air-memory')return send(await airMemory(ctx));
     if (path === '/api/ai/air-research' && method === 'POST')return send(await airResearch(ctx));
     if (path === '/api/ai/air-agent/tasks' && method === 'GET')return airAgentTasks(ctx);
     if (path === '/api/ai/air-agent/status' && method === 'GET')return send({configured:pythonAirSelected()?await pythonAirHealthy(ctx):!!veylqonAgentModelConfig()});

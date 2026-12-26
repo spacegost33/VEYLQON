@@ -22,7 +22,7 @@ jobs:
           node-version: '22'
       - run: npm ci --ignore-scripts
       - run: npm run build
-      - run: node --import ./tests/test-env.mjs --test tests/pages-bridge.test.mjs tests/worker-v131.test.mjs tests/gmail.test.mjs tests/veylqon-env.test.mjs
+      - run: node --import ./tests/test-env.mjs --test tests/pages-bridge.test.mjs tests/worker-v131.test.mjs tests/gmail.test.mjs tests/veylqon-env.test.mjs tests/air-v22-memory-admin.test.mjs tests/air-research.test.mjs
       - run: npm run web:stage
       - run: npm install --prefix "$RUNNER_TEMP/tools" --no-audit --no-fund wrangler@4.176.2
       - name: Generate new production Worker config
@@ -31,6 +31,7 @@ jobs:
           BETA_DB: ${{ vars.VEYLQON_BETA_HYPERDRIVE_ID || vars.NOVA_BETA_HYPERDRIVE_ID }}
           PYTHON_AGENT_BINDING: ${{ vars.VEYLQON_AIR_PYTHON_BINDING_ENABLED }}
           PRODUCTION_JOBS: ${{ vars.VEYLQON_PRODUCTION_JOBS_ENABLED }}
+          AIR_REFERENCE: ${{ vars.VEYLQON_AIR_RESEARCH_ENABLED }}
         run: |
           node --input-type=module <<'JS'
           import fs from 'node:fs';
@@ -42,6 +43,7 @@ jobs:
           p.hyperdrive=[{binding:'HYPERDRIVE',id}];
           // Production jobs stay off until the new database is initialized and verified.
           p.vars={VEYLQON_WORKER_RUNTIME:'true',APP_ORIGIN:site,VEYLQON_PAGES_ORIGIN:site,VEYLQON_JOBS:process.env.PRODUCTION_JOBS==='true'?'on':'off'};
+          if(['true','false'].includes(process.env.AIR_REFERENCE))p.vars.VEYLQON_AIR_RESEARCH_ENABLED=process.env.AIR_REFERENCE;
           p.triggers={crons:['* * * * *']};
           if(process.env.PYTHON_AGENT_BINDING==='true') p.services=[{binding:'AIR_PYTHON',service:'veylqon-air-python'}];
           p.keep_vars=true;

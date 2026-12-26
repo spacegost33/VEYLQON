@@ -20,7 +20,15 @@ object CommandCore {
         return if(positive.matches(x)||x in setOf("ಹೌದು","ಮಾಡು","ಮಾಡಿ","ಹೌದು ಮಾಡಿ","ಸರಿ ಮಾಡಿ","ಕನ್ಫರ್ಮ್ ಮಾಡಿ","हाँ","करो","ठीक है करो","हाँ करो","कन्फर्म करो"))1 else 0
     }
     fun parse(text:String):List<Step> {
+        // Preserve exact user wording for memory and public research queries.
+        val original=text.trim().take(1200)
+        Regex("^(?:please )?remember(?: that)? (.{1,300})$",RegexOption.IGNORE_CASE).matchEntire(original)?.let{return listOf(Step("memory_save",it.groupValues[1].trim()))}
+        Regex("^(?:please )?(?:research|look up|wikipedia) (.{1,200})$",RegexOption.IGNORE_CASE).matchEntire(original)?.let{return listOf(Step("research",it.groupValues[1].trim()))}
         val x=clean(text).removePrefix("please ")
+        if(x in setOf("my memory","show my memory","show memories","what do you remember","read my memory"))return listOf(Step("memory_list"))
+        if(x in setOf("forget everything","clear my memory","delete all air memory"))return listOf(Step("memory_clear"))
+        Regex("^(?:turn )?(on|off) (?:the )?(?:torch|flashlight)$|^(?:turn )?(?:the )?(?:torch|flashlight) (on|off)$").matchEntire(x)?.let{return listOf(Step("torch",it.groupValues.drop(1).first{v->v.isNotBlank()}))}
+
         if(x in setOf("sleep","go to sleep","stand down","ಮಲಗು","sleep air")) return listOf(Step("sleep"))
         if(x in setOf("stop","pause","cancel","ನಿಲ್ಲಿಸು")) return listOf(Step("stop"))
         // Divide only before explicit imperative. Preserve search/message contents.
@@ -74,5 +82,5 @@ object CommandCore {
         }.take(8)
     }
     fun complex(text:String):Boolean = Regex("^(?:agent:|(?:write|generate|create|build|debug|review|fix|refactor|implement|explain).{0,180}(?:code|script|program|function|algorithm|app|website|python|javascript|kotlin|sql)|(?:plan|compare|analyze|analyse|solve).{0,100}(?:problem|options|budget|step.by.step))",RegexOption.IGNORE_CASE).containsMatchIn(text)
-    fun review(step:Step)=step.action in setOf("timer","alarm","calendar","reminder","life_create","execute_draft","notification_reply","download_model","defer_task","retry_task")
+    fun review(step:Step)=step.action in setOf("timer","alarm","calendar","reminder","life_create","execute_draft","notification_reply","download_model","defer_task","retry_task","memory_save","memory_clear","research")
 }
