@@ -118,7 +118,7 @@ class WakeService:Service(),RecognitionListener {
         publish("Standing by. Say ${session.name} to wake.");scheduleListen()
     }
     private fun say(text:String,limit:Long=16000,after:()->Unit={}){
-        publish(text);if(recognizer!=null)recognizer?.cancel();main.removeCallbacks(listen);speaking=true
+        V2Conversation.add("AIR",text);publish(text);if(recognizer!=null)recognizer?.cancel();main.removeCallbacks(listen);speaking=true
         if(voiceTurn!=null){voiceTurn?.cancel();voiceTurn=null}
         val finish={speaking=false;voiceTurn=null;if(armed){scheduleListen(200);after()} }
         val turn=AirNeuralVoice.speak(text,limit){ok,started->
@@ -132,7 +132,7 @@ class WakeService:Service(),RecognitionListener {
         if(!active)return
         if(getSystemService(KeyguardManager::class.java).isDeviceLocked){say("Unlock the device before issuing commands, sir.");return}
         if(session.token()==null){stopSelf();return}
-        lastInput=SystemClock.elapsedRealtime();resetIdle()
+        V2Conversation.add("You",input);publish("Received, sir.");lastInput=SystemClock.elapsedRealtime();resetIdle()
         val steps=CommandCore.parse(input)
         if(steps.firstOrNull()?.action=="sleep"){say("Standing by. Call me when needed, sir."){dormant()};return}
         if(steps.firstOrNull()?.action=="stop"){epoch++;LocalModel.cancel();queue.clear();pending=null;processing=false;say("Stopped, sir. Standing by.");return}
@@ -270,5 +270,5 @@ class WakeService:Service(),RecognitionListener {
     override fun onEndOfSpeech(){}
     override fun onPartialResults(partialResults:Bundle?){}
     override fun onEvent(eventType:Int,params:Bundle?){}
-    override fun onDestroy(){armed=false;running=false;active=false;epoch++;draft=null;NotificationBridge.clear();if(noticeReceiverRegistered)unregisterReceiver(noticeReceiver);LocalModel.cancel();main.removeCallbacksAndMessages(null);voiceTurn?.cancel();AirNeuralVoice.release();detector?.stop();recognizer?.destroy();hideOverlay();workers.shutdownNow();publish("AIR standby disabled.");super.onDestroy()}
+    override fun onDestroy(){V2Conversation.clear();armed=false;running=false;active=false;epoch++;draft=null;NotificationBridge.clear();if(noticeReceiverRegistered)unregisterReceiver(noticeReceiver);LocalModel.cancel();main.removeCallbacksAndMessages(null);voiceTurn?.cancel();AirNeuralVoice.release();detector?.stop();recognizer?.destroy();hideOverlay();workers.shutdownNow();publish("AIR standby disabled.");super.onDestroy()}
 }

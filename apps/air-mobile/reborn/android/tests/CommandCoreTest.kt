@@ -32,5 +32,14 @@ fun main(){
     checkEq("precedence",LocalMath.solve("(2+3)*4"),"20")
     checkEq("divide zero",LocalMath.solve("5/0"),"Invalid or out-of-range calculation.")
     checkEq("non math",LocalMath.solve("explain something"),null)
+    V2Conversation.clear()
+    checkEq("empty v2 console",V2Conversation.render(),"Standing by, sir.")
+    V2Conversation.add("You","open Chrome")
+    V2Conversation.add("AIR","Open request sent.")
+    checkEq("v2 console order",V2Conversation.render(),"You: open Chrome\n\nAIR: Open request sent.")
+    repeat(25){V2Conversation.add("AIR","reply $it")}
+    checkEq("bounded v2 console",V2Conversation.render().contains("open Chrome"),false)
+    V2Conversation.clear()
+    checkEq("clear v2 console",V2Conversation.render(),"Standing by, sir.")
     println("PASS: $tests local command, confirmation, routing and arithmetic assertions")
 }

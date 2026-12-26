@@ -20,6 +20,7 @@ class MainActivity:Activity(){
     private lateinit var session:Session
     private lateinit var box:LinearLayout
     private var status:TextView?=null
+    private var consoleLog:TextView?=null
     private val worker=Executors.newSingleThreadExecutor()
     private val ink=Color.rgb(238,231,226)
     private val muted=Color.rgb(155,143,145)
@@ -28,7 +29,7 @@ class MainActivity:Activity(){
     private var registered=false
     private var viewGeneration=0
     private val hidePasswords=mutableListOf<()->Unit>()
-    private val receiver=object:BroadcastReceiver(){override fun onReceive(c:Context?,i:Intent?){status?.text=i?.getStringExtra("status")?:WakeService.lastStatus}}
+    private val receiver=object:BroadcastReceiver(){override fun onReceive(c:Context?,i:Intent?){status?.text=i?.getStringExtra("status")?:WakeService.lastStatus; refreshConsole()}}
     private fun dp(x:Int)=(x*resources.displayMetrics.density).toInt()
     override fun onCreate(saved:Bundle?){
         super.onCreate(saved);window.statusBarColor=bg;window.navigationBarColor=bg
@@ -39,7 +40,7 @@ class MainActivity:Activity(){
         if(session.rawToken()!=null)validate() else welcome()
     }
     private fun screen(){
-        hidePasswords.forEach{it()};hidePasswords.clear();viewGeneration++;status=null
+        hidePasswords.forEach{it()};hidePasswords.clear();viewGeneration++;status=null;consoleLog=null
         val sc=ScrollView(this);sc.setFillViewport(true);sc.setBackgroundColor(bg)
         box=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(26),dp(28),dp(26),dp(28))}
         sc.addView(box);setContentView(sc)
@@ -131,14 +132,33 @@ class MainActivity:Activity(){
             worker.execute{try{BrainClient.json("/api/auth/verify-code",JSONObject().put("code",c),token);runOnUiThread{validate()}}catch(e:Exception){runOnUiThread{msg.text=e.message?:"Verification failed"}}}
         };button("Sign out"){signout()}
     }
+    private fun refreshConsole(){
+        consoleLog?.text=V2Conversation.render()
+    }
     private fun dashboard(){
         screen();text("AIR  /  COMMAND",13f,red,true);art(175);text("Standing by, sir.",30f,ink,true)
         status=text(WakeService.lastStatus,16f,muted)
         button(if(WakeService.running)"Disarm background listening" else "Arm hands-free standby"){if(WakeService.running){stopService(Intent(this,WakeService::class.java));dashboard()}else requestMic()}
         text("Device control",19f,ink,true);text("One setup for local Android commands. Android may require individual system permissions or on-screen actions.",13f,muted)
         button("Device control setup"){deviceSetup()}
-        val command=field("Typed command (lab fallback)")
-        button("Send command"){if(!WakeService.running){status?.text="Arm AIR first.";return@button};if(command.text.isNotBlank()){startService(Intent(this,WakeService::class.java).setAction(WakeService.TEXT).putExtra("text",command.text.toString()));command.setText("")}}
+        // AIR v2's Run and conversation console, backed by the existing
+        // permission-scoped engine instead of model-driven screen clicks.
+        text("Command console",19f,ink,true)
+        consoleLog=text(V2Conversation.render(),14f,ink).apply{
+            setTextIsSelectable(true);setPadding(dp(12),dp(12),dp(12),dp(12))
+            background=GradientDrawable().apply{cornerRadius=dp(12).toFloat();setColor(Color.rgb(35,28,33))}
+        }
+        val command=field("Tell AIR what to do")
+        button("Run"){
+            if(!WakeService.running){status?.text="Arm AIR first, sir.";return@button}
+            val input=command.text.toString().trim()
+            if(input.isNotBlank()){startService(Intent(this,WakeService::class.java).setAction(WakeService.TEXT).putExtra("text",input.take(1200)));command.setText("");refreshConsole()}
+        }
+        button("Stop current task"){
+            if(WakeService.running)startService(Intent(this,WakeService::class.java).setAction(WakeService.TEXT).putExtra("text","stop"))
+        }
+        button("Clear conversation"){V2Conversation.clear();refreshConsole()}
+        text("Conversation stays in memory on this device. Only authorized text questions go to VEYLQON cloud.",12f,muted)
         text("Voice pack: ${AirNeuralVoice.status()} • independent British male",12f,muted)
         button("Review code draft"){reviewDraft()}
         button("Intelligence and wake settings"){settings()}
@@ -216,7 +236,7 @@ class MainActivity:Activity(){
         button("Back"){dashboard()}
     }
     private fun signout(){
-        val token=session.rawToken();stopService(Intent(this,WakeService::class.java));session.clear();getSharedPreferences("air_review",MODE_PRIVATE).edit().clear().apply();WakeService.draft=null;NotificationBridge.clear();getSharedPreferences("air_control",MODE_PRIVATE).edit().clear().apply();welcome()
+        val token=session.rawToken();stopService(Intent(this,WakeService::class.java));session.clear();V2Conversation.clear();getSharedPreferences("air_review",MODE_PRIVATE).edit().clear().apply();WakeService.draft=null;NotificationBridge.clear();getSharedPreferences("air_control",MODE_PRIVATE).edit().clear().apply();welcome()
         if(token!=null)worker.execute{try{BrainClient.json("/api/logout",JSONObject(),token)}catch(_:Exception){}}
     }
     override fun onPause(){hidePasswords.forEach{it()};super.onPause()}

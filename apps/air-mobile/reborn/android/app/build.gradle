@@ -13,8 +13,8 @@ android {
     defaultConfig {
         applicationId (airProduction ? 'com.veylqon.air' : 'ai.airreborn.lab')
         minSdk 26; targetSdk 35
-        versionCode (airProduction ? 13800 : 2)
-        versionName (airProduction ? '1.38.0' : '0.2.0')
+        versionCode (airProduction ? 20000 : 3)
+        versionName (airProduction ? '2.0.0' : '0.3.0')
         manifestPlaceholders = [airDisplayName: 'AIR', airScheme: airProduction ? 'veylqonair' : 'veylqonairreborn']
         ndk { abiFilters 'arm64-v8a' }
     }
