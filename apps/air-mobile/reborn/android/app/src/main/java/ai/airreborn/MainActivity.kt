@@ -27,6 +27,9 @@ class MainActivity:Activity(){
     private val red=Color.rgb(183,53,62)
     private val bg=Color.rgb(19,16,20)
     private var registered=false
+    private var openedHub=false
+    private var startTalk=false
+    private var typedEpoch=0
     private var viewGeneration=0
     private val hidePasswords=mutableListOf<()->Unit>()
     private val receiver=object:BroadcastReceiver(){override fun onReceive(c:Context?,i:Intent?){status?.text=i?.getStringExtra("status")?:WakeService.lastStatus; refreshConsole()}}
@@ -112,12 +115,18 @@ class MainActivity:Activity(){
             val u=r.optJSONObject("user")?:throw IllegalStateException("Missing account in response")
             val verified=!u.optBoolean("emailRequired",false)||u.optBoolean("emailVerified",false)
             val token=r.optString("token");val expiry=r.optString("expires")
-            runOnUiThread{if(epoch!=viewGeneration)return@runOnUiThread;try{session.save(token,expiry,verified);if(verified)dashboard() else verify()}catch(e:Exception){msg.text="Invalid account session."}}
+            runOnUiThread{if(epoch!=viewGeneration)return@runOnUiThread;try{typedEpoch++;WakeService.workflowDraft=null;V2Conversation.clear();session.save(token,expiry,verified);if(verified)dashboard() else verify()}catch(e:Exception){msg.text="Invalid account session."}}
         }catch(e:Exception){runOnUiThread{if(epoch==viewGeneration)msg.text=e.message?:"Connection failed."}}}
     }
     private fun validate(){
         screen();text("Checking account…",24f,ink,true);val msg=text("",14f,muted);val epoch=viewGeneration
         val token=session.rawToken()?:run{welcome();return}
+        val offline=runCatching{
+            val cm=getSystemService(android.net.ConnectivityManager::class.java)
+            val caps=cm.getNetworkCapabilities(cm.activeNetwork)
+            caps==null||!caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        }.getOrDefault(false)
+        if(offline&&session.token()!=null){openedHub=true;dashboard();status?.text="Offline standby, sir. Local commands available.";return}
         worker.execute{try{
             val u=BrainClient.json("/api/session",token=token).optJSONObject("user")?:throw IllegalStateException("Account unavailable")
             val ok=!u.optBoolean("emailRequired",false)||u.optBoolean("emailVerified",false)
@@ -136,7 +145,9 @@ class MainActivity:Activity(){
         consoleLog?.text=V2Conversation.render()
     }
     private fun dashboard(){
-        screen();text("AIR  /  COMMAND",13f,red,true);art(175);text("Standing by, sir.",30f,ink,true)
+        screen();text("AIR  /  COMMAND",13f,red,true);art(145);text("Standing by, sir.",30f,ink,true)
+        button("Open Command Center"){startActivity(Intent(this,WorkflowActivity::class.java))}
+        button("Start voice conversation"){voicePage()}
         status=text(WakeService.lastStatus,16f,muted)
         button(if(WakeService.running)"Disarm background listening" else "Arm hands-free standby"){if(WakeService.running){stopService(Intent(this,WakeService::class.java));dashboard()}else requestMic()}
         text("Device control",19f,ink,true);text("One setup for local Android commands. Android may require individual system permissions or on-screen actions.",13f,muted)
@@ -150,25 +161,97 @@ class MainActivity:Activity(){
         }
         val command=field("Tell AIR what to do")
         button("Run"){
-            if(!WakeService.running){status?.text="Arm AIR first, sir.";return@button}
             val input=command.text.toString().trim()
-            if(input.isNotBlank()){startService(Intent(this,WakeService::class.java).setAction(WakeService.TEXT).putExtra("text",input.take(1200)));command.setText("");refreshConsole()}
+            if(input.isNotBlank()){if(WakeService.running)startService(Intent(this,WakeService::class.java).setAction(WakeService.TEXT).putExtra("text",input.take(1200)))else runTyped(input.take(1200));command.setText("");refreshConsole()}
         }
         button("Stop current task"){
-            if(WakeService.running)startService(Intent(this,WakeService::class.java).setAction(WakeService.TEXT).putExtra("text","stop"))
+            if(WakeService.running)startService(Intent(this,WakeService::class.java).setAction(WakeService.INTERRUPT)) else {typedEpoch++;LocalModel.cancel();status?.text="Stopped, sir."}
         }
         button("Clear conversation"){V2Conversation.clear();refreshConsole()}
+        button("Save conversation to AIR files"){
+            val snapshot=V2Conversation.render()
+            if(snapshot=="Standing by, sir."){status?.text="No conversation to save.";return@button}
+            val token=session.token()?:return@button;val ep=viewGeneration
+            AlertDialog.Builder(this).setTitle("Save conversation privately?").setMessage("Save this exact transcript to your VEYLQON AIR file workspace. It is not sent to a language model.").setPositiveButton("Save"){_,_->
+                worker.execute{try{BrainClient.json("/api/ai/air-workflows",JSONObject().put("action","upload").put("confirmed",true).put("name","chat-"+System.currentTimeMillis()+".txt").put("mime","text/plain").put("content",snapshot),token);runOnUiThread{if(ep==viewGeneration)status?.text="Conversation saved to AIR Files, sir."}}catch(e:Exception){runOnUiThread{if(ep==viewGeneration)status?.text=e.message?:"Unable to save chat."}}}
+            }.setNegativeButton("Cancel",null).show()
+        }
         text("Conversation stays in memory on this device. Only authorized text questions go to VEYLQON cloud.",12f,muted)
         text("Voice pack: ${AirNeuralVoice.status()} • independent British male",12f,muted)
         button("My memory"){memoryPage()}
         button("Review code draft"){reviewDraft()}
         button("Intelligence and wake settings"){settings()}
         button("Sign out"){signout()}
+        if(!openedHub){openedHub=true;startActivity(Intent(this,WorkflowActivity::class.java))}
         val epoch=viewGeneration
         session.token()?.let{token->worker.execute{
             val admin=runCatching{BrainClient.json("/api/ai/air-admin",token=token)}.getOrNull()
             if(admin?.optBoolean("admin")==true)runOnUiThread{if(epoch==viewGeneration)button("AIR administration"){adminPage()}}
         }}
+    }
+    private fun voicePage(){
+        screen();text("AIR  /  VOICE SESSION",13f,red,true);art(235)
+        status=text(WakeService.lastStatus,20f,ink,true)
+        text("Hands-free turn-based voice. Interrupt a response whenever needed.",13f,muted)
+        consoleLog=text(V2Conversation.render(),14f,ink).apply{setTextIsSelectable(true)}
+        button("Connect voice"){startTalk=true;requestMic()}
+        button("Interrupt / listen now"){
+            if(WakeService.running)startService(Intent(this,WakeService::class.java).setAction(WakeService.INTERRUPT))
+            else {startTalk=true;requestMic()}
+        }
+        button("End conversation and disarm"){stopService(Intent(this,WakeService::class.java));dashboard()}
+        button("Back to command console"){dashboard()}
+    }
+    private fun runTyped(input:String){
+        if(session.token()==null)return
+        val generation=viewGeneration
+        val job=++typedEpoch
+        fun reply(s:String){if(generation==viewGeneration&&job==typedEpoch){V2Conversation.add("AIR",s);status?.text=s;refreshConsole()}}
+        V2Conversation.add("You",input);refreshConsole()
+        LocalMath.solve(input)?.let{reply(it);return}
+        val actions=CommandCore.parse(input)
+        if(actions.size!=1){reply("For multi-step tasks, create a workflow in Command Center.");return}
+        val step=actions.single()
+        val token=session.token()?:return
+        if(step.action=="workflow_create"){
+            if(!session.cloud){reply("Enable authorized cloud planning under Intelligence settings.");return}
+            AlertDialog.Builder(this).setTitle("Draft a workflow?").setMessage(step.arg).setPositiveButton("Draft"){_,_->
+                worker.execute{try{val plan=BrainClient.json("/api/ai/air-workflows/plan",JSONObject().put("goal",step.arg).put("confirmed",true),token).getJSONObject("draft")
+                    runOnUiThread{if(generation==viewGeneration&&job==typedEpoch){WakeService.workflowDraft=plan.toString();reply("Draft ready. Review it in Command Center.");startActivity(Intent(this,WorkflowActivity::class.java))}}
+                }catch(e:Exception){runOnUiThread{reply(e.message?:"Draft unavailable.")}}}
+            }.setNegativeButton("Cancel",null).show();return
+        }
+        if(step.action in setOf("workflow_list","workflow_run","memory_save","memory_clear","memory_list","life_create","life_list","research")){
+            val execute={
+                worker.execute {
+                    val result=try {TypedRemote.run(step,token,session.language)}
+                    catch(e:Exception){TypedRemote.Result("Operation not verified. No automatic retry. "+(e.message?:"").take(160))}
+                    runOnUiThread{if(generation==viewGeneration&&job==typedEpoch&&token==session.token()){
+                        reply(result.message)
+                        if(result.openCenter)startActivity(Intent(this,WorkflowActivity::class.java))
+                    }}
+                }
+            }
+            if(CommandCore.review(step))AlertDialog.Builder(this).setTitle("Review exact action").setMessage(input).setPositiveButton("Confirm"){_,_->if(job==typedEpoch&&generation==viewGeneration&&token==session.token())execute()}.setNegativeButton("Cancel"){_,_->reply("Cancelled, sir.")}.show() else execute()
+            return
+        }
+        if(step.action=="download_model"){settings();return}
+        if(step.action=="execute_draft"){reviewDraft();return}
+        if(step.action in setOf("notification_reply","defer_task","retry_task")){reply("Arm voice mode to use this command, sir.");return}
+        if(step.action=="ask"){
+            status?.text="Working, sir."
+            worker.execute{val answer=try{
+                when{
+                    CommandCore.complex(input)->{require(session.cloud){"Cloud access disabled."};val result=BrainClient.agent(input,token,session.language){}
+                        runOnUiThread{if(generation==viewGeneration&&job==typedEpoch&&token==session.token())result.artifact?.let{WakeService.draft=it.toString()}}
+                        result.reply+if(result.artifact!=null)" Code draft ready for review." else ""}
+                    input.startsWith("cloud answer ",true)->{require(session.cloud){"Cloud access disabled."};BrainClient.answer(input.substringAfter("cloud answer "),token,session.language){}}
+                    else->LocalModel.answer(this,input)?:"Offline model is not ready. Download it or explicitly ask for a cloud answer."
+                }
+            }catch(e:Exception){e.message?:"Answer unavailable."};runOnUiThread{reply(answer)}};return
+        }
+        val execute={if(generation==viewGeneration&&job==typedEpoch&&token==session.token())reply(DeviceActions(this).run(step).text)}
+        if(CommandCore.review(step))AlertDialog.Builder(this).setTitle("Confirm requested action").setMessage(input).setPositiveButton("Confirm"){_,_->execute()}.setNegativeButton("Cancel"){_,_->reply("Cancelled, sir.")}.show() else execute()
     }
     private fun adminPage(){
         screen();text("AIR administration",28f,ink,true);text("AIR operator status only. Model and quota settings are managed by the authorized Cloudflare operator.",13f,muted)
@@ -193,7 +276,7 @@ class MainActivity:Activity(){
         if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED){requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS),102);return}
         arm()
     }
-    private fun arm(){if(session.token()==null){welcome();return};try{startForegroundService(Intent(this,WakeService::class.java).setAction(WakeService.START));status?.text="Arming local standby…"}catch(e:Exception){status?.text="Android rejected background microphone start."}}
+    private fun arm(){if(session.token()==null){welcome();return};try{startForegroundService(Intent(this,WakeService::class.java).setAction(if(startTalk)WakeService.TALK else WakeService.START));startTalk=false;status?.text="Arming local standby…"}catch(e:Exception){status?.text="Android rejected background microphone start."}}
     override fun onRequestPermissionsResult(r:Int,p:Array<out String>,g:IntArray){super.onRequestPermissionsResult(r,p,g);if(r==101||r==102){if(g.firstOrNull()==PackageManager.PERMISSION_GRANTED)requestMic() else status?.text="Permission denied; AIR remains off."}}
     private fun reviewDraft(){
         screen();text("Code draft",29f,ink,true)
@@ -319,9 +402,10 @@ class MainActivity:Activity(){
         button("Back"){dashboard()}
     }
     private fun signout(){
-        val token=session.rawToken();stopService(Intent(this,WakeService::class.java));session.clear();exportMemory=null;V2Conversation.clear();getSharedPreferences("air_review",MODE_PRIVATE).edit().clear().apply();WakeService.draft=null;NotificationBridge.clear();getSharedPreferences("air_control",MODE_PRIVATE).edit().clear().apply();welcome()
+        val token=session.rawToken();stopService(Intent(this,WakeService::class.java));session.clear();openedHub=false;typedEpoch++;exportMemory=null;V2Conversation.clear();getSharedPreferences("air_review",MODE_PRIVATE).edit().clear().apply();WakeService.draft=null;WakeService.workflowDraft=null;NotificationBridge.clear();getSharedPreferences("air_control",MODE_PRIVATE).edit().clear().apply();welcome()
         if(token!=null)worker.execute{try{BrainClient.json("/api/logout",JSONObject(),token)}catch(_:Exception){}}
     }
+    override fun onResume(){super.onResume();refreshConsole()}
     override fun onPause(){hidePasswords.forEach{it()};super.onPause()}
     override fun onDestroy(){if(registered)unregisterReceiver(receiver);worker.shutdownNow();super.onDestroy()}
 }

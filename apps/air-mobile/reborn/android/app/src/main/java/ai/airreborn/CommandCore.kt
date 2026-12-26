@@ -22,9 +22,14 @@ object CommandCore {
     fun parse(text:String):List<Step> {
         // Preserve exact user wording for memory and public research queries.
         val original=text.trim().take(1200)
+        Regex("^(?:please )?(?:create|build|draft|make) (?:a )?workflow(?: for| to)? (.{1,1000})$",RegexOption.IGNORE_CASE).matchEntire(original)?.let{return listOf(Step("workflow_create",it.groupValues[1].trim()))}
+        Regex("^(?:please )?run workflow (.{1,100})$",RegexOption.IGNORE_CASE).matchEntire(original)?.let{return listOf(Step("workflow_run",it.groupValues[1].trim()))}
         Regex("^(?:please )?remember(?: that)? (.{1,300})$",RegexOption.IGNORE_CASE).matchEntire(original)?.let{return listOf(Step("memory_save",it.groupValues[1].trim()))}
         Regex("^(?:please )?(?:research|look up|wikipedia) (.{1,200})$",RegexOption.IGNORE_CASE).matchEntire(original)?.let{return listOf(Step("research",it.groupValues[1].trim()))}
+        Regex("^(?:please )?(?:add|create) (?:life os|livtide) task (?:called |titled )?(.{1,180})$",RegexOption.IGNORE_CASE).matchEntire(original)?.let{return listOf(Step("life_create",it.groupValues[1].trim()))}
         val x=clean(text).removePrefix("please ")
+        if(x in setOf("show workflows","list workflows","my workflows","workflow status"))return listOf(Step("workflow_list"))
+        if(x in setOf("open workflows","open automation center","open command center"))return listOf(Step("workflow_open"))
         if(x in setOf("my memory","show my memory","show memories","what do you remember","read my memory"))return listOf(Step("memory_list"))
         if(x in setOf("forget everything","clear my memory","delete all air memory"))return listOf(Step("memory_clear"))
         Regex("^(?:turn )?(on|off) (?:the )?(?:torch|flashlight)$|^(?:turn )?(?:the )?(?:torch|flashlight) (on|off)$").matchEntire(x)?.let{return listOf(Step("torch",it.groupValues.drop(1).first{v->v.isNotBlank()}))}
@@ -69,7 +74,7 @@ object CommandCore {
                 p in setOf("retry deferred task","resume deferred task","continue deferred task") -> Step("retry_task")
                 p.startsWith("reply to last notification with ") -> Step("notification_reply",part.substringAfter("with "))
                 p.startsWith("add life os task ")||p.startsWith("create life os task ") -> Step("life_create",p.substringAfter("life os task ").removePrefix("called ").removePrefix("titled "))
-                p in setOf("show my life os tasks","list life os tasks","show life os tasks") -> Step("life_list")
+                p in setOf("show my life os tasks","list life os tasks","show life os tasks","show my livtide tasks","list livtide tasks") -> Step("life_list")
                 p in setOf("run code","run this code","execute python draft") -> Step("execute_draft")
                 p.startsWith("go to ")||p.startsWith("find ")||p.startsWith("message ")||p.startsWith("send ")||p.startsWith("scroll ") -> Step("unsupported",p)
                 p.startsWith("remind me ") -> Step("reminder",p.removePrefix("remind me "))
@@ -82,5 +87,5 @@ object CommandCore {
         }.take(8)
     }
     fun complex(text:String):Boolean = Regex("^(?:agent:|(?:write|generate|create|build|debug|review|fix|refactor|implement|explain).{0,180}(?:code|script|program|function|algorithm|app|website|python|javascript|kotlin|sql)|(?:plan|compare|analyze|analyse|solve).{0,100}(?:problem|options|budget|step.by.step))",RegexOption.IGNORE_CASE).containsMatchIn(text)
-    fun review(step:Step)=step.action in setOf("timer","alarm","calendar","reminder","life_create","execute_draft","notification_reply","download_model","defer_task","retry_task","memory_save","memory_clear","research")
+    fun review(step:Step)=step.action in setOf("timer","alarm","calendar","reminder","life_create","execute_draft","notification_reply","download_model","defer_task","retry_task","memory_save","memory_clear","research","workflow_create","workflow_run")
 }

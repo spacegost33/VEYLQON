@@ -18,9 +18,12 @@ class WakeService:Service(),RecognitionListener {
         const val STOP="ai.airreborn.STOP"
         const val STATUS="ai.airreborn.STATUS"
         const val TEXT="ai.airreborn.TEXT"
+        const val TALK="ai.airreborn.TALK"
+        const val INTERRUPT="ai.airreborn.INTERRUPT"
         @Volatile var lastStatus="Standby disabled"
         @Volatile var running=false
         @Volatile var draft:String?=null
+        @Volatile var workflowDraft:String?=null
     }
     private val main=Handler(Looper.getMainLooper())
     private val workers=Executors.newSingleThreadExecutor()
@@ -35,6 +38,7 @@ class WakeService:Service(),RecognitionListener {
     private var speaking=false
     private var processing=false
     private var voiceTurn:AirNeuralVoice.Turn?=null
+    private var speechEpoch=0
     private var pending:Step?=null
     private var pendingNoticeId:String?=null
     private var noticeReceiverRegistered=false
@@ -52,8 +56,8 @@ class WakeService:Service(),RecognitionListener {
     private var errorCount=0
     private var lastInput=0L
     private var lastQuotaQuestion:String?=null
-    private val nudge=Runnable{if(active&&!processing&&!speaking){publish("Standing by. Anything else, sir?");say("Anything else, sir?")}}
-    private val idle=Runnable{if(active&&!processing){dormant()}}
+    private val nudge=Runnable{if(active&&!processing&&!speaking){publish("Standing by. Anything else, sir?");say("Anything else, sir.",resetFollowup=false){main.removeCallbacks(idle);if(active)main.postDelayed(idle,15000)}}}
+    private val idle=Runnable{if(active&&!processing&&!speaking){dormant()}}
     private val listen=Runnable{beginListen()}
     override fun onBind(intent:Intent?)=null
     override fun onCreate(){
@@ -79,7 +83,9 @@ class WakeService:Service(),RecognitionListener {
             }else publish("On-device speech engine unavailable. Local wake may still work; install an offline recognizer for commands.")
             scheduleListen(100)
         }
-        if(intent?.action==TEXT){val text=intent.getStringExtra("text")?.take(1200);if(!text.isNullOrBlank()){if(!active)activate(false);handle(text)}}
+        if(intent?.action==TALK&&!getSystemService(KeyguardManager::class.java).isDeviceLocked){if(active){resetIdle();publish("Listening, sir.")}else activate()}
+        if(intent?.action==INTERRUPT&&active&&!getSystemService(KeyguardManager::class.java).isDeviceLocked){interrupt();return START_NOT_STICKY}
+        if(intent?.action==TEXT){val text=intent.getStringExtra("text")?.take(1200);if(!text.isNullOrBlank()){if(!active)activate(false);if(CommandCore.parse(text).firstOrNull()?.action=="stop"){interrupt()}else if(speaking){publish("AIR is speaking. Interrupt first or wait for the reply.")}else handle(text)}}
         return START_NOT_STICKY
     }
     private fun publish(s:String){lastStatus=s;sendBroadcast(Intent(STATUS).setPackage(packageName).putExtra("status",s))}
@@ -112,17 +118,22 @@ class WakeService:Service(),RecognitionListener {
         if(cue)say("Ready, sir.",2200) else scheduleListen()
     }
     private fun resetIdle(){main.removeCallbacks(nudge);main.removeCallbacks(idle);if(active){main.postDelayed(nudge,(session.followupSeconds-15)*1000L);main.postDelayed(idle,session.followupSeconds*1000L)}}
+    private fun interrupt(){
+        epoch++;speechEpoch++;LocalModel.cancel();pending=null;queue.clear();processing=false;recognizer?.cancel();voiceTurn?.cancel();voiceTurn=null;speaking=false
+        publish("Interrupted, sir. Listening again.");resetIdle();scheduleListen(100)
+    }
     private fun dormant(){
-        epoch++;LocalModel.cancel();pending=null;queue.clear();processing=false;active=false;voiceTurn?.cancel();voiceTurn=null;speaking=false
+        epoch++;speechEpoch++;LocalModel.cancel();pending=null;queue.clear();processing=false;active=false;voiceTurn?.cancel();voiceTurn=null;speaking=false
         main.removeCallbacks(nudge);main.removeCallbacks(idle);hideOverlay()
         publish("Standing by. Say ${session.name} to wake.");scheduleListen()
     }
-    private fun say(text:String,limit:Long=16000,after:()->Unit={}){
+    private fun say(text:String,limit:Long=16000,resetFollowup:Boolean=true,after:()->Unit={}){
+        val speech=++speechEpoch
         V2Conversation.add("AIR",text);publish(text);if(recognizer!=null)recognizer?.cancel();main.removeCallbacks(listen);speaking=true
         if(voiceTurn!=null){voiceTurn?.cancel();voiceTurn=null}
-        val finish={speaking=false;voiceTurn=null;if(armed){scheduleListen(200);after()} }
+        val finish={if(speech==speechEpoch){speaking=false;voiceTurn=null;if(armed){if(resetFollowup)resetIdle();scheduleListen(200);after()}} }
         val turn=AirNeuralVoice.speak(text,limit){ok,started->
-            if(!ok&&!started)try{ToneGenerator(AudioManager.STREAM_MUSIC,35).apply{startTone(ToneGenerator.TONE_PROP_BEEP,110);main.postDelayed({release()},180)}}catch(_:Exception){}
+            if(speech==speechEpoch&&!ok&&!started)try{ToneGenerator(AudioManager.STREAM_MUSIC,35).apply{startTone(ToneGenerator.TONE_PROP_BEEP,110);main.postDelayed({release()},180)}}catch(_:Exception){}
             finish()
         }
         voiceTurn=turn
@@ -135,12 +146,12 @@ class WakeService:Service(),RecognitionListener {
         V2Conversation.add("You",input);publish("Received, sir.");lastInput=SystemClock.elapsedRealtime();resetIdle()
         val steps=CommandCore.parse(input)
         if(steps.firstOrNull()?.action=="sleep"){say("Standing by. Call me when needed, sir."){dormant()};return}
-        if(steps.firstOrNull()?.action=="stop"){epoch++;LocalModel.cancel();queue.clear();pending=null;processing=false;say("Stopped, sir. Standing by.");return}
+        if(steps.firstOrNull()?.action=="stop"){val reviewed=pending;epoch++;LocalModel.cancel();queue.clear();pending=null;processing=false;if(reviewed?.action=="workflow_approve")say("Stopped listening to that approval, sir. The workflow remains paused in Command Center.")else say("Stopped, sir. Standing by.");return}
         if(processing){publish("Working, sir. Say stop to cancel the response.");return}
         pending?.let{p ->
             if(SystemClock.elapsedRealtime()>pendingUntil){pending=null;queue.clear();say("Confirmation expired. Repeat the command, sir.");return}
             when(CommandCore.confirmation(input)){
-                1->{pending=null;if(p.action in setOf("life_create","execute_draft","memory_save","memory_clear","research")){remoteAction(p);return}
+                1->{pending=null;if(p.action in setOf("life_create","execute_draft","memory_save","memory_clear","research","workflow_create","workflow_run","workflow_approve")){remoteAction(p);return}
                     if(p.action=="download_model"){downloadModel();return}
                     if(p.action=="defer_task"){deferTask(p.arg);return}
                     if(p.action=="retry_task"){ask(p.arg,true);return};val r=if(p.action=="notification_reply")NotificationBridge.reply(this,pendingNoticeId.orEmpty(),p.arg) else device.run(p);pendingNoticeId=null;say("Affirmative, sir. "+r.text){if(r.proceed)next() else queue.clear()};return}
@@ -171,11 +182,11 @@ class WakeService:Service(),RecognitionListener {
         }
         if(CommandCore.review(step)){
             pending=step;pendingUntil=SystemClock.elapsedRealtime()+60000
-            val details=when(step.action){"timer"->"${step.number} second timer";"alarm"->"alarm at %02d:%02d".format(step.number/60,step.number%60);"execute_draft"->"running the reviewed Python draft "+(draft?.let{org.json.JSONObject(it).optString("filename")}?: "unknown");"download_model"->"downloading the optional 219 megabyte private local model";"defer_task"->"saving this question for later: ${step.arg}";"retry_task"->"retrying this saved cloud task: ${step.arg}";"memory_save"->"saving this fact to your VEYLQON account: ${step.arg}";"memory_clear"->"permanently deleting all AIR memory for your account";"research"->"sending this exact public query to Wikipedia: ${step.arg}";else->"${step.action}: ${step.arg}"}
+            val details=when(step.action){"timer"->"${step.number} second timer";"alarm"->"alarm at %02d:%02d".format(step.number/60,step.number%60);"execute_draft"->"running the reviewed Python draft "+(draft?.let{org.json.JSONObject(it).optString("filename")}?: "unknown");"download_model"->"downloading the optional 219 megabyte private local model";"defer_task"->"saving this question for later: ${step.arg}";"retry_task"->"retrying this saved cloud task: ${step.arg}";"memory_save"->"saving this fact to your VEYLQON account: ${step.arg}";"memory_clear"->"permanently deleting all AIR memory for your account";"research"->"sending this exact public query to Wikipedia: ${step.arg}";"workflow_create"->"sending this goal to VEYLQON to draft a reviewed workflow: ${step.arg}";"workflow_run"->"running saved workflow ${step.arg}";else->"${step.action}: ${step.arg}"}
             say("Confirm $details, sir?");return
         }
         if(step.action=="ask"){ask(step.arg);return}
-        if(step.action in setOf("life_list","memory_list")){remoteAction(step);return}
+        if(step.action in setOf("life_list","memory_list","workflow_list")){remoteAction(step);return}
         val result=device.run(step)
         say(result.text){if(result.proceed)next() else{queue.clear();resetIdle()}}
     }
@@ -230,8 +241,40 @@ class WakeService:Service(),RecognitionListener {
         if(step.action=="execute_draft"&&(artifact==null||!reviewedDraft(artifact))){say("Review the exact Python draft in AIR first, sir.");queue.clear();return}
         processing=true;val current=++epoch;publish("Working, sir.");scheduleListen()
         workers.execute{
+            var workflowReview:Step?=null
+            var newWorkflowDraft:String?=null
             val message=try{
                 when(step.action){
+                    "workflow_create"->{
+                        if(!session.cloud)throw IllegalStateException("Cloud planning is disabled. Enable it in Intelligence settings.")
+                        val response=BrainClient.json("/api/ai/air-workflows/plan",org.json.JSONObject().put("goal",step.arg).put("confirmed",true),token)
+                        val plan=response.optJSONObject("draft")?:throw IllegalStateException("No workflow draft")
+                        newWorkflowDraft=plan.toString()
+                        "Workflow draft ready, sir: "+plan.optString("title")+". "+plan.optJSONArray("steps")?.length()+" steps. Open command center, Workflows, and review voice-created draft."
+                    }
+                    "workflow_list"->{
+                        val d=BrainClient.json("/api/ai/air-workflows",token=token);val rows=d.optJSONArray("workflows")?:org.json.JSONArray()
+                        if(rows.length()==0)"No saved workflows, sir." else (0 until minOf(rows.length(),8)).joinToString("; "){rows.getJSONObject(it).optString("title")}
+                    }
+                    "workflow_run","workflow_approve"->{
+                        fun call(a:String,id:String)=BrainClient.json("/api/ai/air-workflows",org.json.JSONObject().put("action",a).put("id",id),token).getJSONObject("run")
+                        var run=if(step.action=="workflow_approve"){
+                            val parts=step.arg.split("|");require(parts.size==2)
+                            BrainClient.json("/api/ai/air-workflows",org.json.JSONObject().put("action","approve").put("id",parts[0]).put("hash",parts[1]).put("confirmed",true),token).getJSONObject("run")
+                        }else{
+                            val rows=BrainClient.json("/api/ai/air-workflows",token=token).optJSONArray("workflows")?:org.json.JSONArray()
+                            val hits=(0 until rows.length()).mapNotNull{rows.optJSONObject(it)}.filter{it.optString("title").equals(step.arg,true)}
+                            require(hits.size==1){"Choose one exact saved workflow name in AIR."};val w=hits.single()
+                            BrainClient.json("/api/ai/air-workflows",org.json.JSONObject().put("action","run").put("id",w.optString("id")).put("revision",w.optInt("revision")).put("request",java.util.UUID.randomUUID().toString()).put("confirmed",true),token).getJSONObject("run")
+                        }
+                        val runId=run.optString("id")
+                        repeat(8){if(run.optString("status")=="queued")run=call("advance",runId)}
+                        if(run.optString("status")=="waiting"){
+                            val approval=run.optJSONObject("approval");val details=approval?.optJSONObject("step")?.toString().orEmpty()
+                            if(details.length in 1..700&&approval!=null){workflowReview=Step("workflow_approve",runId+"|"+approval.optString("hash")); "Exact connected action requires approval, sir: "+details+". Confirm or cancel."}
+                            else "Workflow is waiting for exact review in AIR Command Center. I will not execute it without approval, sir."
+                        }else "Workflow "+run.optString("status")+", sir. "+run.optJSONArray("log")?.let{if(it.length()>0)it.getJSONObject(it.length()-1).optString("output").take(400) else ""}.orEmpty()
+                    }
                     "memory_save","memory_clear"->{
                         val payload=org.json.JSONObject().put("action",if(step.action=="memory_save")"remember" else "clear").put("confirmed",true)
                         if(step.action=="memory_save")payload.put("fact",step.arg)
@@ -256,7 +299,7 @@ class WakeService:Service(),RecognitionListener {
                     else->"Unsupported operation."
                 }
             }catch(e:Exception){"Operation could not be verified, sir. No automatic retry. "+(e.message?:"").take(150)}
-            main.post{if(epoch!=current||!armed||!active)return@post;processing=false;say(message){next()}}
+            main.post{if(epoch!=current||!armed||!active)return@post;processing=false;if(newWorkflowDraft!=null)workflowDraft=newWorkflowDraft;if(workflowReview!=null){pending=workflowReview;pendingUntil=SystemClock.elapsedRealtime()+60000;say(message)}else say(message){next()}}
         }
     }
     private fun reviewedDraft(artifact:String):Boolean {
@@ -288,5 +331,5 @@ class WakeService:Service(),RecognitionListener {
     override fun onEndOfSpeech(){}
     override fun onPartialResults(partialResults:Bundle?){}
     override fun onEvent(eventType:Int,params:Bundle?){}
-    override fun onDestroy(){V2Conversation.clear();armed=false;running=false;active=false;epoch++;draft=null;NotificationBridge.clear();if(noticeReceiverRegistered)unregisterReceiver(noticeReceiver);LocalModel.cancel();main.removeCallbacksAndMessages(null);voiceTurn?.cancel();AirNeuralVoice.release();detector?.stop();recognizer?.destroy();hideOverlay();workers.shutdownNow();publish("AIR standby disabled.");super.onDestroy()}
+    override fun onDestroy(){armed=false;running=false;active=false;epoch++;speechEpoch++;draft=null;workflowDraft=null;NotificationBridge.clear();if(noticeReceiverRegistered)unregisterReceiver(noticeReceiver);LocalModel.cancel();main.removeCallbacksAndMessages(null);voiceTurn?.cancel();AirNeuralVoice.release();detector?.stop();recognizer?.destroy();hideOverlay();workers.shutdownNow();publish("AIR standby disabled.");super.onDestroy()}
 }

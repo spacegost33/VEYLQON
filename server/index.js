@@ -15,6 +15,7 @@ import { getUser, authRoutes, bootstrapAdmin } from './core/auth.js';
 import { recordsRoutes } from './core/records.js';
 import holidayRoutes, {finishHolidays} from './core/holidays.js';
 import notificationRoutes, {dispatchReminders} from './core/notifications.js';
+import {runScheduledWorkflows} from './products/ai/air-workflows.js';
 import cloud from './products/cloud/routes.js';
 import connect from './products/connect/routes.js';
 import meet from './products/meet/routes.js';
@@ -132,7 +133,7 @@ export async function start(port = Number(process.env.PORT || 3000)) {
     await new Promise((r, j) => { server.once('error', j); server.listen(port, '0.0.0.0', r); });
     server.requestTimeout=60000;
     server.headersTimeout=15000;
-    let job=null;const runJobs=()=>{if(!enableJobs||job)return;mirror();job=(async()=>{await finishHolidays(db);await dispatchReminders(db);})().catch(e=>console.error('Background job:',e.message)).finally(()=>{job=null;});};
+    let job=null;const runJobs=()=>{if((!enableJobs&&process.env.VEYLQON_AIR_WORKFLOW_JOBS_ENABLED!=='true')||job)return;mirror();job=(async()=>{if(enableJobs){await finishHolidays(db);await dispatchReminders(db);}await runScheduledWorkflows(db);})().catch(e=>console.error('Background job:',e.message)).finally(()=>{job=null;});};
     const scheduler=setInterval(runJobs,30000);scheduler.unref();
     // Club founding deadlines must be enforced without requiring an API request or restart.
     let clubExpiryJob=null;

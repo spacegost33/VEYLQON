@@ -35,6 +35,7 @@ class DeviceActions(private val ctx:Context){
                 else{manager.setTorchMode(id,s.arg=="on");ActionResult("Flashlight ${s.arg} requested, sir.")}
             }catch(_:SecurityException){ActionResult("Flashlight permission is needed. Open AIR Device control setup.",false)}
             catch(_:Exception){ActionResult("Flashlight unavailable, sir.",false)}
+            "workflow_open"->launch(Intent(ctx,WorkflowActivity::class.java),"Opening AIR Command Center, sir.")
             "home"->launch(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),"Home screen requested.")
             "open"->open(s.arg)
             "timer"->launch(Intent(AlarmClock.ACTION_SET_TIMER).putExtra(AlarmClock.EXTRA_LENGTH,s.number).putExtra(AlarmClock.EXTRA_SKIP_UI,false),"Timer request opened in your clock app. Check its display.")

@@ -8,14 +8,14 @@ import java.io.IOException
 object BrainClient {
     const val BASE="https://veylqon-api.spacegostchess7.workers.dev"
     fun json(path:String,body:JSONObject?=null,token:String?=null):JSONObject {
-        require(path in setOf("/api/mobile/login","/api/mobile/register","/api/session","/api/logout","/api/auth/send-verification-code","/api/auth/verify-code","/api/records","/api/ai/air-agent/tasks","/api/ai/air-memory","/api/ai/air-research","/api/ai/air-admin"))
+        require(path in setOf("/api/mobile/login","/api/mobile/register","/api/session","/api/logout","/api/auth/send-verification-code","/api/auth/verify-code","/api/records","/api/ai/air-agent/tasks","/api/ai/air-memory","/api/ai/air-research","/api/ai/air-admin","/api/ai/air-workflows","/api/ai/air-workflows/plan"))
         val c=URL(BASE+path).openConnection() as HttpsURLConnection
         try{
-            c.connectTimeout=8000;c.readTimeout=12000;c.instanceFollowRedirects=false;c.requestMethod=if(body!=null)"POST" else "GET"
+            c.connectTimeout=8000;c.readTimeout=if(path.startsWith("/api/ai/air-workflows"))45000 else 12000;c.instanceFollowRedirects=false;c.requestMethod=if(body!=null)"POST" else "GET"
             c.setRequestProperty("Accept","application/json"); token?.let{c.setRequestProperty("Authorization","Bearer $it")}
             if(body!=null){c.doOutput=true;c.setRequestProperty("Content-Type","application/json");c.outputStream.use{it.write(body.toString().toByteArray())}}
             val status=c.responseCode
-            val reply=(if(status in 200..299)c.inputStream else c.errorStream)?.bufferedReader()?.use{it.readText().take(32768)} ?: "{}"
+            val reply=(if(status in 200..299)c.inputStream else c.errorStream)?.bufferedReader()?.use{reader->val max=if(path.startsWith("/api/ai/air-workflows"))2100000 else 32768;val out=StringBuilder();val part=CharArray(4096);while(true){val n=reader.read(part);if(n<0)break;require(out.length+n<=max){"Response exceeds limit"};out.append(part,0,n)};out.toString()} ?: "{}"
             val j=try{JSONObject(reply)}catch(e:Exception){JSONObject()}
             if(status !in 200..299) throw IOException(j.optString("error",j.optString("message","Server returned $status")).take(200))
             return j

@@ -3,6 +3,7 @@ import {dispatch} from '../server/api.js';
 import {pagesClientIP,configuredPagesOrigin} from '../server/core/pages-bridge.js';
 import {finishHolidays} from '../server/core/holidays.js';
 import {dispatchReminders} from '../server/core/notifications.js';
+import {runScheduledWorkflows} from '../server/products/ai/air-workflows.js';
 import {expireUnqualifiedClubs} from '../server/products/health/clubs.js';
 import {mailReady,validMailbox} from '../server/core/gmail.js';
 import {isIP} from 'node:net';
@@ -108,6 +109,7 @@ export default {
     if(deploymentSetting(env,'API_ENABLED')!=='true')return;
     await withDatabase(env,async db=>{
       await db.query('DELETE FROM nova_edge.limits WHERE until_at < now()');
+      if(env.VEYLQON_AIR_WORKFLOW_JOBS_ENABLED==='true')await runScheduledWorkflows(db,{env});
       if(deploymentSetting(env,'JOBS')!=='on')return;
       await finishHolidays(db);
       await expireUnqualifiedClubs(db);
