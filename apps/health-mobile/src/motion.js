@@ -17,7 +17,7 @@ function spring(value){
  },[value]);
  return n;
 }
-const tabs=[['Home','Home','home-outline'],['Maps','Map','map-outline'],['Track','Record','radio-button-on-outline'],['Groups','Social','people-outline'],['Profile','Profile','person-outline']];
+const tabs=[['Home','Home','home-outline'],['Maps','Map','map-outline'],['Track','Record','radio-button-on-outline'],['Groups','Groups','people-outline'],['Profile','You','person-outline']];
 export function Dock({tab,go}){
  const p=mineralTheme();
  return <View style={{flexDirection:'row',backgroundColor:p.nav,borderTopWidth:1,borderColor:p.subtleLine,paddingHorizontal:5,paddingVertical:5}}>

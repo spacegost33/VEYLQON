@@ -14,7 +14,7 @@ else {
 const registrationOpen = () => process.env.NODE_ENV === 'production' ? process.env.REGISTRATION_ENABLED === 'true' && mailReady() : process.env.REGISTRATION_ENABLED !== 'false';
 function cookie(req) { return (req.headers.cookie || '').split(';').map(s => s.trim()).find(s => s.startsWith('nova_session='))?.slice(13) || ''; }
 function setCookie(res, t, age, remember=true) { res.setHeader('Set-Cookie', `nova_session=${t}; HttpOnly; SameSite=Lax; Path=/${remember||!age?'; Max-Age='+age:''}${process.env.NODE_ENV === 'production' ? '; Secure' : ''}`); }
-function sessionToken(req) { const h=req.headers.authorization; return h===undefined ? cookie(req) : (/^Bearer ([A-Za-z0-9_-]{43})$/.exec(h)?.[1] || ''); }
+export function sessionToken(req) { const h=req.headers.authorization; return h===undefined ? cookie(req) : (/^Bearer ([A-Za-z0-9_-]{43})$/.exec(h)?.[1] || ''); }
 export async function getUser(db, req) { const t = sessionToken(req); if (!t)
     return null; const r = await db.query('SELECT u.* FROM nx2_sessions s JOIN nx2_users u ON u.id=s.owner WHERE s.token=? AND s.expires>?', [digest(t), now()]); return safeUser(r.rows[0]); }
 export async function authRoutes(ctx) {

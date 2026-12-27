@@ -22,7 +22,7 @@ jobs:
           node-version: '22'
       - run: npm ci --ignore-scripts
       - run: npm run build
-      - run: node --import ./tests/test-env.mjs --test tests/pages-bridge.test.mjs tests/worker-v131.test.mjs tests/gmail.test.mjs tests/veylqon-env.test.mjs tests/air-v22-memory-admin.test.mjs tests/air-research.test.mjs tests/air-workflows.test.mjs
+      - run: node --import ./tests/test-env.mjs --test tests/pages-bridge.test.mjs tests/worker-v131.test.mjs tests/gmail.test.mjs tests/veylqon-env.test.mjs tests/air-v22-memory-admin.test.mjs tests/air-research.test.mjs tests/air-workflows.test.mjs tests/fitvyn-membership-admin.test.mjs
       - run: npm run web:stage
       - run: npm install --prefix "$RUNNER_TEMP/tools" --no-audit --no-fund wrangler@4.176.2
       - name: Generate new production Worker config

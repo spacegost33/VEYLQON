@@ -1,3 +1,4 @@
+import {fitvynSchema} from '../products/health/fitvyn-membership.js';
 import {bookvynSchema} from '../products/store/bookvyn.mjs';
 import {airWorkflowSchema} from '../products/ai/air-workflows.js';
 import { randomUUID } from 'node:crypto';
@@ -96,5 +97,6 @@ export async function openDb() {
     await query('CREATE INDEX IF NOT EXISTS nx2_files_owner_created_v130 ON nx2_files(owner,created)');
     for(const sql of bookvynSchema)await query(sql);
     for(const sql of airWorkflowSchema)await query(sql);
+    for(const sql of fitvynSchema)await query(sql);
     return { query, close, dialect, transaction };
 }

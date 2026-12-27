@@ -1,4 +1,5 @@
 import {randomUUID} from 'node:crypto';
+import {requireMembership} from './fitvyn-membership.js';
 import {assert,text} from '../../core/util.js';
 import {buildSchedule,goals,validDate,dayNumber} from '../../../apps/health-mobile/src/coach-schedule.mjs';
 import {completeChat,configuration} from '../ai/routes.js';
@@ -61,6 +62,7 @@ export default async function healthCoach({db,path,method,user,send,body}){
   const settings=JSON.stringify({startDate:plan.startDate,targetDate:plan.targetDate,experience:plan.experience,weekdays:plan.weekdays,weeks:plan.weeks});
   const result=await db.transaction(async tx=>{
    await ownerLock(tx,owner);
+   await requireMembership(tx,owner);
    const old=await current(tx,owner);
    if(Object.hasOwn(input,'basePlanId'))assert((old?.id??null)===input.basePlanId,'Your plan changed. Refresh and try again.',409);
    if(old){

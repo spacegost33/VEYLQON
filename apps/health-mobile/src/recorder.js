@@ -116,7 +116,7 @@ async function startInternal(owner,type,date,options){
  if(AppState.currentState!=='active')throw Error('Return to Fitvyn before starting a recording.');if(!(await TaskManager.isAvailableAsync()))throw Error('Background tracking is unavailable in this build.');
  // A prior failed stop may leave an orphan Expo task; do not register another.
  if(await Location.hasStartedLocationUpdatesAsync(TASK))await Location.stopLocationUpdatesAsync(TASK);
- d=d||{id:Crypto.randomUUID(),type,date,elapsed:0,points:[],autoPause:!!options.autoPause,plannedRoute:options.route||null};const previous={...d};
+ d=d||{id:Crypto.randomUUID(),type,date,elapsed:0,points:[],autoPause:!!options.autoPause,plannedRoute:options.route||null,...(typeof options.sportLabel==='string'&&options.sportLabel.length<=60?{sportLabel:options.sportLabel}:{})};const previous={...d};
  d.runningSince=Date.now();d.finished=false;d.autoPausedAt=0;d.stationarySince=0;d.newSegment=true;d.error='';
  // Atomic persistence before GPS startup: if the process dies during launch,
  // recover() can pause the saved draft without inventing elapsed time or points.

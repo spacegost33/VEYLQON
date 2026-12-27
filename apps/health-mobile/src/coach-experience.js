@@ -41,11 +41,11 @@ const pretty=d=>validDate(d)?new Date(d+'T12:00:00Z').toLocaleDateString(undefin
 const initialForm=(p,today)=>({goal:p?.goal||'10K',experience:p?.experience||'Intermediate',weekdays:p?.weekdays||(p?[0,1,2,4,5,3].slice(0,p.days):[0,2,4,5]),minutes:String(p?.minutes||35),targetKm:String(p?.target_km||300),targetDate:p?.targetDate&&p.targetDate>=addDays(today,6)?p.targetDate:addDays(today,55),lowRecovery:!!p?.low_recovery,basePlanId:p?.id??null});
 const titles={dashboard:'Training Coach',plan:'Training Plan',builder:'Build training plan',archive:'Training Plan History',chat:'Coach Chat',history:'Chat History',archived:'Past plan details'};
 function scheduleEventTime(start,minutes){const m=/^([01]\d|2[0-3]):([0-5]\d)$/.exec(start);if(!m)throw Error('Use HH:MM in 24-hour time');const end=Number(m[1])*60+Number(m[2])+minutes;if(end>=1440)throw Error('Choose an earlier start time');return String(Math.floor(end/60)).padStart(2,'0')+':'+String(end%60).padStart(2,'0')}
-export default function CoachExperience({initial='Coach',registerBack,exit,token,user,activities,today,onRecord,nav,openAIR}){
+export default function CoachExperience({initial='Coach',initialGoal,membershipActive=false,onMembership,registerBack,exit,token,user,activities,today,onRecord,nav,openAIR}){
  const owner=user.id,api=(path,method='GET',data)=>request('/api/health/coach/'+path,token,method,data);
  const [trail,Trail]=useState(initial==='PlanBuilder'?['dashboard','builder']:['dashboard']),page=trail.at(-1);
  const [plan,Plan]=useState(()=>read(owner,'coach-plan',null)),[archives,Archives]=useState(()=>read(owner,'coach-archives',[])),[threads,Threads]=useState(()=>read(owner,'coach-threads',[])),[loaded,Loaded]=useState(false),[error,ErrorText]=useState(''),[busy,Busy]=useState(false),[providers,Providers]=useState([]),[provider,Provider]=useState(''),[shareTraining,ShareTraining]=useState(false);
- const [form,Form]=useState(()=>initialForm(plan,today)),[preview,Preview]=useState(null),[week,Week]=useState(()=>weekOf(plan,today)),[archived,Archived]=useState(null),[selected,Selected]=useState(null),[clock,Clock]=useState('06:30'),[reminder,Reminder]=useState('15');
+ const [form,Form]=useState(()=>({...initialForm(plan,today),...(goals.includes(initialGoal)?{goal:initialGoal}:{})})),[preview,Preview]=useState(null),[week,Week]=useState(()=>weekOf(plan,today)),[archived,Archived]=useState(null),[selected,Selected]=useState(null),[clock,Clock]=useState('06:30'),[reminder,Reminder]=useState('15');
  const [thread,Thread]=useState(null),[items,Items]=useState([]),[query,Query]=useState(''),[draft,Draft]=useState(''),[rename,Rename]=useState(null),[dismissed,Dismissed]=useState(false),[pendingId,PendingId]=useState(null),[retryDraft,RetryDraft]=useState(null),[chatLoading,ChatLoading]=useState(false);
  const [readReplies,ReadReplies]=useState(false),[voiceListening,VoiceListening]=useState(false),[voiceLanguage,VoiceLanguage]=useState('en');
  const mounted=useRef(true),lock=useRef(false),activeThread=useRef(null),scroll=useRef(null),chatScroll=useRef(null),chatSeq=useRef(0),planSeq=useRef(0);
@@ -59,7 +59,7 @@ export default function CoachExperience({initial='Coach',registerBack,exit,token
  async function refreshPlan(){const seq=++planSeq.current;const r=await api('plan');if(mounted.current&&seq===planSeq.current){Plan(r.plan);cache('coach-plan',r.plan);Week(weekOf(r.plan,today));Loaded(true)}return r.plan}
  async function refreshArchives(){const r=await api('history');if(mounted.current){Archives(r.items);cache('coach-archives',r.items)}}
  async function refreshThreads(){const r=await api('conversations');if(mounted.current){Threads(old=>{for(const x of old)if(!r.items.some(t=>t.id===x.id))forget(owner,'coach-thread:'+x.id);return r.items});cache('coach-threads',r.items)}}
- useEffect(()=>{refreshPlan().then(p=>{if(mounted.current&&initial==='PlanBuilder')Form(initialForm(p,today))}).catch(e=>mounted.current&&ErrorText('Offline · '+e.message));},[token]);
+ useEffect(()=>{refreshPlan().then(p=>{if(mounted.current&&initial==='PlanBuilder')Form({...initialForm(p,today),...(goals.includes(initialGoal)?{goal:initialGoal}:{})})}).catch(e=>mounted.current&&ErrorText('Offline · '+e.message));},[token]);
  useEffect(()=>{if(page==='archive')refreshArchives().catch(e=>mounted.current&&ErrorText(e.message));if(page==='history')refreshThreads().catch(e=>mounted.current&&ErrorText(e.message));},[page]);
  const updateThread=(t,turns)=>{if(!mounted.current||activeThread.current!==t.id)return;Thread(t);Items(turns);cache('coach-thread:'+t.id,{thread:t,items:turns.slice(-30)});Threads(old=>{const next=[t,...old.filter(v=>v.id!==t.id)].slice(0,100);cache('coach-threads',next);return next})};
  async function openThread(t){
@@ -70,14 +70,14 @@ export default function CoachExperience({initial='Coach',registerBack,exit,token
   catch(e){if(seq===chatSeq.current&&mounted.current){if(e.status===404){forget(owner,'coach-thread:'+t.id);Items([]);activeThread.current=null;Thread(null);refreshThreads().catch(()=>{})}ErrorText(e.message)}}
   finally{if(seq===chatSeq.current&&mounted.current)ChatLoading(false)}
  }
- function editPlan(p=plan,proposal=null){Form({...initialForm(p,today),...(proposal?{minutes:String(proposal.minutes),lowRecovery:true}:{} )});Preview(null);go('builder')}
+ function editPlan(p=plan,proposal=null){if(!membershipActive){onMembership?.();return;}Form({...initialForm(p,today),...(proposal?{minutes:String(proposal.minutes),lowRecovery:true}:{} )});Preview(null);go('builder')}
  function doPreview(){
   try{const v={...form,today,startDate:today,days:form.weekdays.length,minutes:Number(form.minutes),targetKm:Number(form.targetKm)};
    if(v.goal==='Backyard Ultra'&&(!Number.isFinite(v.targetKm)||v.targetKm<=0||v.targetKm>1000))throw Error('Enter a valid target distance');
    Preview({input:v,plan:buildSchedule(v,today)});ErrorText('');
   }catch(e){ErrorText(e.message);Preview(null)}
  }
- function savePlan(){
+ function savePlan(){if(!membershipActive){onMembership?.();return;}
   if(!preview||busy)return;
   Alert.alert(plan?'Replace current plan?':'Save training plan?',plan?'Your current plan will be kept in Training Plan History.':'Your new plan will become active.',[{text:'Cancel',style:'cancel'},{text:'Confirm',onPress:()=>run(async()=>{
    const result=await api('plan','PUT',{...preview.input,confirmed:true});

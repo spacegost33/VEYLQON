@@ -1,6 +1,6 @@
 import {randomUUID} from 'node:crypto';
 import {assert} from '../../core/util.js';
-import {isAdmin} from '../../core/auth.js';
+import {isFitvynAdminSession,recordFitvynAdminAudit} from './fitvyn-membership.js';
 import {haversine} from '../../../apps/health-mobile/src/domain.js';
 import {routePoints,routeStats} from '../../../apps/health-mobile/src/activity-model.js';
 const now=()=>new Date().toISOString();
@@ -21,14 +21,14 @@ export function verifiedProgress(records,event,joined){
  intervals.push([s,e]);km+=stats.distance;
  }return Math.round(km*100)/100;
 }
-export default async function globalEvents({db,path,method,user,body,send}){
+export default async function globalEvents({db,path,method,user,req,body,send}){
  if(!path.startsWith('/api/health/global'))return false;
- const uid=user.id,admin=await isAdmin(db,user);
+ const uid=user.id,admin=await isFitvynAdminSession(db,user,req);
  if(path==='/api/health/global'&&method==='POST'){
-  assert(admin,'Administrator only',403);const d=await body();const title=String(d.title||'').trim(),details=String(d.details||'').trim();
+  assert(admin,'Fitvyn administrator MFA required',403);const d=await body();const title=String(d.title||'').trim(),details=String(d.details||'').trim();
   assert(title.length>0&&title.length<=100&&details.length<=2000,'Invalid title or details');assert(['Run','Walk','Cycle','Hike'].includes(d.sport)&&['Challenge','Event'].includes(d.kind),'Invalid sport or kind');
   const goal=d.kind==='Challenge'?Number(d.goal):0,s=Date.parse(d.starts),e=Date.parse(d.ends);assert(Number.isFinite(s)&&Number.isFinite(e)&&e>s&&e>Date.now()&&e-s<=366*86400000,'Invalid dates');assert(Number.isFinite(goal)&&goal>=0&&goal<=10000&&(d.kind==='Event'||goal>0),'Invalid goal');
-  const id=randomUUID();await db.query('INSERT INTO nh_global_events VALUES(?,?,?,?,?,?,?,?,?)',[id,title,details,d.sport,d.kind,goal,new Date(s).toISOString(),new Date(e).toISOString(),now()]);return send({id},201);
+  const id=randomUUID();await db.transaction(async tx=>{assert(await isFitvynAdminSession(tx,user,req),'Fitvyn administrator MFA required',403);await tx.query('INSERT INTO nh_global_events VALUES(?,?,?,?,?,?,?,?,?)',[id,title,details,d.sport,d.kind,goal,new Date(s).toISOString(),new Date(e).toISOString(),now()]);await recordFitvynAdminAudit(tx,uid,'global_event_created',{eventId:id});});return send({id},201);
  }
  if(path==='/api/health/global'&&method==='GET'){
   const items=(await db.query(`SELECT e.*,m.joined,(SELECT COUNT(*) FROM nh_global_members WHERE event=e.id) AS entrants FROM nh_global_events e LEFT JOIN nh_global_members m ON m.event=e.id AND m.owner=? ORDER BY e.starts DESC LIMIT 100`,[uid])).rows;

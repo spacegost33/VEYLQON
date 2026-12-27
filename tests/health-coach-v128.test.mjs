@@ -8,6 +8,7 @@ async function setup(){
  const db=await openDb(),a=randomUUID(),b=randomUUID();
  await healthCoachSchema(db);await healthCoachSchema(db); // idempotent migration
  for(const id of [a,b])await db.query('INSERT INTO nx2_users(id,email,password,name,created) VALUES(?,?,?,?,?)',[id,id+'@example.test','hash','Athlete',new Date().toISOString()]);
+ await db.query('INSERT INTO fv_memberships(owner,expires,updated) VALUES(?,?,?)',[a,new Date(Date.now()+86400000).toISOString(),new Date().toISOString()]);
  const call=async(owner,path,method='GET',data)=>{let result;await coach({db,user:{id:owner},path:'/api/health/coach/'+path,method,body:async()=>data,send:(payload,status=200)=>{result={payload,status};return true}});assert.ok(result);return result.payload};
  return {db,a,b,call};
 }

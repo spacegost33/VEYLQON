@@ -84,3 +84,12 @@ test('legacy metadata is derived once and later batches retain exact distance',a
   assert.ok(Math.abs(d.distanceKm-routeStats(d.points).distance)<1e-12);assert.equal(d.distancePointCount,3);
  }finally{h.close();}
 });
+test('sport subtype label persists before GPS registration and survives recovery',async()=>{
+ const h=fixture();try{
+  h.location.startLocationUpdatesAsync=async()=>{assert.equal(h.api.draft('owner').sportLabel,'Trail Run');h.callback([h.fix(1000,77),h.fix(10000,77.0002)])};
+  await h.api.start('owner','Run','2026-12-23',{sportLabel:'Trail Run'});
+  assert.equal(h.api.draft('owner').type,'Run');assert.equal(h.api.draft('owner').sportLabel,'Trail Run');
+  h.killTask();h.advance(100000);const recovered=await h.api.recover('owner');
+  assert.equal(recovered.sportLabel,'Trail Run');assert.equal(recovered.type,'Run');assert.equal(recovered.runningSince,0);
+ }finally{h.close()}
+});
