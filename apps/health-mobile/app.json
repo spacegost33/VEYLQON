@@ -2,14 +2,14 @@
   "expo": {
     "name": "Fitvyn",
     "slug": "nova-health",
-    "version": "1.40.1",
+    "version": "1.40.2",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "scheme": "novahealth",
     "android": {
       "package": "com.novax.health",
-      "versionCode": 55,
+      "versionCode": 56,
       "allowBackup": false,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive.png",

@@ -18,3 +18,12 @@ test('module evaluation error becomes recoverable startup state',()=>{
  assert.equal(loadStartupApp(()=>({default:()=>null})).error,null);
  assert.ok(loadStartupApp(()=>({})).error);assert.ok(loadStartupApp(()=>({default:null})).error);
 });
+
+import {startupDiagnostic} from '../src/startup-model.mjs';
+test('support code classifies native render failures without exposing exception text',()=>{
+ assert.equal(startupDiagnostic('RENDER',Error('Text strings must be rendered within a <Text> component.')),'RENDER-TEXT');
+ assert.equal(startupDiagnostic('RENDER',Error('Invalid weekly range')),'RENDER-DATE');
+ assert.equal(startupDiagnostic('SCREEN',new TypeError('private user value')),'SCREEN-TYPE');
+ assert.equal(startupDiagnostic('MODULE',Error('native module is missing')),'MODULE-NATIVE');
+ assert.equal(startupDiagnostic('RENDER',Error('private@example.test, token abc')),'RENDER-OTHER');
+});
