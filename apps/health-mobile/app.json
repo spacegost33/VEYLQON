@@ -2,14 +2,14 @@
   "expo": {
     "name": "Fitvyn",
     "slug": "nova-health",
-    "version": "1.40.2",
+    "version": "1.41.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "scheme": "novahealth",
     "android": {
       "package": "com.novax.health",
-      "versionCode": 56,
+      "versionCode": 57,
       "allowBackup": false,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive.png",
@@ -22,7 +22,8 @@
         "android.permission.ACCESS_BACKGROUND_LOCATION",
         "android.permission.FOREGROUND_SERVICE",
         "android.permission.FOREGROUND_SERVICE_LOCATION",
-        "android.permission.RECEIVE_BOOT_COMPLETED"
+        "android.permission.RECEIVE_BOOT_COMPLETED",
+        "android.permission.POST_NOTIFICATIONS"
       ],
       "blockedPermissions": [
         "android.permission.SYSTEM_ALERT_WINDOW",

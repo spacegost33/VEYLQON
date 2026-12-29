@@ -6,7 +6,7 @@ import {catalogApps} from '../web/core/mineral-hub.js';
 import {releaseRegistry} from '../server/core/app-releases.js';
 const read=path=>readFile(new URL('../'+path,import.meta.url),'utf8');
 test('Android products retain update-compatible package IDs and independent release versions',async()=>{
- for(const [app,pkg,code,version] of [['life-os-mobile','com.novax.lifeos',12,'1.36.3'],['health-mobile','com.novax.health',54,'1.40.0'],['air-mobile','com.veylqon.air',13703,'1.37.3']]){
+ for(const [app,pkg,code,version] of [['life-os-mobile','com.novax.lifeos',12,'1.36.3'],['health-mobile','com.novax.health',57,'1.41.0'],['air-mobile','com.veylqon.air',13703,'1.37.3']]){
   const c=JSON.parse(await read('apps/'+app+'/app.json')).expo;
   assert.equal(c.version,version);assert.equal(c.android.package,pkg);assert.equal(c.android.versionCode,code);
  }

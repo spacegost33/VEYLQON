@@ -13,6 +13,15 @@ jobs:
   production:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: nova_test
+          POSTGRES_PASSWORD: disposable
+          POSTGRES_DB: nova_test
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
         with:
@@ -22,7 +31,9 @@ jobs:
           node-version: '22'
       - run: npm ci --ignore-scripts
       - run: npm run build
-      - run: node --import ./tests/test-env.mjs --test tests/pages-bridge.test.mjs tests/worker-v131.test.mjs tests/gmail.test.mjs tests/veylqon-env.test.mjs tests/air-v22-memory-admin.test.mjs tests/air-research.test.mjs tests/air-workflows.test.mjs tests/fitvyn-membership-admin.test.mjs
+      - run: node --import ./tests/test-env.mjs --test tests/pages-bridge.test.mjs tests/worker-v131.test.mjs tests/gmail.test.mjs tests/veylqon-env.test.mjs tests/air-v22-memory-admin.test.mjs tests/air-research.test.mjs tests/air-workflows.test.mjs tests/fitvyn-membership-admin.test.mjs tests/fitvyn-admin-management.test.mjs tests/fitvyn-consumer.test.mjs
+      - name: Verify additive Fitvyn migrations and restricted Worker on disposable PostgreSQL
+        run: node --import ./tests/test-env.mjs worker/check-postgres.mjs
       - run: npm run web:stage
       - run: npm install --prefix "$RUNNER_TEMP/tools" --no-audit --no-fund wrangler@4.176.2
       - name: Generate new production Worker config

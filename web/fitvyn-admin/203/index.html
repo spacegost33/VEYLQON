@@ -1,0 +1,801 @@
+<!DOCTYPE html><html lang="en"><head><link rel="stylesheet" href="/fitvyn-admin/stitch.css"><meta name="fitvyn-screen" content="203">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>admin 03. Fitvyn Overview Dashboard — VEYLQON Admin</title>
+
+
+
+
+
+
+  <style>/* Fitvyn Liquid 3D Motion & Tactile Interaction System */
+:root {
+  --liquid-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --liquid-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* 3D Perspective Container */
+.liquid-scene {
+  perspective: 1000px;
+}
+
+/* Liquid 3D Hero Card (Dark Forest / Sage) */
+.liquid-hero {
+  position: relative;
+  overflow: hidden;
+  transform-style: preserve-3d;
+  box-shadow:
+    0 14px 30px -10px rgba(22, 30, 26, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  transition: transform 360ms var(--liquid-ease), box-shadow 360ms var(--liquid-ease);
+}
+
+.liquid-hero::before,
+.liquid-hero::after {
+  content: "";
+  position: absolute;
+  border-radius: 9999px;
+  pointer-events: none;
+  filter: blur(22px);
+  z-index: 0;
+}
+
+.liquid-hero::before {
+  width: 180px;
+  height: 180px;
+  top: -64px;
+  right: -42px;
+  background: radial-gradient(circle, rgba(170, 203, 181, 0.34) 0%, rgba(170, 203, 181, 0) 72%);
+  animation: liquidMorphA 9s ease-in-out infinite alternate;
+}
+
+.liquid-hero::after {
+  width: 150px;
+  height: 150px;
+  bottom: -56px;
+  left: -36px;
+  background: radial-gradient(circle, rgba(78, 141, 38, 0.28) 0%, rgba(78, 141, 38, 0) 72%);
+  animation: liquidMorphB 11s ease-in-out infinite alternate;
+}
+
+.liquid-hero > * {
+  position: relative;
+  z-index: 1;
+}
+
+.liquid-hero:hover {
+  transform: translateY(-2px) rotateX(1.2deg);
+  box-shadow:
+    0 18px 36px -12px rgba(22, 30, 26, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+/* Liquid 3D Surface Card */
+.liquid-card {
+  position: relative;
+  overflow: hidden;
+  transform-style: preserve-3d;
+  box-shadow:
+    0 6px 18px -6px rgba(22, 30, 26, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  transition: transform 300ms var(--liquid-ease), box-shadow 300ms var(--liquid-ease), border-color 220ms ease;
+}
+
+.liquid-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.42) 48%,
+    rgba(170, 203, 181, 0.16) 54%,
+    transparent 76%
+  );
+  transform: translateX(-120%);
+  transition: transform 650ms var(--liquid-ease);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.liquid-card:hover {
+  transform: translateY(-2px) perspective(900px) rotateX(1deg);
+  box-shadow:
+    0 12px 24px -8px rgba(22, 30, 26, 0.13),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+.liquid-card:hover::after {
+  transform: translateX(120%);
+}
+
+.liquid-card:active {
+  transform: translateY(1px) scale(0.986);
+}
+
+/* 3D Floating Figure */
+.liquid-float-3d {
+  animation: liquidFloat3d 5.5s ease-in-out infinite;
+  transform-style: preserve-3d;
+  box-shadow: 0 10px 22px -8px rgba(22, 30, 26, 0.18);
+}
+
+/* Tactile 3D Buttons & Interactive Pills */
+.liquid-btn,
+button,
+[role="tab"] {
+  position: relative;
+  overflow: hidden;
+  transition:
+    transform 220ms var(--liquid-spring),
+    box-shadow 220ms var(--liquid-ease),
+    background-color 180ms ease,
+    color 180ms ease,
+    border-color 180ms ease;
+}
+
+.liquid-btn-primary {
+  box-shadow:
+    0 6px 16px -4px rgba(11, 19, 12, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.liquid-btn-primary:hover {
+  transform: translateY(-1.5px);
+  box-shadow:
+    0 10px 22px -5px rgba(11, 19, 12, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+.liquid-btn-primary:active,
+button:active,
+[role="tab"]:active {
+  transform: translateY(1.5px) scale(0.962) !important;
+}
+
+.liquid-btn-soft {
+  box-shadow:
+    0 2px 8px -2px rgba(22, 30, 26, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+
+.liquid-btn-soft:hover {
+  transform: translateY(-1px);
+  box-shadow:
+    0 5px 14px -4px rgba(22, 30, 26, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+/* Liquid Click Ripple */
+.liquid-ripple {
+  position: absolute;
+  border-radius: 9999px;
+  transform: scale(0);
+  pointer-events: none;
+  background: radial-gradient(circle, rgba(170, 203, 181, 0.55) 0%, rgba(170, 203, 181, 0.12) 60%, transparent 100%);
+  animation: liquidRippleOut 560ms var(--liquid-ease) forwards;
+  z-index: 2;
+}
+
+.liquid-ripple-light {
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.48) 0%, rgba(255, 255, 255, 0.12) 60%, transparent 100%);
+}
+
+/* Liquid Progress & Chart Bars */
+.liquid-progress-fill {
+  transform-origin: left center;
+  animation: liquidFillX 720ms var(--liquid-ease) both;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.liquid-bar-rise {
+  transform-origin: bottom center;
+  animation: liquidBarUp 560ms var(--liquid-spring) both;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+/* Subtle Staggered Entrance (keeps opacity: 1 at rest) */
+.liquid-enter {
+  animation: liquidEnter3d 480ms var(--liquid-ease) both;
+}
+
+/* Real-feel Interactive Toast */
+.fitvyn-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 92px;
+  transform: translateX(-50%) translateY(16px) scale(0.94);
+  z-index: 60;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-radius: 9999px;
+  background: #161E1A;
+  color: #F5F6F1;
+  font-family: "Commissioner", sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  box-shadow: 0 12px 28px -6px rgba(11, 19, 12, 0.36), inset 0 1px 0 rgba(170, 203, 181, 0.25);
+  border: 1px solid rgba(170, 203, 181, 0.28);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 220ms ease, transform 280ms var(--liquid-spring);
+  white-space: nowrap;
+}
+
+.fitvyn-toast.is-visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0) scale(1);
+}
+
+@keyframes liquidMorphA {
+  0% { transform: translate(0, 0) scale(1) rotate(0deg); }
+  50% { transform: translate(-18px, 14px) scale(1.12) rotate(12deg); }
+  100% { transform: translate(8px, -10px) scale(0.95) rotate(-8deg); }
+}
+
+@keyframes liquidMorphB {
+  0% { transform: translate(0, 0) scale(1) rotate(0deg); }
+  50% { transform: translate(16px, -12px) scale(1.15) rotate(-10deg); }
+  100% { transform: translate(-10px, 8px) scale(0.92) rotate(10deg); }
+}
+
+@keyframes liquidFloat3d {
+  0%, 100% { transform: translateY(0px) rotateY(0deg) rotateX(0deg); }
+  50% { transform: translateY(-4px) rotateY(4deg) rotateX(2deg); }
+}
+
+@keyframes liquidRippleOut {
+  to {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
+
+@keyframes liquidFillX {
+  0% { transform: scaleX(0.12); }
+  100% { transform: scaleX(1); }
+}
+
+@keyframes liquidBarUp {
+  0% { transform: scaleY(0.12); }
+  100% { transform: scaleY(1); }
+}
+
+@keyframes liquidEnter3d {
+  0% {
+    transform: translateY(10px) scale(0.985);
+  }
+  100% {
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .liquid-hero::before,
+  .liquid-hero::after,
+  .liquid-float-3d,
+  .liquid-progress-fill,
+  .liquid-bar-rise,
+  .liquid-enter {
+    animation: none !important;
+  }
+  .liquid-card,
+  .liquid-hero,
+  .liquid-btn,
+  button,
+  [role="tab"] {
+    transition: none !important;
+  }
+}
+
+/* =========================================================
+   Fitvyn Real-Feel Liquid Dark Mode Button & Full-Screen Wave
+   ========================================================= */
+.liquid-theme-btn {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: linear-gradient(145deg, #FFFFFF 0%, #E7EBE6 100%);
+  color: #161E1A;
+  border: 1px solid #C4C7C1;
+  box-shadow:
+    0 6px 16px -4px rgba(22, 30, 26, 0.16),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -2px 4px rgba(22, 30, 26, 0.06);
+  transition:
+    transform 260ms var(--liquid-spring),
+    box-shadow 260ms var(--liquid-ease),
+    background 260ms ease,
+    color 220ms ease,
+    border-color 220ms ease;
+}
+
+.liquid-theme-btn::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 30% 20%, rgba(170, 203, 181, 0.45), transparent 65%);
+  opacity: 0.7;
+  pointer-events: none;
+  transition: opacity 260ms ease;
+}
+
+.liquid-theme-btn:hover {
+  transform: translateY(-1.5px) scale(1.03);
+  box-shadow:
+    0 10px 22px -5px rgba(22, 30, 26, 0.22),
+    inset 0 1.5px 0 rgba(255, 255, 255, 1);
+}
+
+.liquid-theme-btn:active {
+  transform: translateY(1.5px) scale(0.93) !important;
+}
+
+.liquid-theme-btn .liquid-theme-icon {
+  transition: transform 480ms var(--liquid-spring);
+}
+
+html.dark .liquid-theme-btn {
+  background: linear-gradient(145deg, #252E27 0%, #161E1A 100%) !important;
+  color: #AACBB5 !important;
+  border-color: rgba(170, 203, 181, 0.35) !important;
+  box-shadow:
+    0 6px 18px -4px rgba(0, 0, 0, 0.55),
+    0 0 14px -4px rgba(170, 203, 181, 0.25),
+    inset 0 1.5px 0 rgba(170, 203, 181, 0.26) !important;
+}
+
+html.dark .liquid-theme-btn .liquid-theme-icon {
+  transform: rotate(360deg);
+}
+
+/* Full-screen Liquid Radial Wave */
+.fitvyn-theme-wave {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  pointer-events: none;
+  clip-path: circle(0px at var(--wave-x, 50%) var(--wave-y, 50%));
+  transition:
+    clip-path 600ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 260ms ease;
+  will-change: clip-path, opacity;
+}
+
+.fitvyn-theme-wave.to-dark {
+  background: radial-gradient(circle at var(--wave-x, 50%) var(--wave-y, 50%),
+    #111411 0%,
+    #161E1A 78%,
+    rgba(170, 203, 181, 0.55) 96%,
+    transparent 100%);
+}
+
+.fitvyn-theme-wave.to-light {
+  background: radial-gradient(circle at var(--wave-x, 50%) var(--wave-y, 50%),
+    #F9FAF5 0%,
+    #EDEEE9 78%,
+    rgba(170, 203, 181, 0.6) 96%,
+    transparent 100%);
+}
+
+.fitvyn-theme-wave.is-expanding {
+  clip-path: circle(170vmax at var(--wave-x, 50%) var(--wave-y, 50%));
+}
+
+.fitvyn-theme-wave.is-fading {
+  opacity: 0;
+}
+
+/* Smooth theme color transitions across all elements */
+html.theme-transitioning *,
+html.theme-transitioning *::before,
+html.theme-transitioning *::after {
+  transition-property: background-color, color, border-color, box-shadow, fill, stroke !important;
+  transition-duration: 380ms !important;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+/* =========================================================
+   Project-Wide Dark Mode Overrides (All 136+ Screens)
+   ========================================================= */
+html.dark,
+html.dark body {
+  background-color: #111411 !important;
+  color: #E2E3DE !important;
+  color-scheme: dark;
+}
+
+html.dark .bg-light-surface,
+html.dark .bg-light-background,
+html.dark .bg-light-surface-bright,
+html.dark .bg-off-white {
+  background-color: #111411 !important;
+}
+
+html.dark .bg-light-surface-container-lowest,
+html.dark .bg-white {
+  background-color: #181B18 !important;
+}
+
+html.dark .bg-light-surface-container-low {
+  background-color: #1C201C !important;
+}
+
+html.dark .bg-light-surface-container {
+  background-color: #212521 !important;
+}
+
+html.dark .bg-light-surface-container-high {
+  background-color: #282C28 !important;
+}
+
+html.dark .bg-light-surface-container-highest {
+  background-color: #323632 !important;
+}
+
+html.dark .bg-light-secondary-container {
+  background-color: #2A4536 !important;
+}
+
+html.dark .text-light-on-secondary-container {
+  color: #C9EBD4 !important;
+}
+
+html.dark .text-light-on-surface,
+html.dark .text-light-on-background,
+html.dark .text-light-primary,
+html.dark .text-forest-charcoal,
+html.dark .text-deep-forest {
+  color: #E2E3DE !important;
+}
+
+html.dark .text-light-on-surface-variant {
+  color: #BFC4BE !important;
+}
+
+html.dark .text-light-secondary {
+  color: #AACBB5 !important;
+}
+
+html.dark .text-light-error {
+  color: #FFB4AB !important;
+}
+
+html.dark .bg-light-error\/15 {
+  background-color: rgba(255, 180, 171, 0.16) !important;
+}
+
+html.dark .border-light-outline-variant {
+  border-color: #353A34 !important;
+}
+
+html.dark .border-light-outline {
+  border-color: #5A6058 !important;
+}
+
+html.dark .divide-light-outline-variant > :not([hidden]) ~ :not([hidden]) {
+  border-color: #353A34 !important;
+}
+
+html.dark .ring-light-surface {
+  --tw-ring-color: #111411 !important;
+}
+
+html.dark .hover\:bg-light-surface-container-low:hover {
+  background-color: #252A25 !important;
+}
+
+html.dark .bg-success-container {
+  background-color: #234210 !important;
+}
+
+html.dark .text-on-success-container {
+  color: #DDF4CA !important;
+}
+
+html.dark .bg-warning-container {
+  background-color: #463100 !important;
+}
+
+html.dark .text-on-warning-container {
+  color: #FFF0C2 !important;
+}
+
+/* Primary CTAs & Admin Sidebar in Dark Mode */
+html.dark aside.bg-forest-charcoal {
+  background-color: #0D110E !important;
+  border-color: #252B25 !important;
+}
+
+html.dark a.bg-forest-charcoal,
+html.dark button.bg-forest-charcoal {
+  background-color: #AACBB5 !important;
+  color: #161E1A !important;
+}
+
+html.dark a.bg-forest-charcoal .text-off-white,
+html.dark button.bg-forest-charcoal .text-off-white {
+  color: #161E1A !important;
+}
+
+html.dark .bg-sage-mint.text-deep-forest,
+html.dark .bg-sage-mint .text-deep-forest {
+  color: #161E1A !important;
+}
+
+/* Inputs, Selects & Textareas */
+html.dark input:not([type="checkbox"]):not([type="radio"]),
+html.dark select,
+html.dark textarea {
+  background-color: #1C201C !important;
+  color: #E2E3DE !important;
+  border-color: #3E443D !important;
+}
+
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #8E928C !important;
+}
+
+/* Liquid 3D Elevation in Dark Mode */
+html.dark .liquid-card {
+  box-shadow:
+    0 8px 24px -6px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(170, 203, 181, 0.14);
+}
+
+html.dark .liquid-card:hover {
+  box-shadow:
+    0 14px 30px -8px rgba(0, 0, 0, 0.65),
+    inset 0 1px 0 rgba(170, 203, 181, 0.22);
+}
+
+html.dark .liquid-card::after {
+  background: linear-gradient(
+    115deg,
+    transparent 20%,
+    rgba(170, 203, 181, 0.14) 48%,
+    rgba(170, 203, 181, 0.06) 54%,
+    transparent 76%
+  );
+}
+
+html.dark .liquid-btn-soft {
+  box-shadow:
+    0 2px 10px -2px rgba(0, 0, 0, 0.4),
+    inset 0 1px 0 rgba(170, 203, 181, 0.16);
+}
+
+html.dark .fitvyn-toast {
+  background: #AACBB5;
+  color: #161E1A;
+  border-color: rgba(22, 30, 26, 0.2);
+}
+
+</style>
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased min-h-screen flex" data-stitch-vh="min-h-[1024px]===min-h-screen" style="visibility:hidden;">
+  <!-- Desktop Sidebar -->
+  <aside class="hidden lg:flex w-64 shrink-0 bg-forest-charcoal text-off-white flex-col justify-between p-4 border-r border-deep-forest">
+    <div class="flex flex-col gap-5">
+      <div class="flex items-center justify-between px-2">
+        <div class="flex items-center gap-2.5">
+          <span class="w-8 h-8 rounded-lg bg-sage-mint text-deep-forest font-headline text-title-md flex items-center justify-center">V</span>
+          <span class="font-headline text-title-md text-off-white">VEYLQON Admin</span>
+        </div>
+        <a href="#" aria-label="Switch service" class="w-8 h-8 rounded-full hover:bg-off-white/10 flex items-center justify-center text-sage-mint" data-fv-href="../admin-service-selector/AdminServiceSelector.html">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">swap_horiz</span>
+        </a>
+      </div>
+
+      <div class="px-3 py-2.5 rounded-xl bg-off-white/10 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="material-symbols-outlined text-[18px] text-sage-mint" aria-hidden="true">directions_run</span>
+          <span class="font-title text-title-md text-off-white">Fitvyn</span>
+        </div>
+        <span class="px-2 py-0.5 rounded-full bg-sage-mint text-deep-forest font-label text-label-sm">Prod</span>
+      </div>
+
+      <nav aria-label="Admin sections" class="flex flex-col gap-1">
+        <a href="#" aria-current="page" class="px-3 h-10 rounded-xl bg-sage-mint text-deep-forest font-label text-label-md flex items-center gap-2.5" data-fv-href="../admin-overview/AdminOverview.html">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">dashboard</span>Overview
+        </a>
+        <a href="#" class="px-3 h-10 rounded-xl text-off-white/90 hover:bg-off-white/10 font-label text-label-md flex items-center gap-2.5" data-fv-href="../admin-membership-revenue/AdminMembershipRevenue.html">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">payments</span>Memberships &amp; Revenue
+        </a>
+        <a href="#" class="px-3 h-10 rounded-xl text-off-white/90 hover:bg-off-white/10 font-label text-label-md flex items-center gap-2.5" data-fv-href="../admin-plan-management/AdminPlanManagement.html">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">sell</span>Plans
+        </a>
+        <a href="#" class="px-3 h-10 rounded-xl text-off-white/90 hover:bg-off-white/10 font-label text-label-md flex items-center gap-2.5" data-fv-href="../admin-coupons-list/AdminCouponsList.html">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">confirmation_number</span>Coupons
+        </a>
+        <a href="#" class="px-3 h-10 rounded-xl text-off-white/90 hover:bg-off-white/10 font-label text-label-md flex items-center gap-2.5" data-fv-href="../admin-training-catalogue/AdminTrainingCatalogue.html">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">fitness_center</span>Training Content
+        </a>
+        <a href="#" class="px-3 h-10 rounded-xl text-off-white/90 hover:bg-off-white/10 font-label text-label-md flex items-center gap-2.5" data-fv-href="../admin-challenge-management/AdminChallengeManagement.html">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">emoji_events</span>Challenges
+        </a>
+        <a href="#" class="px-3 h-10 rounded-xl text-off-white/90 hover:bg-off-white/10 font-label text-label-md flex items-center gap-2.5" data-fv-href="../admin-content-moderation/AdminContentModeration.html">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">shield</span>Moderation
+        </a>
+        <a href="#" class="px-3 h-10 rounded-xl text-off-white/90 hover:bg-off-white/10 font-label text-label-md flex items-center gap-2.5" data-fv-href="../admin-service-health/AdminServiceHealth.html">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">monitor_heart</span>System Health
+        </a>
+        <a href="#" class="px-3 h-10 rounded-xl text-off-white/90 hover:bg-off-white/10 font-label text-label-md flex items-center gap-2.5" data-fv-href="../admin-audit-history/AdminAuditHistory.html">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">history</span>Audit
+        </a>
+        <a href="#" class="px-3 h-10 rounded-xl text-off-white/90 hover:bg-off-white/10 font-label text-label-md flex items-center gap-2.5" data-fv-href="../admin-roles-permissions/AdminRolesPermissions.html">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">admin_panel_settings</span>Access &amp; Roles
+        </a>
+      </nav>
+    </div>
+
+    <div class="pt-4 border-t border-off-white/15 flex items-center justify-between px-2">
+      <div>
+        <span class="font-label text-label-md text-off-white block">A. Verma</span>
+        <span class="font-label text-label-sm text-sage-mint">Service Admin · MFA</span>
+      </div>
+      <a href="#" aria-label="Lock session" class="w-9 h-9 rounded-full hover:bg-off-white/10 flex items-center justify-center text-sage-mint" data-fv-href="../admin-login-mfa/AdminLoginMfa.html">
+        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">logout</span>
+      </a>
+    </div>
+  </aside>
+
+  <!-- Main Workspace -->
+  <div class="flex-1 flex flex-col min-w-0">
+    <header class="sticky top-0 z-30 bg-light-surface border-b border-light-outline-variant px-6 py-3 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <a href="#" class="lg:hidden inline-flex items-center justify-center w-10 h-10 rounded-full hover:bg-light-surface-container-low" aria-label="Service selector" data-fv-href="../admin-service-selector/AdminServiceSelector.html">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">apps</span>
+        </a>
+        <h1 class="font-headline text-headline-sm text-light-on-surface">Fitvyn Overview</h1>
+        <span class="hidden sm:inline-flex px-2.5 py-0.5 rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm">Aggregated Only</span>
+      </div>
+
+      <div class="flex items-center gap-2.5">
+        <div class="hidden md:flex items-center gap-1 p-1 rounded-full bg-light-surface-container border border-light-outline-variant">
+          <button type="button" class="px-3 h-8 rounded-full font-label text-label-sm text-light-on-surface" data-fv-original-click="showToast('Range: Today')" data-fv-onclick="showToast('Range: Today')">Today</button>
+          <button type="button" class="px-3 h-8 rounded-full font-label text-label-sm text-light-on-surface" data-fv-original-click="showToast('Range: 7 days')" data-fv-onclick="showToast('Range: 7 days')">7d</button>
+          <button type="button" class="px-3 h-8 rounded-full bg-forest-charcoal text-off-white font-label text-label-sm" data-fv-original-click="showToast('Range: 30 days')" data-fv-onclick="showToast('Range: 30 days')">30d</button>
+          <button type="button" class="px-3 h-8 rounded-full font-label text-label-sm text-light-on-surface" data-fv-original-click="showToast('Range: 90 days')" data-fv-onclick="showToast('Range: 90 days')">90d</button>
+        </div>
+        <a href="#" class="px-3 h-9 rounded-full bg-success-container text-on-success-container font-label text-label-sm inline-flex items-center gap-1.5" data-fv-href="../admin-service-health/AdminServiceHealth.html">
+          <span class="w-2 h-2 rounded-full bg-on-success-container"></span>
+          Healthy
+        </a>
+        <button id="fitvyn-admin-theme-toggle" data-theme-toggle="" type="button" aria-pressed="false" aria-label="Switch to dark mode" class="liquid-theme-btn px-3.5 h-9 rounded-full font-label text-label-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary" data-fv-original-click="toggleFitvynTheme(this, event)" data-fv-onclick="toggleFitvynTheme(this, event)">
+          <span class="material-symbols-outlined liquid-theme-icon text-[18px]" aria-hidden="true">dark_mode</span>
+          <span data-theme-label="">Dark</span>
+        </button>
+        <button type="button" aria-label="Refresh overview" class="w-10 h-10 rounded-full hover:bg-light-surface-container-low flex items-center justify-center text-light-on-surface" data-fv-original-click="showToast('Aggregates refreshed at 10:08 IST')" data-fv-onclick="showToast('Aggregates refreshed at 10:08 IST')">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">refresh</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="liquid-scene flex-1 p-6 flex flex-col gap-6 pb-24 lg:pb-8">
+      <!-- KPI Grid -->
+      <section class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <a href="#" class="liquid-card p-5 rounded-2xl bg-light-surface-container-lowest border border-light-outline-variant flex flex-col gap-1.5" data-fv-href="../admin-membership-revenue/AdminMembershipRevenue.html">
+          <span class="font-label text-label-sm text-light-on-surface-variant">Active Memberships</span>
+          <span class="font-headline text-headline-md text-light-on-surface tabular-nums">18,420</span>
+          <span class="font-label text-label-sm text-on-success-container">+6.4% vs prior 30d</span>
+        </a>
+        <a href="#" class="liquid-card p-5 rounded-2xl bg-light-surface-container-lowest border border-light-outline-variant flex flex-col gap-1.5" data-fv-href="../admin-membership-revenue/AdminMembershipRevenue.html">
+          <span class="font-label text-label-sm text-light-on-surface-variant">Verified Gross Receipts</span>
+          <span class="font-headline text-headline-md text-light-on-surface tabular-nums">₹18.42L</span>
+          <span class="font-label text-label-sm text-on-success-container">Net settled: ₹17.88L</span>
+        </a>
+        <a href="#" class="liquid-card p-5 rounded-2xl bg-light-surface-container-lowest border border-light-outline-variant flex flex-col gap-1.5" data-fv-href="../admin-coupon-report/AdminCouponReport.html">
+          <span class="font-label text-label-sm text-light-on-surface-variant">Coupon Activations</span>
+          <span class="font-headline text-headline-md text-light-on-surface tabular-nums">486</span>
+          <span class="font-label text-label-sm text-light-on-surface-variant">1,240 newly started</span>
+        </a>
+        <a href="#" class="liquid-card p-5 rounded-2xl bg-light-surface-container-lowest border border-light-outline-variant flex flex-col gap-1.5" data-fv-href="../admin-service-health/AdminServiceHealth.html">
+          <span class="font-label text-label-sm text-light-on-surface-variant">Recording Success</span>
+          <span class="font-headline text-headline-md text-light-on-surface tabular-nums">99.4%</span>
+          <span class="font-label text-label-sm text-light-on-surface-variant">312 expiring in 7d</span>
+        </a>
+      </section>
+
+      <!-- Charts & Public Counts -->
+      <section class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <article class="liquid-card lg:col-span-2 p-6 rounded-2xl bg-light-surface-container-lowest border border-light-outline-variant flex flex-col gap-4">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="font-title text-title-md text-light-on-surface">Verified Revenue &amp; Renewal Trend (INR)</h2>
+              <p class="font-body text-body-sm text-light-on-surface-variant">Last 7 days · Labeled preview aggregate</p>
+            </div>
+            <span class="font-mono text-mono-md text-light-secondary">₹61.4k avg/day</span>
+          </div>
+          <div class="grid grid-cols-7 gap-3 items-end h-44 pt-4">
+            <div class="flex flex-col items-center gap-1.5 h-full justify-end">
+              <div class="w-full max-w-[36px] bg-light-secondary-container rounded-t-xl h-[55%]"></div>
+              <span class="font-label text-label-sm text-light-on-surface-variant">Mon</span>
+            </div>
+            <div class="flex flex-col items-center gap-1.5 h-full justify-end">
+              <div class="w-full max-w-[36px] bg-light-secondary-container rounded-t-xl h-[68%]"></div>
+              <span class="font-label text-label-sm text-light-on-surface-variant">Tue</span>
+            </div>
+            <div class="flex flex-col items-center gap-1.5 h-full justify-end">
+              <div class="w-full max-w-[36px] bg-light-secondary-container rounded-t-xl h-[62%]"></div>
+              <span class="font-label text-label-sm text-light-on-surface-variant">Wed</span>
+            </div>
+            <div class="flex flex-col items-center gap-1.5 h-full justify-end">
+              <div class="w-full max-w-[36px] bg-light-secondary-container rounded-t-xl h-[78%]"></div>
+              <span class="font-label text-label-sm text-light-on-surface-variant">Thu</span>
+            </div>
+            <div class="flex flex-col items-center gap-1.5 h-full justify-end">
+              <div class="w-full max-w-[36px] bg-light-secondary-container rounded-t-xl h-[72%]"></div>
+              <span class="font-label text-label-sm text-light-on-surface-variant">Fri</span>
+            </div>
+            <div class="flex flex-col items-center gap-1.5 h-full justify-end">
+              <div class="w-full max-w-[36px] bg-forest-charcoal rounded-t-xl h-[92%]"></div>
+              <span class="font-label text-label-sm text-light-on-surface">Sat</span>
+            </div>
+            <div class="flex flex-col items-center gap-1.5 h-full justify-end">
+              <div class="w-full max-w-[36px] bg-forest-charcoal rounded-t-xl h-[86%]"></div>
+              <span class="font-label text-label-sm text-light-on-surface">Sun</span>
+            </div>
+          </div>
+        </article>
+
+        <article class="liquid-card p-6 rounded-2xl bg-light-surface-container-lowest border border-light-outline-variant flex flex-col gap-4">
+          <h2 class="font-title text-title-md text-light-on-surface">Public Catalogue &amp; Ops</h2>
+          <div class="flex flex-col gap-3">
+            <a href="#" class="p-3 rounded-xl bg-light-surface-container-low flex items-center justify-between hover:bg-light-surface-container" data-fv-href="../admin-training-catalogue/AdminTrainingCatalogue.html">
+              <span class="font-body text-body-md text-light-on-surface">Published Training Plans</span>
+              <span class="font-mono text-mono-md text-light-on-surface tabular-nums">24</span>
+            </a>
+            <a href="#" class="p-3 rounded-xl bg-light-surface-container-low flex items-center justify-between hover:bg-light-surface-container" data-fv-href="../admin-challenge-management/AdminChallengeManagement.html">
+              <span class="font-body text-body-md text-light-on-surface">Active Public Challenges</span>
+              <span class="font-mono text-mono-md text-light-on-surface tabular-nums">14</span>
+            </a>
+            <a href="#" class="p-3 rounded-xl bg-light-surface-container-low flex items-center justify-between hover:bg-light-surface-container" data-fv-href="../admin-content-moderation/AdminContentModeration.html">
+              <span class="font-body text-body-md text-light-on-surface">Moderation Queue</span>
+              <span class="px-2.5 py-0.5 rounded-full bg-light-error/15 text-light-error font-mono text-mono-md tabular-nums">7</span>
+            </a>
+            <a href="#" class="p-3 rounded-xl bg-light-surface-container-low flex items-center justify-between hover:bg-light-surface-container" data-fv-href="../admin-plan-management/AdminPlanManagement.html">
+              <span class="font-body text-body-md text-light-on-surface">Starter Plan Price</span>
+              <span class="font-mono text-mono-md text-light-on-surface tabular-nums">₹10 / 30d</span>
+            </a>
+          </div>
+        </article>
+      </section>
+    </main>
+
+    <!-- Mobile Bottom Nav -->
+    <nav aria-label="Mobile admin navigation" class="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-light-surface border-t border-light-outline-variant px-2 py-1.5 grid grid-cols-4">
+      <a href="#" aria-current="page" class="flex flex-col items-center justify-center min-h-[48px] text-light-primary" data-fv-href="../admin-overview/AdminOverview.html">
+        <span class="material-symbols-outlined text-[22px]" aria-hidden="true">dashboard</span>
+        <span class="font-label text-label-sm">Overview</span>
+      </a>
+      <a href="#" class="flex flex-col items-center justify-center min-h-[48px] text-light-on-surface-variant" data-fv-href="../admin-membership-revenue/AdminMembershipRevenue.html">
+        <span class="material-symbols-outlined text-[22px]" aria-hidden="true">payments</span>
+        <span class="font-label text-label-sm">Members</span>
+      </a>
+      <a href="#" class="flex flex-col items-center justify-center min-h-[48px] text-light-on-surface-variant" data-fv-href="../admin-training-catalogue/AdminTrainingCatalogue.html">
+        <span class="material-symbols-outlined text-[22px]" aria-hidden="true">fitness_center</span>
+        <span class="font-label text-label-sm">Content</span>
+      </a>
+      <a href="#" class="flex flex-col items-center justify-center min-h-[48px] text-light-on-surface-variant" data-fv-href="../admin-roles-permissions/AdminRolesPermissions.html">
+        <span class="material-symbols-outlined text-[22px]" aria-hidden="true">menu</span>
+        <span class="font-label text-label-sm">More</span>
+      </a>
+    </nav>
+  </div>
+
+  <div id="fitvyn-toast" class="fitvyn-toast" role="status" aria-live="polite"></div>
+
+
+
+
+<script src="/fitvyn-admin/runtime.js"></script><script src="/fitvyn-admin/admin.js"></script></body></html>

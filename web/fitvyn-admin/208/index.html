@@ -1,0 +1,664 @@
+<!DOCTYPE html><html lang="en"><head><link rel="stylesheet" href="/fitvyn-admin/stitch.css"><meta name="fitvyn-screen" content="208">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>admin 08. Create / Edit Coupon — VEYLQON Admin</title>
+
+
+
+
+
+
+  <style>/* Fitvyn Liquid 3D Motion & Tactile Interaction System */
+:root {
+  --liquid-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --liquid-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* 3D Perspective Container */
+.liquid-scene {
+  perspective: 1000px;
+}
+
+/* Liquid 3D Hero Card (Dark Forest / Sage) */
+.liquid-hero {
+  position: relative;
+  overflow: hidden;
+  transform-style: preserve-3d;
+  box-shadow:
+    0 14px 30px -10px rgba(22, 30, 26, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  transition: transform 360ms var(--liquid-ease), box-shadow 360ms var(--liquid-ease);
+}
+
+.liquid-hero::before,
+.liquid-hero::after {
+  content: "";
+  position: absolute;
+  border-radius: 9999px;
+  pointer-events: none;
+  filter: blur(22px);
+  z-index: 0;
+}
+
+.liquid-hero::before {
+  width: 180px;
+  height: 180px;
+  top: -64px;
+  right: -42px;
+  background: radial-gradient(circle, rgba(170, 203, 181, 0.34) 0%, rgba(170, 203, 181, 0) 72%);
+  animation: liquidMorphA 9s ease-in-out infinite alternate;
+}
+
+.liquid-hero::after {
+  width: 150px;
+  height: 150px;
+  bottom: -56px;
+  left: -36px;
+  background: radial-gradient(circle, rgba(78, 141, 38, 0.28) 0%, rgba(78, 141, 38, 0) 72%);
+  animation: liquidMorphB 11s ease-in-out infinite alternate;
+}
+
+.liquid-hero > * {
+  position: relative;
+  z-index: 1;
+}
+
+.liquid-hero:hover {
+  transform: translateY(-2px) rotateX(1.2deg);
+  box-shadow:
+    0 18px 36px -12px rgba(22, 30, 26, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+/* Liquid 3D Surface Card */
+.liquid-card {
+  position: relative;
+  overflow: hidden;
+  transform-style: preserve-3d;
+  box-shadow:
+    0 6px 18px -6px rgba(22, 30, 26, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  transition: transform 300ms var(--liquid-ease), box-shadow 300ms var(--liquid-ease), border-color 220ms ease;
+}
+
+.liquid-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.42) 48%,
+    rgba(170, 203, 181, 0.16) 54%,
+    transparent 76%
+  );
+  transform: translateX(-120%);
+  transition: transform 650ms var(--liquid-ease);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.liquid-card:hover {
+  transform: translateY(-2px) perspective(900px) rotateX(1deg);
+  box-shadow:
+    0 12px 24px -8px rgba(22, 30, 26, 0.13),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+.liquid-card:hover::after {
+  transform: translateX(120%);
+}
+
+.liquid-card:active {
+  transform: translateY(1px) scale(0.986);
+}
+
+/* 3D Floating Figure */
+.liquid-float-3d {
+  animation: liquidFloat3d 5.5s ease-in-out infinite;
+  transform-style: preserve-3d;
+  box-shadow: 0 10px 22px -8px rgba(22, 30, 26, 0.18);
+}
+
+/* Tactile 3D Buttons & Interactive Pills */
+.liquid-btn,
+button,
+[role="tab"] {
+  position: relative;
+  overflow: hidden;
+  transition:
+    transform 220ms var(--liquid-spring),
+    box-shadow 220ms var(--liquid-ease),
+    background-color 180ms ease,
+    color 180ms ease,
+    border-color 180ms ease;
+}
+
+.liquid-btn-primary {
+  box-shadow:
+    0 6px 16px -4px rgba(11, 19, 12, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.liquid-btn-primary:hover {
+  transform: translateY(-1.5px);
+  box-shadow:
+    0 10px 22px -5px rgba(11, 19, 12, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+.liquid-btn-primary:active,
+button:active,
+[role="tab"]:active {
+  transform: translateY(1.5px) scale(0.962) !important;
+}
+
+.liquid-btn-soft {
+  box-shadow:
+    0 2px 8px -2px rgba(22, 30, 26, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+
+.liquid-btn-soft:hover {
+  transform: translateY(-1px);
+  box-shadow:
+    0 5px 14px -4px rgba(22, 30, 26, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+/* Liquid Click Ripple */
+.liquid-ripple {
+  position: absolute;
+  border-radius: 9999px;
+  transform: scale(0);
+  pointer-events: none;
+  background: radial-gradient(circle, rgba(170, 203, 181, 0.55) 0%, rgba(170, 203, 181, 0.12) 60%, transparent 100%);
+  animation: liquidRippleOut 560ms var(--liquid-ease) forwards;
+  z-index: 2;
+}
+
+.liquid-ripple-light {
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.48) 0%, rgba(255, 255, 255, 0.12) 60%, transparent 100%);
+}
+
+/* Liquid Progress & Chart Bars */
+.liquid-progress-fill {
+  transform-origin: left center;
+  animation: liquidFillX 720ms var(--liquid-ease) both;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.liquid-bar-rise {
+  transform-origin: bottom center;
+  animation: liquidBarUp 560ms var(--liquid-spring) both;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+/* Subtle Staggered Entrance (keeps opacity: 1 at rest) */
+.liquid-enter {
+  animation: liquidEnter3d 480ms var(--liquid-ease) both;
+}
+
+/* Real-feel Interactive Toast */
+.fitvyn-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 92px;
+  transform: translateX(-50%) translateY(16px) scale(0.94);
+  z-index: 60;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-radius: 9999px;
+  background: #161E1A;
+  color: #F5F6F1;
+  font-family: "Commissioner", sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  box-shadow: 0 12px 28px -6px rgba(11, 19, 12, 0.36), inset 0 1px 0 rgba(170, 203, 181, 0.25);
+  border: 1px solid rgba(170, 203, 181, 0.28);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 220ms ease, transform 280ms var(--liquid-spring);
+  white-space: nowrap;
+}
+
+.fitvyn-toast.is-visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0) scale(1);
+}
+
+@keyframes liquidMorphA {
+  0% { transform: translate(0, 0) scale(1) rotate(0deg); }
+  50% { transform: translate(-18px, 14px) scale(1.12) rotate(12deg); }
+  100% { transform: translate(8px, -10px) scale(0.95) rotate(-8deg); }
+}
+
+@keyframes liquidMorphB {
+  0% { transform: translate(0, 0) scale(1) rotate(0deg); }
+  50% { transform: translate(16px, -12px) scale(1.15) rotate(-10deg); }
+  100% { transform: translate(-10px, 8px) scale(0.92) rotate(10deg); }
+}
+
+@keyframes liquidFloat3d {
+  0%, 100% { transform: translateY(0px) rotateY(0deg) rotateX(0deg); }
+  50% { transform: translateY(-4px) rotateY(4deg) rotateX(2deg); }
+}
+
+@keyframes liquidRippleOut {
+  to {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
+
+@keyframes liquidFillX {
+  0% { transform: scaleX(0.12); }
+  100% { transform: scaleX(1); }
+}
+
+@keyframes liquidBarUp {
+  0% { transform: scaleY(0.12); }
+  100% { transform: scaleY(1); }
+}
+
+@keyframes liquidEnter3d {
+  0% {
+    transform: translateY(10px) scale(0.985);
+  }
+  100% {
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .liquid-hero::before,
+  .liquid-hero::after,
+  .liquid-float-3d,
+  .liquid-progress-fill,
+  .liquid-bar-rise,
+  .liquid-enter {
+    animation: none !important;
+  }
+  .liquid-card,
+  .liquid-hero,
+  .liquid-btn,
+  button,
+  [role="tab"] {
+    transition: none !important;
+  }
+}
+
+/* =========================================================
+   Fitvyn Real-Feel Liquid Dark Mode Button & Full-Screen Wave
+   ========================================================= */
+.liquid-theme-btn {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: linear-gradient(145deg, #FFFFFF 0%, #E7EBE6 100%);
+  color: #161E1A;
+  border: 1px solid #C4C7C1;
+  box-shadow:
+    0 6px 16px -4px rgba(22, 30, 26, 0.16),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -2px 4px rgba(22, 30, 26, 0.06);
+  transition:
+    transform 260ms var(--liquid-spring),
+    box-shadow 260ms var(--liquid-ease),
+    background 260ms ease,
+    color 220ms ease,
+    border-color 220ms ease;
+}
+
+.liquid-theme-btn::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 30% 20%, rgba(170, 203, 181, 0.45), transparent 65%);
+  opacity: 0.7;
+  pointer-events: none;
+  transition: opacity 260ms ease;
+}
+
+.liquid-theme-btn:hover {
+  transform: translateY(-1.5px) scale(1.03);
+  box-shadow:
+    0 10px 22px -5px rgba(22, 30, 26, 0.22),
+    inset 0 1.5px 0 rgba(255, 255, 255, 1);
+}
+
+.liquid-theme-btn:active {
+  transform: translateY(1.5px) scale(0.93) !important;
+}
+
+.liquid-theme-btn .liquid-theme-icon {
+  transition: transform 480ms var(--liquid-spring);
+}
+
+html.dark .liquid-theme-btn {
+  background: linear-gradient(145deg, #252E27 0%, #161E1A 100%) !important;
+  color: #AACBB5 !important;
+  border-color: rgba(170, 203, 181, 0.35) !important;
+  box-shadow:
+    0 6px 18px -4px rgba(0, 0, 0, 0.55),
+    0 0 14px -4px rgba(170, 203, 181, 0.25),
+    inset 0 1.5px 0 rgba(170, 203, 181, 0.26) !important;
+}
+
+html.dark .liquid-theme-btn .liquid-theme-icon {
+  transform: rotate(360deg);
+}
+
+/* Full-screen Liquid Radial Wave */
+.fitvyn-theme-wave {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  pointer-events: none;
+  clip-path: circle(0px at var(--wave-x, 50%) var(--wave-y, 50%));
+  transition:
+    clip-path 600ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 260ms ease;
+  will-change: clip-path, opacity;
+}
+
+.fitvyn-theme-wave.to-dark {
+  background: radial-gradient(circle at var(--wave-x, 50%) var(--wave-y, 50%),
+    #111411 0%,
+    #161E1A 78%,
+    rgba(170, 203, 181, 0.55) 96%,
+    transparent 100%);
+}
+
+.fitvyn-theme-wave.to-light {
+  background: radial-gradient(circle at var(--wave-x, 50%) var(--wave-y, 50%),
+    #F9FAF5 0%,
+    #EDEEE9 78%,
+    rgba(170, 203, 181, 0.6) 96%,
+    transparent 100%);
+}
+
+.fitvyn-theme-wave.is-expanding {
+  clip-path: circle(170vmax at var(--wave-x, 50%) var(--wave-y, 50%));
+}
+
+.fitvyn-theme-wave.is-fading {
+  opacity: 0;
+}
+
+/* Smooth theme color transitions across all elements */
+html.theme-transitioning *,
+html.theme-transitioning *::before,
+html.theme-transitioning *::after {
+  transition-property: background-color, color, border-color, box-shadow, fill, stroke !important;
+  transition-duration: 380ms !important;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+/* =========================================================
+   Project-Wide Dark Mode Overrides (All 136+ Screens)
+   ========================================================= */
+html.dark,
+html.dark body {
+  background-color: #111411 !important;
+  color: #E2E3DE !important;
+  color-scheme: dark;
+}
+
+html.dark .bg-light-surface,
+html.dark .bg-light-background,
+html.dark .bg-light-surface-bright,
+html.dark .bg-off-white {
+  background-color: #111411 !important;
+}
+
+html.dark .bg-light-surface-container-lowest,
+html.dark .bg-white {
+  background-color: #181B18 !important;
+}
+
+html.dark .bg-light-surface-container-low {
+  background-color: #1C201C !important;
+}
+
+html.dark .bg-light-surface-container {
+  background-color: #212521 !important;
+}
+
+html.dark .bg-light-surface-container-high {
+  background-color: #282C28 !important;
+}
+
+html.dark .bg-light-surface-container-highest {
+  background-color: #323632 !important;
+}
+
+html.dark .bg-light-secondary-container {
+  background-color: #2A4536 !important;
+}
+
+html.dark .text-light-on-secondary-container {
+  color: #C9EBD4 !important;
+}
+
+html.dark .text-light-on-surface,
+html.dark .text-light-on-background,
+html.dark .text-light-primary,
+html.dark .text-forest-charcoal,
+html.dark .text-deep-forest {
+  color: #E2E3DE !important;
+}
+
+html.dark .text-light-on-surface-variant {
+  color: #BFC4BE !important;
+}
+
+html.dark .text-light-secondary {
+  color: #AACBB5 !important;
+}
+
+html.dark .text-light-error {
+  color: #FFB4AB !important;
+}
+
+html.dark .bg-light-error\/15 {
+  background-color: rgba(255, 180, 171, 0.16) !important;
+}
+
+html.dark .border-light-outline-variant {
+  border-color: #353A34 !important;
+}
+
+html.dark .border-light-outline {
+  border-color: #5A6058 !important;
+}
+
+html.dark .divide-light-outline-variant > :not([hidden]) ~ :not([hidden]) {
+  border-color: #353A34 !important;
+}
+
+html.dark .ring-light-surface {
+  --tw-ring-color: #111411 !important;
+}
+
+html.dark .hover\:bg-light-surface-container-low:hover {
+  background-color: #252A25 !important;
+}
+
+html.dark .bg-success-container {
+  background-color: #234210 !important;
+}
+
+html.dark .text-on-success-container {
+  color: #DDF4CA !important;
+}
+
+html.dark .bg-warning-container {
+  background-color: #463100 !important;
+}
+
+html.dark .text-on-warning-container {
+  color: #FFF0C2 !important;
+}
+
+/* Primary CTAs & Admin Sidebar in Dark Mode */
+html.dark aside.bg-forest-charcoal {
+  background-color: #0D110E !important;
+  border-color: #252B25 !important;
+}
+
+html.dark a.bg-forest-charcoal,
+html.dark button.bg-forest-charcoal {
+  background-color: #AACBB5 !important;
+  color: #161E1A !important;
+}
+
+html.dark a.bg-forest-charcoal .text-off-white,
+html.dark button.bg-forest-charcoal .text-off-white {
+  color: #161E1A !important;
+}
+
+html.dark .bg-sage-mint.text-deep-forest,
+html.dark .bg-sage-mint .text-deep-forest {
+  color: #161E1A !important;
+}
+
+/* Inputs, Selects & Textareas */
+html.dark input:not([type="checkbox"]):not([type="radio"]),
+html.dark select,
+html.dark textarea {
+  background-color: #1C201C !important;
+  color: #E2E3DE !important;
+  border-color: #3E443D !important;
+}
+
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #8E928C !important;
+}
+
+/* Liquid 3D Elevation in Dark Mode */
+html.dark .liquid-card {
+  box-shadow:
+    0 8px 24px -6px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(170, 203, 181, 0.14);
+}
+
+html.dark .liquid-card:hover {
+  box-shadow:
+    0 14px 30px -8px rgba(0, 0, 0, 0.65),
+    inset 0 1px 0 rgba(170, 203, 181, 0.22);
+}
+
+html.dark .liquid-card::after {
+  background: linear-gradient(
+    115deg,
+    transparent 20%,
+    rgba(170, 203, 181, 0.14) 48%,
+    rgba(170, 203, 181, 0.06) 54%,
+    transparent 76%
+  );
+}
+
+html.dark .liquid-btn-soft {
+  box-shadow:
+    0 2px 10px -2px rgba(0, 0, 0, 0.4),
+    inset 0 1px 0 rgba(170, 203, 181, 0.16);
+}
+
+html.dark .fitvyn-toast {
+  background: #AACBB5;
+  color: #161E1A;
+  border-color: rgba(22, 30, 26, 0.2);
+}
+
+</style>
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased min-h-screen flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen" style="visibility:hidden;">
+  <header class="sticky top-0 z-30 bg-light-surface border-b border-light-outline-variant px-6 py-3 flex items-center justify-between gap-4">
+    <div class="flex items-center gap-3">
+      <a href="#" aria-label="Back to Coupons" class="inline-flex items-center justify-center w-10 h-10 rounded-full hover:bg-light-surface-container-low" data-fv-href="../admin-coupons-list/AdminCouponsList.html">
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>
+      </a>
+      <h1 class="font-headline text-headline-sm text-light-on-surface">Create / Edit Coupon</h1>
+    </div>
+    <button type="button" class="liquid-btn-primary px-5 h-10 rounded-full bg-forest-charcoal text-off-white font-label text-label-md" data-fv-original-click="showToast('Coupon created &amp; logged to audit')" data-fv-onclick="showToast('Coupon created &amp; logged to audit')">Activate Coupon</button>
+  </header>
+
+  <main class="liquid-scene flex-1 max-w-[1060px] w-full mx-auto p-6 grid grid-cols-1 lg:grid-cols-3 gap-6 pb-8">
+    <form class="lg:col-span-2 liquid-card p-6 rounded-2xl bg-light-surface-container-lowest border border-light-outline-variant flex flex-col gap-4" data-fv-onsubmit="event.preventDefault(); showToast('Coupon saved');">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <label class="flex flex-col gap-1.5">
+          <span class="font-label text-label-md text-light-on-surface">Coupon Code</span>
+          <div class="flex gap-2">
+            <input type="text" value="TRAIL25" class="flex-1 h-12 px-4 rounded-xl bg-light-surface-container-low border border-light-outline-variant font-mono text-mono-md text-light-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+            <button type="button" class="px-3.5 h-12 rounded-xl bg-light-surface-container border border-light-outline-variant font-label text-label-sm text-light-on-surface" data-fv-original-click="showToast('Random code generated')" data-fv-onclick="showToast('Random code generated')">Generate</button>
+          </div>
+        </label>
+        <label class="flex flex-col gap-1.5">
+          <span class="font-label text-label-md text-light-on-surface">Discount Type</span>
+          <select class="h-12 px-3 rounded-xl bg-light-surface-container-low border border-light-outline-variant font-body text-body-md text-light-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+            <option selected="">Percent (%)</option>
+            <option>Fixed INR (₹)</option>
+            <option>Free Activation (100%)</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <label class="flex flex-col gap-1.5">
+          <span class="font-label text-label-md text-light-on-surface">Value</span>
+          <input type="number" value="25" class="h-12 px-4 rounded-xl bg-light-surface-container-low border border-light-outline-variant font-mono text-mono-md text-light-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+        </label>
+        <label class="flex flex-col gap-1.5">
+          <span class="font-label text-label-md text-light-on-surface">Max Total Uses</span>
+          <input type="number" value="500" class="h-12 px-4 rounded-xl bg-light-surface-container-low border border-light-outline-variant font-mono text-mono-md text-light-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+        </label>
+        <label class="flex flex-col gap-1.5">
+          <span class="font-label text-label-md text-light-on-surface">Per-Account Limit</span>
+          <input type="number" value="1" class="h-12 px-4 rounded-xl bg-light-surface-container-low border border-light-outline-variant font-mono text-mono-md text-light-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+        </label>
+      </div>
+
+      <label class="flex flex-col gap-1.5">
+        <span class="font-label text-label-md text-light-on-surface">Eligibility Scope (No Private User Lookup)</span>
+        <select class="h-12 px-3 rounded-xl bg-light-surface-container-low border border-light-outline-variant font-body text-body-md text-light-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+          <option selected="">All Eligible Fitvyn Accounts</option>
+          <option>New Subscribers Only</option>
+          <option>Preauthorized Partner Segment</option>
+        </select>
+      </label>
+
+      <label class="flex flex-col gap-1.5">
+        <span class="font-label text-label-md text-light-on-surface">Internal Admin Notes</span>
+        <textarea rows="2" class="p-3.5 rounded-xl bg-light-surface-container-low border border-light-outline-variant font-body text-body-md text-light-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">Q1 Bengaluru Trail Challenge promo campaign.</textarea>
+      </label>
+    </form>
+
+    <aside class="flex flex-col gap-4">
+      <div class="liquid-hero rounded-2xl bg-forest-charcoal text-off-white p-6 flex flex-col gap-3">
+        <span class="px-3 py-1 rounded-full bg-sage-mint text-deep-forest font-label text-label-sm self-start">Payable Preview</span>
+        <h2 class="font-headline text-headline-md text-off-white font-mono">TRAIL25</h2>
+        <div class="flex items-baseline justify-between pt-2 border-t border-off-white/15">
+          <span class="font-body text-body-sm text-sage-mint">Pro Monthly (₹99)</span>
+          <span class="font-headline text-headline-md text-off-white tabular-nums">₹74.25</span>
+        </div>
+        <p class="font-body text-body-sm text-off-white/80">Disabling later preserves historical redemptions.</p>
+      </div>
+    </aside>
+  </main>
+
+  <div id="fitvyn-toast" class="fitvyn-toast" role="status" aria-live="polite"></div>
+
+
+
+
+<script src="/fitvyn-admin/runtime.js"></script><script src="/fitvyn-admin/admin.js"></script></body></html>

@@ -30,6 +30,7 @@ export async function performance(db,p,uid,visible,access){
  const result={seconds:s.seconds,elapsed,gain:s.gain,maxSpeed:s.maxSpeed,parts,
  elevation:p.owner!==uid?[]:points.filter((x,i)=>Number.isFinite(x.alt)&&i%Math.ceil(points.length/60)===0).map(x=>x.alt),
  points:p.owner===uid?points:undefined};
+ if(a.mapHidden)return result;
  const course=samples(points);
  if(!course.length||a.source!=='GPS'||!s.seconds)return result;
  const rows=(await db.query(`SELECT DISTINCT p.owner,u.name,r.data,h.settings FROM nh_social_posts p JOIN nx2_records r ON r.id=p.activity_id AND r.owner=p.owner JOIN nx2_users u ON u.id=p.owner LEFT JOIN nh_privacy h ON h.owner=p.owner WHERE p.deleted=0 AND r.deleted=0 AND r.kind='nh.activities' AND (p.owner=? OR (p.visibility='Public' AND COALESCE((SELECT ap.visibility FROM nh_athlete_profiles ap WHERE ap.owner=p.owner),'Public')='Public')) AND ${visible}`,[uid,...access(uid)])).rows;
@@ -37,7 +38,7 @@ export async function performance(db,p,uid,visible,access){
  for(const r of rows){
   if(r.owner!==uid&&JSON.parse(r.settings||'{}').gps_visibility!=='Public')continue;
   const b=JSON.parse(r.data);
-  if(b.source!=='GPS'||b.type!==a.type||Math.abs(b.distance-a.distance)>s.distance*.06)continue;
+  if(b.mapHidden||b.source!=='GPS'||b.type!==a.type||Math.abs(b.distance-a.distance)>s.distance*.06)continue;
   const path=routePoints(b.route);
   if(!sameCourse(course,samples(path)))continue;
   const stats=routeStats(path);

@@ -20,6 +20,7 @@ BEGIN
   EXECUTE format('GRANT SELECT,INSERT ON public.fv_admin_audit,public.fv_activations TO %I',target);
   EXECUTE format('GRANT SELECT,UPDATE ON public.fv_plan TO %I',target);
   EXECUTE format('GRANT SELECT,INSERT,UPDATE ON public.fv_coupons,public.fv_memberships TO %I',target);
+  EXECUTE format('GRANT SELECT,INSERT,UPDATE ON public.fv_admin_roles,public.fv_catalogue,public.fv_challenge_publication,public.fv_public_moderation TO %I',target);
   IF has_table_privilege(target,'public.fv_admin_bootstrap','INSERT,UPDATE,DELETE,TRUNCATE')
     OR has_table_privilege(target,'public.fv_admin_audit','UPDATE,DELETE,TRUNCATE')
     OR has_table_privilege(target,'public.fv_activations','UPDATE,DELETE,TRUNCATE')

@@ -1,3 +1,4 @@
+import {fitvynConsumerSchema} from '../products/health/fitvyn-consumer-schema.js';
 import {fitvynSchema} from '../products/health/fitvyn-membership.js';
 import {bookvynSchema} from '../products/store/bookvyn.mjs';
 import {airWorkflowSchema} from '../products/ai/air-workflows.js';
@@ -98,5 +99,6 @@ export async function openDb() {
     for(const sql of bookvynSchema)await query(sql);
     for(const sql of airWorkflowSchema)await query(sql);
     for(const sql of fitvynSchema)await query(sql);
+    for(const sql of fitvynConsumerSchema)await query(sql);
     return { query, close, dialect, transaction };
 }

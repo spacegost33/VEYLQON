@@ -1,0 +1,11 @@
+FITVYN STITCH CORE UI (consumer screens 01–55)
+
+Source: authenticated 136-screen Stitch export supplied by owner. No new visual screens were designed. Core script attaches behaviors to the authentic original DOM, hides examples in live views, and changes text and repeated rows based on authoritative data. All code in core.js is designed for root's shared FV runtime (native bridge API, device operations, navigation, state, theme and readiness).
+
+Verification: 55/55 individual mock DOM loads and five workflow tests passed using jsdom 26.1.0, authentic originals with scripts removed and original onclick inert. Tests exercise login, sport selection, pause, activity save, and offline failure. node --check passed. Tests do not verify Android handset, GPS sensors, providers, backend migration or signed app build.
+
+Provider boundaries: real GPS, permissions, location geocoder and device account supplied through native host; live HR/cadence sensor, contact matching, QR scanner, Google/phone OTP sign-in, advanced map tiles, turn-by-turn, photo uploads, wearable integrations and FIT binary import are not configured and are disabled/not represented as working. GPX/TCX supported only as private unverified metadata per current backend. Routes display outline from verified points, not fake geographic map. Indoor activity is manual entry. No claim of physical notification or GPU validation.
+
+Treat core.js as consumer UI wiring; backend and native host are independently produced and full package must be tested after merge. Don't push or deploy this component independently.
+
+Final revision: only the exact authoritative DM access-denial response enables sending a message request. Other thread-load errors do not enable the request path. Theme action retained under runtime fallback handling. Final 55+5 mock test rerun passed.

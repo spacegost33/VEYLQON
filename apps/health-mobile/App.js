@@ -1,274 +1,451 @@
-import {FitvynSectionBoundary} from './src/startup-guard';
-import {lazySettingsDatabase} from './src/startup-model.mjs';
-import FitvynActivityCelebration from './src/FitvynActivityCelebration';
-import {completionReceipt,syncConfirmed} from './src/fitvyn-completion-model.mjs';
-import PasswordInput from './src/password-input';
-import {ReferenceHeader,HomeOverview,YouExperience,MembershipScreen,TrainingPlans} from './src/fitvyn-reference';
-import {membershipActive,sportTitle} from './src/fitvyn-reference-model.mjs';
-import FitvynAdminWorkspace,{useFitvynAdminAccess} from './src/FitvynAdminWorkspace';
-import MineralToday from './src/mineral-today';
-import {mineralPaint,mineralObject} from './src/theme.mjs';
-import {openAIR} from '../shared/air-client';
-import {healthAirReviewSpec} from './src/air-health-review.mjs';
-import {controlAirWorkout} from './src/health-air-control.mjs';
-import {airSports} from './src/health-air-activity.mjs';
-import CoachExperience from './src/coach-experience';
-import {Counter,chromeCard,notifyChromeScroll} from './src/chrome';
-import {ElasticScroll,ThemeReveal} from './src/micro-motion';
-import {Dock,Bubble,LiquidProgress} from './src/motion';import {BackHandler} from 'react-native';
-import {Tools,useSharing,pages,LinkCard} from './src/tools';import * as local from './src/local';
-import {NativeModules as ReminderModules} from 'react-native';
-import {Hub,Athlete,Groups} from './src/community';
-import {MapsExperience,WorkoutExperience,WorkoutMap} from './src/maps-workouts';
-import {matchingRoute,locationTitle} from './src/workout-model';
-import SocialHome from './src/social-home';
-import {Ionicons} from '@expo/vector-icons';
-import React,{useEffect,useState,useRef} from 'react';
-import {View,Text,TextInput,Pressable,ScrollView,StyleSheet,Image,Alert,Switch,Linking,AppState,Share,Appearance,StatusBar,Modal} from 'react-native';
+import React,{useEffect,useMemo,useRef,useState} from 'react';
+import {Alert,AppState,Appearance,BackHandler,Linking,PermissionsAndroid,Platform,Share,StatusBar,Text,Pressable,View} from 'react-native';
 import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context';
-import * as Location from 'expo-location';import {useReleases} from './src/releases';
-import * as SQLite from 'expo-sqlite';import * as SecureStore from 'expo-secure-store';import {Pedometer} from 'expo-sensors';
-import {Map,Camera,GeoJSONSource,Layer} from '@maplibre/maplibre-react-native';
-import {request,origin} from './src/api';import {monthSummary,monthFromOffset} from './src/month-analytics';import {activityCsv,activitySummary,activityMetrics} from './src/activity-export';import {streakSummary,monthGrid,weeklyTotals,shiftDate} from './src/consistency-model';import * as rec from './src/recorder';import {day,elapsed,payload as activityPayload} from './src/recorder-model';import {routeStats,routePoints,paceText,durationText} from './src/activity-model';import {inspectRoute,elapsedPace} from './src/route-insights';import {formDefaults,payload} from './src/forms';import {questSummary,questLevel,recoveryContext,trainingRows} from './src/fitness-model';import {wellnessPlan} from './src/health-coach';
-import {palette,resolveMode,setMineralMode} from './src/theme';
-import AuthExperience, {LaunchExperience, onboardingDone, saveOnboarding} from './src/auth-experience';
-const themeDb=lazySettingsDatabase(SQLite,'nova-health-appearance.db','CREATE TABLE IF NOT EXISTS appearance(key TEXT PRIMARY KEY,value TEXT NOT NULL)');
-function readAppearance(){try{return themeDb().getFirstSync('SELECT value FROM appearance WHERE key=?','mode')?.value||'System'}catch{return 'System'}}
-function saveAppearance(mode){if(!['Dark','Light','System'].includes(mode))throw Error('Invalid appearance');themeDb().runSync('INSERT INTO appearance(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value','mode',mode)}
-const C={...palette('dark')};
-function setPalette(mode){setMineralMode(mode);Object.assign(C,palette(mode));S=StyleSheet.create(styleDefinitions());}
+import {WebView} from 'react-native-webview';
+import * as SecureStore from 'expo-secure-store';
+import * as SQLite from 'expo-sqlite';
+import * as Crypto from 'expo-crypto';
+import * as Location from 'expo-location';
+import * as DocumentPicker from 'expo-document-picker';
+import * as FileSystem from 'expo-file-system/legacy';
+import * as ImagePicker from 'expo-image-picker';
+import * as ImageManipulator from 'expo-image-manipulator';
+import {request,origin} from './src/api';
+import * as recorder from './src/recorder';
+import * as local from './src/local';
+import {day,elapsed,payload as activityPayload} from './src/recorder-model';
+import {routeStats,paceText} from './src/activity-model';
+import {completionReceipt} from './src/fitvyn-completion-model.mjs';
+import {healthAirReviewSpec} from './src/air-health-review.mjs';
+import {openAIR} from '../shared/air-client';
+import {apiDetails,healthRecords,healthSchemas,validRecordScope,safeUser,validScreen,initialScreen,jsonScript,setSafeState,safeParams,visibilityValue,bridgeMessage,boundText,htmlWithBootstrap,allowedNavigation} from './src/stitch-host-model.mjs';
+import screens from './src/stitch-generated/screens';
+
 const KEY='nova.health.session.v1';
-import {recoveryChoices,recoveryMessage} from './src/session-recovery';
-const Btn=({title,onPress,secondary=false,disabled=false})=><Bubble accessibilityRole="button" disabled={disabled} onPress={onPress} style={[S.btn,secondary&&S.secondary,disabled&&{opacity:.45}]}><Text style={[S.bt,secondary&&{color:C.text}]}>{title}</Text></Bubble>;
-const Card=({children})=><View style={S.card}>{children}</View>;const H=({children})=><Text style={S.h}>{children}</Text>;const M=({children})=><Text style={S.m}>{children}</Text>;const Field=({label,value,onChange,secure=false,numeric=false,multi=false,visibilityKey})=><View><M>{label}</M><PasswordInput accessibilityLabel={label} visibilityKey={visibilityKey} style={S.input} value={String(value??'')} onChangeText={onChange} secureTextEntry={secure} autoCapitalize="none" keyboardType={numeric?'decimal-pad':'default'} multiline={multi} placeholderTextColor={C.muted}/></View>;
-// Local-first user-specific training goals. Never remove recorded activities when editing a target.
-const goalsDb=lazySettingsDatabase(SQLite,'nova-health-goals.db','CREATE TABLE IF NOT EXISTS goals(owner TEXT NOT NULL, period TEXT NOT NULL, target REAL NOT NULL, PRIMARY KEY(owner,period));');
-function readGoal(owner,period,fallback){try{return goalsDb().getFirstSync('SELECT target FROM goals WHERE owner=? AND period=?',owner,period)?.target??fallback}catch{return fallback}}
-function writeGoal(owner,period,target){if(!owner||!Number.isFinite(target)||target<=0||target>100000)throw Error('Enter a positive distance under 100,000 km');goalsDb().runSync('INSERT INTO goals(owner,period,target) VALUES(?,?,?) ON CONFLICT(owner,period) DO UPDATE SET target=excluded.target',owner,period,target)}
-const navIcons={Maps:'⌖',Groups:'♧',Home:'⌂',Track:'◉',History:'▱',Challenges:'◇',Profile:'◯',Coach:'✧',Quests:'✦',More:'⚙',Statistics:'▥',Goals:'◎',Community:'♡',Achievements:'★'};
-// Offline-first personal challenges; never invent global ranks or other members.
-const challengeDb=lazySettingsDatabase(SQLite,'nova-health-challenges.db','CREATE TABLE IF NOT EXISTS personal_challenges(owner TEXT NOT NULL, id TEXT NOT NULL, title TEXT NOT NULL, target REAL NOT NULL, start TEXT NOT NULL, ends TEXT NOT NULL, PRIMARY KEY(owner,id));');
-function personalChallenges(owner){if(!owner)return [];try{return challengeDb().getAllSync('SELECT * FROM personal_challenges WHERE owner=? ORDER BY ends ASC',owner||'')}catch{return []}}
-function addPersonalChallenge(owner,title,target,start,ends){if(!owner||!title.trim()||!Number.isFinite(target)||target<=0||target>100000||!/^\d{4}-\d{2}-\d{2}$/.test(ends)||ends<start)throw Error('Enter a title, positive km target and valid end date');challengeDb().runSync('INSERT INTO personal_challenges(owner,id,title,target,start,ends) VALUES(?,?,?,?,?,?)',owner,String(Date.now()),title.trim().slice(0,70),target,start,ends)}
-function removePersonalChallenge(owner,id){challengeDb().runSync('DELETE FROM personal_challenges WHERE owner=? AND id=?',owner,id)}
-const milestoneDefs=[['first','First 5K',5],['ten','10K Distance',10],['half','Half Marathon',21.0975],['marathon','Marathon',42.195],['ultra','Ultra 50K',50],['hundred','100K Total',100],['thousand','1,000K Total',1000]];
-function weeklyActivityStreak(activities,today){const days=new Set(activities.filter(a=>a.date&&Number(a.distance)>0).map(a=>a.date));const anchor=new Date(today+'T12:00:00Z');if(!Number.isFinite(anchor.getTime()))return 0;const monday=d=>{const x=new Date(d);x.setUTCDate(x.getUTCDate()-(x.getUTCDay()+6)%7);return x};let week=monday(anchor),count=0;for(let n=0;n<520;n++){let active=false;for(let i=0;i<7;i++){const d=new Date(week);d.setUTCDate(d.getUTCDate()+i);if(days.has(d.toISOString().slice(0,10))){active=true;break}}if(!active)break;count++;week.setUTCDate(week.getUTCDate()-7)}return count}
-const Progress=({value,target})=><LiquidProgress value={value} target={target}/>;
-const Tile=({label,value,sub})=><View style={S.tile}><M>{label}</M><Counter value={value} style={S.tileValue}/>{!!sub&&<M>{sub}</M>}</View>;
-const ScreenHead=({title,subtitle,onBack})=><View style={{gap:5,marginBottom:6}}><View style={S.row}>{!!onBack&&<Pressable onPress={onBack} accessibilityLabel="Back"><Text style={{color:C.lime,fontSize:23}}>‹  </Text></Pressable>}<Text style={S.h}>{title}</Text></View>{!!subtitle&&<M>{subtitle}</M>}</View>;
-const modules=[['nh.workouts','Workouts'],['nh.water','Hydration'],['nh.sleep','Recovery'],['nh.nutrition','Nutrition'],['nh.measurements','Body metrics'],['nh.targets','Wellness targets'],['nh.routines','Workout routines'],['nh.training','Training planner'],['nh.quests','Quests']];
-class MapBoundary extends React.Component{state={failed:false};static getDerivedStateFromError(){return {failed:true}}render(){return this.state.failed?<M>Map rendering failed. GPS recording remains independent.</M>:this.props.children}}
-function RouteMap({points,live=false}){const [position,setPosition]=useState(null),[mapError,ME]=useState(''),[permission,PP]=useState('checking'),[nonce,NN]=useState(0);const alive=useRef(false);const refresh=async(ask=false)=>{try{const p=ask?await Location.requestForegroundPermissionsAsync():await Location.getForegroundPermissionsAsync();if(!alive.current)return;PP(p.granted?'granted':'denied');if(!p.granted)return;if(!await Location.hasServicesEnabledAsync())throw Error('Turn on GPS to see your location.');const cached=await Location.getLastKnownPositionAsync({maxAge:60000,requiredAccuracy:100});if(cached&&alive.current)setPosition([cached.coords.longitude,cached.coords.latitude]);const fix=await Location.getCurrentPositionAsync({accuracy:Location.Accuracy.High});if(alive.current){setPosition([fix.coords.longitude,fix.coords.latitude]);ME('')}}catch(e){if(alive.current)ME(e.message||'Location unavailable')}};
-useEffect(()=>{alive.current=true;let watch,closed=false;const run=async()=>{if(!live)return;try{const p=await Location.getForegroundPermissionsAsync();if(!p.granted){if(!closed)PP('denied');return}refresh();if(closed)return;watch=await Location.watchPositionAsync({accuracy:Location.Accuracy.High,distanceInterval:5,timeInterval:3000},f=>{if(!closed)setPosition([f.coords.longitude,f.coords.latitude])});if(closed)watch.remove()}catch(e){if(!closed)ME(e.message)}};run();const sub=AppState.addEventListener('change',state=>{if(state==='active'&&live)refresh()});return()=>{closed=true;alive.current=false;watch?.remove();sub.remove()}},[live,nonce]);
-const lines=[];for(const p of points){if(p.segment||!lines.length)lines.push([]);lines.at(-1).push([p.lon,p.lat])}const coords=lines.filter(l=>l.length>1);const last=points.at(-1),center=live?(position||(last?[last.lon,last.lat]:null)):(last?[last.lon,last.lat]:null);return <View style={live?S.liveMapSurface:S.routeMapSurface}>{!live&&<H>Route</H>}{!live&&<M>{points.length} recorded GPS points</M>}{live&&permission==='denied'&&<Btn title="Enable current location" onPress={async()=>{try{await Location.requestForegroundPermissionsAsync();NN(n=>n+1)}catch(e){ME(e.message)}}}/>}{mapError?<M>{mapError}</M>:null}{!center?<M>{live?'Waiting for your GPS position…':'No recorded route.'}</M>:<MapBoundary key={nonce}><View style={{height:live?430:300,overflow:'hidden',borderRadius:live?20:12}}><Map style={{flex:1}} mapStyle={'https://tiles.openfreemap.org/styles/'+(C.bg===palette('dark').bg?'dark':'liberty')} onDidFailLoadingMap={()=>ME('Map tiles could not load. Check internet and retry.')}><Camera initialViewState={{center,zoom:15}} center={center} zoom={15}/>{coords.length>0&&<GeoJSONSource id="route" data={{type:'Feature',properties:{},geometry:{type:'MultiLineString',coordinates:coords}}}><Layer id="route-line" source="route" type="line" paint={{'line-color':C.blue,'line-width':5}}/></GeoJSONSource>}{live&&position&&<GeoJSONSource id="position" data={{type:'Feature',properties:{},geometry:{type:'Point',coordinates:position}}}><Layer id="location-dot" source="position" type="circle" paint={{'circle-color':C.lime,'circle-radius':8,'circle-stroke-color':C.bg,'circle-stroke-width':3}}/></GeoJSONSource>}</Map></View></MapBoundary>}{live&&<Btn secondary title="Refresh / center on me" onPress={()=>NN(n=>n+1)}/>}</View>}
-function Health(){const [appearance,AP]=useState(readAppearance);const [systemMode,SM]=useState(Appearance.getColorScheme()||'dark');const [themeEvent,ThemeEvent]=useState(null);
-const mode=resolveMode(appearance,systemMode);
-const [onboardingReady,OBR]=useState(false);
-const [postRequest,POSTID]=useState(null),[homeSection,setHomeSection]=useState('Feed');
-const [homeSearch,HS]=useState(0),[verificationTiming,VT]=useState(null);
-const [onboardingStep,OBS]=useState(0);
-const [profileSection,ProfileSection]=useState('Overview');
-const [airReview,AirReview]=useState(null);const reviewAccount=useRef(null);
-const [mapPage,MAPAGE]=useState('explore'),[mapKey,MAPKEY]=useState(0),[plannedRoute,PLANROUTE]=useState(null),[autoPause,AUTO]=useState(false),[summary,SUMMARY]=useState(false),[followRequests,FOLLOWREQ]=useState([]),[recordProfile,RPROFILE]=useState('Only Me'),[recordAudience,RAUDIENCE]=useState(null),[returnRecord,RETURNREC]=useState(false);
-
-setPalette(mode);
-useEffect(()=>{const sub=Appearance.addChangeListener(({colorScheme})=>SM(colorScheme||'dark'));return()=>sub.remove()},[]);
-const chooseAppearance=(value,e)=>{try{saveAppearance(value);if(resolveMode(value,systemMode)!==mode)ThemeEvent({x:e?.nativeEvent?.pageX||180,y:e?.nativeEvent?.pageY||250,color:palette(resolveMode(value,systemMode)).bg});AP(value)}catch(e){Alert.alert('Appearance could not be saved',e.message)}};
-const rel=useReleases('health');const [goalWeek,GW]=useState('50'),[goalMonth,GM]=useState('200'),[showTrackMap,STM]=useState(false),[user,U]=useState(null),[token,T]=useState(''),[boot,B]=useState(true),[err,E]=useState(''),[busy,Q]=useState(false),[tab,setScreen]=useState('Home'),[rows,R]=useState([]),[schemas,SC]=useState({}),[ready,RD]=useState(false),[draft,D]=useState(null),[sport,SP]=useState('Run'),[now,N]=useState(Date.now()),[edit,ED]=useState(null),[selected,SEL]=useState(null),[steps,ST]=useState(null),[challengeTitle,CT]=useState(''),[challengeTarget,CG]=useState('50'),[challengeEnd,CE]=useState(''),[challengeRefresh,CR]=useState(0),[challengeFilter,CF]=useState('Explore'),[questFilter,QF]=useState('Active'),[statsFilter,SF]=useState('Week'),[communityFilter,CMF]=useState('Feed'),[calendarOffset,CAL]=useState(0),[feedFilter,FF]=useState('Following'),[feedItems,FI]=useState([]),[feedCursor,FC]=useState(null),[feedLoading,FL]=useState(false),[feedError,FE]=useState(''),[postText,PT]=useState(''),[postVisibility,PV]=useState('Public'),[postComposer,PC]=useState(false),[commentsFor,CFOR]=useState(null),[commentItems,CI]=useState([]),[commentText,CTX]=useState(''),[peopleQuery,PQ]=useState(''),[peopleResults,PR]=useState([]),[clubScope,CSCOPE]=useState('discover'),[clubs,CLUBS]=useState([]),[clubSelected,CSELECT]=useState(null),[clubName,CNAME]=useState(''),[clubDescription,CDESC]=useState(''),[clubPrivate,CPRIV]=useState(false),[clubError,CERR]=useState(''),[clubBusy,CBUSY]=useState(false),[clubRequests,CREQS]=useState([]),[clubEvents,CEVENTS]=useState([]),[clubEventTitle,CET]=useState(''),[clubEventStarts,CES]=useState('');const [athleteSearch,ASQ]=useState(''),[athleteMatches,AM]=useState([]),[athleteBio,AB]=useState(''),[athleteCity,AC]=useState(''),[athleteVisibility,AV]=useState('Public'),[athleteShowLevel,AL]=useState(true),[athleteLoaded,ALOAD]=useState(false),[athleteBusy,ABUSY]=useState(false),[athleteError,AERR]=useState('');const [inboxView,IV]=useState('Direct'),[inboxConversations,IC]=useState([]),[inboxNotifications,IN]=useState([]),[inboxPeer,IP]=useState(null),[inboxMessages,IM]=useState([]),[inboxDraft,ID]=useState(''),[inboxError,IE]=useState(''),[inboxLoading,IL]=useState(false);const [calendarItems,CITEMS]=useState([]),[calendarTitle,CTITLE]=useState(''),[calendarStart,CSTART]=useState('07:00'),[calendarEnd,CEND]=useState('08:00'),[calendarSport,CSPORT]=useState('Run'),[calendarDate,CDATE]=useState(new Date().toISOString().slice(0,10)),[calendarError,CALERR]=useState(''),[calendarMonthOffset,CMO]=useState(0),[analyticsMonthOffset,AMO]=useState(0),[analyticsSport,ASP]=useState('All');const [safetyData,SDATA]=useState({sessions:[],contacts:[]}),[safetyMinutes,SMIN]=useState(30),[safetyContactName,SCN]=useState(''),[safetyContactInfo,SCI]=useState(''),[safetyError,SERR]=useState(''),[safetyBusy,SBUSY]=useState(false);const [trackXml,TX]=useState(''),[trackPreview,TPREV]=useState(null),[trackImports,TIMP]=useState([]),[trackError,TERR]=useState(''),[trackBusy,TBUSY]=useState(false);const [healthPrivacy,HP]=useState(null),[privacyError,HPE]=useState(''),[healthDeletion,HD]=useState(null),[deletionPassword,DP]=useState('');const lock=useRef(false),active=useRef(''),sensor=useRef(null);const today=day(user?.timezone);const get=k=>(Array.isArray(rows)?rows:[]).filter(r=>r&&typeof r==='object'&&r.kind===k&&!r.deleted);const activities=get('nh.activities');const daily=activities.filter(r=>r.date===today);const distance=daily.reduce((n,r)=>n+r.distance,0),minutes=daily.reduce((n,r)=>n+r.minutes,0);const weekDistance=activities.filter(a=>a.date>=new Date(Date.now()-6*86400000).toISOString().slice(0,10)&&a.date<=today).reduce((n,a)=>n+a.distance,0);const monthDistance=activities.filter(a=>a.date?.slice(0,7)===today.slice(0,7)).reduce((n,a)=>n+a.distance,0);const totalDistance=activities.reduce((n,a)=>n+a.distance,0);const sportMetrics=activityMetrics(activities);const activeWeeks=weeklyActivityStreak(activities,today);const streak=streakSummary(activities,today);const weeklyTrend=tab==='Consistency'&&user&&onboardingReady&&!boot?weeklyTotals(activities,today,8):[];const challengeItems=challengeRefresh>=0?personalChallenges(user?.id):[];const maxSingle=activities.reduce((n,a)=>Math.max(n,a.distance||0),0);const unlocked=milestoneDefs.filter(([id,title,km])=>(id==='hundred'||id==='thousand'?totalDistance:maxSingle)>=km);const dailyKm={};for(const a of activities)dailyKm[a.date]=(dailyKm[a.date]||0)+Number(a.distance||0);
-useEffect(()=>{if(reviewAccount.current&&reviewAccount.current!==user?.id)AirReview(null);reviewAccount.current=user?.id||null},[user?.id]);
-const [celebration,Celebration]=useState(null),[youInitialTab,YouInitialTab]=useState('Progress'),lastCompletionQuote=useRef(-1);
-const completeActivity=(data,owner,sessionId=null,synced=false)=>{const receipt=completionReceipt(data,{owner,sessionId,synced,lastQuote:lastCompletionQuote.current});lastCompletionQuote.current=receipt.quoteIndex;Celebration(receipt);return receipt};
-const [memberState,MemberState]=useState(null),[planGoal,PlanGoal]=useState(null),[selectedSportLabel,SportLabel]=useState('');
-const memberSeq=useRef(0);
-const membership=memberState&&memberState.token===token?memberState.status:null;
-const refreshMembership=async()=>{if(!token)return null;const seq=++memberSeq.current,t=token;const status=await request('/api/health/membership',t);if(seq===memberSeq.current&&active.current===t)MemberState({token:t,status});return status};
-const {access:adminAccess,refresh:refreshAdminAccess}=useFitvynAdminAccess(token);
-useEffect(()=>{MemberState(null);SportLabel('');Celebration(null);YouInitialTab('Progress');lastCompletionQuote.current=-1;if(token)refreshMembership().catch(()=>{});return()=>{memberSeq.current++}},[token]);
-useEffect(()=>{if(token&&['Membership','TrainingPlans','PlanBuilder','Coach','You','Settings'].includes(tab))refreshMembership().catch(()=>{});if(token&&tab==='Settings')refreshAdminAccess();},[tab,token]);
-const trail=useRef([]),currentTab=useRef('Home'),innerBack=useRef(null);
-const registerBack=React.useCallback(fn=>{innerBack.current=fn;return()=>{if(innerBack.current===fn)innerBack.current=null}},[]);
-const V=React.useCallback(next=>{
- if(next==='Goals')next='Targets';
- if(next===currentTab.current)return;
- trail.current=[...trail.current.slice(-39),currentTab.current];
- currentTab.current=next;setScreen(next);
-},[]);
-useEffect(()=>{trail.current=[];ProfileSection('Overview');setHomeSection('Feed');POSTID(null);HS(0)},[user?.id]);
-useEffect(()=>{
- const sub=BackHandler.addEventListener('hardwareBackPress',()=>{
- if(!user)return false;
- if(edit){ED(null);return true}
- if(selected){SEL(null);return true}
- if(innerBack.current?.())return true;
- const next=trail.current.pop();
- if(!next&&currentTab.current==='Home')return false;
- currentTab.current=next||'Home';setScreen(currentTab.current);return true;
- });
- return ()=>sub.remove();
-},[user,edit,selected]);
-
-const missionXp=Object.values(dailyKm).reduce((n,k)=>n+25+(k>=3?25:0)+(k>=5?25:0),0);
-const earnedXp=missionXp+questLevel(get('nh.questlogs')).xp+unlocked.length*100;const level=Math.max(1,Math.floor(earnedXp/500)+1);const stat=routeStats(draft?.points||[]);const clock=draft?elapsed(draft,now):0;
-useEffect(()=>{if(user?.id){GW(String(readGoal(user.id,'week',50)));GM(String(readGoal(user.id,'month',200)))}},[user?.id]);
-const promptedUpdate=useRef('');
-useEffect(()=>{if(!rel.update||promptedUpdate.current===rel.update.version)return;promptedUpdate.current=rel.update.version;Alert.alert('Fitvyn update available',`Version ${rel.update.version} is available. Install after finishing any active workout.`,[{text:'Later',style:'cancel'},{text:'View update',onPress:()=>V('More')}]);},[rel.update?.version]);
-const sync=async(t)=>{const s=await request('/api/session',t);if(!s.user)throw Error('Session expired; sign out and sign in again');if(active.current!==t)return;U(s.user);if(s.user.emailRequired&&!s.user.emailVerified)return;const [r,sc]=await Promise.all([request('/api/records',t),request('/api/schemas',t)]);if(active.current===t){if(!Array.isArray(r))throw Error('Unexpected activity response; existing local data has been kept.');const health=r.filter(x=>x&&typeof x.kind==='string'&&x.kind.startsWith('nh.'));R(health);local.remember(s.user.id,'history',health.filter(x=>x.kind==='nh.activities'&&!x.deleted).slice(0,200).map(({route,...item})=>item));SC(sc);RD(true)}};
-const loadFeed=async(filter=feedFilter,before=null)=>{if(!token)return;FL(true);FE('');try{const path='/api/health/social/feed?filter='+encodeURIComponent(filter)+(before?'&before='+encodeURIComponent(before):'');const result=await request(path,token);FI(old=>before?[...old,...result.items]:result.items);FC(result.next)}catch(e){FE(e.message||'Feed unavailable')}finally{FL(false)}};
-
-const publishPost=()=>guard(async()=>{await request('/api/health/social/posts',token,'POST',{body:postText,visibility:postVisibility});PT('');PC(false);await loadFeed(feedFilter)});
-const toggleLike=post=>guard(async()=>{await request('/api/health/social/posts/'+post.id+'/like',token,post.liked?'DELETE':'POST');await loadFeed(feedFilter)});
-const openComments=post=>guard(async()=>{const result=await request('/api/health/social/posts/'+post.id+'/comments',token);CFOR(post.id);CI(result.items);CTX('')});
-const sendComment=()=>guard(async()=>{await request('/api/health/social/posts/'+commentsFor+'/comments',token,'POST',{body:commentText});const result=await request('/api/health/social/posts/'+commentsFor+'/comments',token);CI(result.items);CTX('');await loadFeed(feedFilter)});
-const searchPeople=()=>guard(async()=>{const result=await request('/api/health/social/people?q='+encodeURIComponent(peopleQuery.trim()),token);PR(result.items)});
-const loadClubs=async(scope=clubScope)=>{if(!token)return;CBUSY(true);CERR('');try{const data=await request('/api/health/clubs?scope='+scope,token);CLUBS(data.items)}catch(e){CERR(e.message||'Clubs unavailable')}finally{CBUSY(false)}};
-const clubAction=async(path,method='POST',data)=>{CBUSY(true);CERR('');try{await request(path,token,method,data);await loadClubs(clubScope);if(clubSelected){const updated=await request('/api/health/clubs/'+clubSelected.id,token);CSELECT(updated);if(updated.joined){const r=await request('/api/health/clubs/'+updated.id+'/requests',token).catch(()=>({items:[]}));CREQS(r.items)}}}catch(e){CERR(e.message||'Club action failed')}finally{CBUSY(false)}};
-const openClub=async(c)=>{CERR('');CBUSY(true);try{const x=await request('/api/health/clubs/'+c.id,token);CSELECT(x);const ev=await request('/api/health/clubs/'+c.id+'/events',token);CEVENTS(ev.items);if(x.joined){const reqs=await request('/api/health/clubs/'+c.id+'/requests',token).catch(()=>({items:[]}));CREQS(reqs.items)}}catch(e){CERR(e.message||'Club unavailable')}finally{CBUSY(false)}};
-
-const loadHealthPrivacy=async()=>{HPE('');try{const [p,d]=await Promise.all([request('/api/health/privacy',token),request('/api/health/privacy/deletion',token)]);HP(p.settings);HD(d.deletion)}catch(e){HPE(e.message)}};
-const updateHealthPrivacy=async(key,value)=>{HPE('');try{const r=await request('/api/health/privacy',token,'PUT',{[key]:value});HP(r.settings)}catch(e){HPE(e.message)}};
-const requestHealthDeletion=async()=>{HPE('');try{await request('/api/health/privacy/deletion',token,'POST',{confirm:'DELETE VEYLQON HEALTH',password:deletionPassword});DP('');await loadHealthPrivacy();Alert.alert('Deletion requested','Your seven-day deletion request is pending. Final data erasure is not yet automated.')}catch(e){HPE(e.message)}};
-const cancelHealthDeletion=async()=>{HPE('');try{await request('/api/health/privacy/deletion/cancel',token,'POST',{});await loadHealthPrivacy()}catch(e){HPE(e.message)}};
-const loadAthlete=async()=>{if(!token)return;ABUSY(true);AERR('');try{const r=await request('/api/health/athletes/me',token);AB(r.profile.bio||'');AC(r.profile.city||'');AV(r.profile.visibility||'Public');AL(Boolean(r.profile.show_level));ALOAD(true)}catch(e){AERR(e.message)}finally{ABUSY(false)}};
-const saveAthlete=async()=>{ABUSY(true);AERR('');try{await request('/api/health/athletes/me',token,'PUT',{bio:athleteBio,city:athleteCity,visibility:athleteVisibility,show_level:athleteShowLevel});Alert.alert('Saved','Athlete profile updated')}catch(e){AERR(e.message)}finally{ABUSY(false)}};
-const searchAthletes=async()=>{ABUSY(true);AERR('');try{const r=await request('/api/health/athletes/search?q='+encodeURIComponent(athleteSearch.trim()),token);AM(r.items)}catch(e){AERR(e.message)}finally{ABUSY(false)}};
-const loadTrackImports=async()=>{try{TERR('');const data=await request('/api/health/imports',token);TIMP(data.items||[])}catch(e){TERR(e.message)}};
-const previewTrack=async()=>{TBUSY(true);TERR('');TPREV(null);try{const d=await request('/api/health/imports/preview',token,'POST',{xml:trackXml});TPREV(d.preview)}catch(e){TERR(e.message)}finally{TBUSY(false)}};
-const commitTrack=async()=>{TBUSY(true);TERR('');try{const d=await request('/api/health/imports',token,'POST',{xml:trackXml,confirm:true});TX('');TPREV(null);await loadTrackImports();Alert.alert('Track saved',d.duplicate?'This exact file was already imported.':'Private track metadata saved. Not verified or counted as a workout.')}catch(e){TERR(e.message)}finally{TBUSY(false)}};
-const loadSafety=async()=>{if(!token)return;try{SERR('');const result=await request('/api/health/safety',token);SDATA(result)}catch(e){SERR(e.message)}};
-const safetyAction=async(path,method='POST',payload)=>{if(safetyBusy)return;SBUSY(true);SERR('');try{await request(path,token,method,payload);await loadSafety()}catch(e){SERR(e.message)}finally{SBUSY(false)}};
-const loadCalendar=async(offset=calendarMonthOffset)=>{if(!token)return;CALERR('');try{const r=await request('/api/health/calendar?month='+monthFromOffset(today,offset),token);CITEMS(r.items)}catch(e){CALERR(e.message)}};
-const saveCalendar=async(confirmConflict=false)=>{try{await request('/api/health/calendar',token,'POST',{title:calendarTitle,date:calendarDate,start:calendarStart,end:calendarEnd,sport:calendarSport,repeat:'None',confirmConflict});CTITLE('');await loadCalendar()}catch(e){if(/conflict/i.test(e.message)&&!confirmConflict){Alert.alert('Overlapping training','A session already exists at this time. Save anyway?',[{text:'Cancel'},{text:'Save anyway',onPress:()=>saveCalendar(true)}])}else CALERR(e.message)}};
-const loadFollowRequests=async()=>{try{const r=await request('/api/health/social/follow-requests',token);FOLLOWREQ(r.items)}catch(e){IE(e.message)}};
-const loadInbox=async()=>{if(!token)return;IL(true);IE('');try{const [c,n]=await Promise.all([request('/api/health/inbox/conversations',token),request('/api/health/inbox/notifications',token)]);IC(c.items);IN(n.items);await loadFollowRequests()}catch(e){IE(e.message||'Inbox unavailable')}finally{IL(false)}};
-const openInboxThread=async(peer)=>{IP(peer);IE('');try{const r=await request('/api/health/inbox/threads/'+peer,token);IM(r.items)}catch(e){IE(e.message||'Messages unavailable')}};
-const sendInboxMessage=async()=>{if(!inboxPeer||!inboxDraft.trim())return;IL(true);IE('');try{await request('/api/health/inbox/threads/'+inboxPeer,token,'POST',{body:inboxDraft.trim()});ID('');await openInboxThread(inboxPeer);await loadInbox()}catch(e){IE(e.message||'Could not send message')}finally{IL(false)}};
-const guard=async(fn)=>{if(lock.current)return;lock.current=true;Q(true);E('');try{return (await fn())??true}catch(e){E(e.message||String(e));return false}finally{lock.current=false;Q(false)}};
-const recording=useRef(false),positions=useRef({}),scrollRef=useRef(null),restore=useRef(0),[link,setLink]=useState(null);
-useSharing(token,user?.id,tab);recording.current=!!draft?.runningSince;
-React.useLayoutEffect(()=>{restore.current=tab==='Home'?positions.current[homeSection]||0:0},[tab,homeSection]);
-const retry=async()=>{if(!user?.id||!token)return;if(await local.flush(user.id,token)&&active.current===token)await sync(token)};
-useEffect(()=>{
- if(!token||!user?.id||!onboardingReady)return;
- let live=true,t,delay=15000;
- const check=async()=>{try{if(AppState.currentState==='active'&&local.auto(user.id)&&local.pending(user.id).length)await retry()}catch{}finally{if(live){t=setTimeout(check,delay);delay=Math.min(120000,delay*2)}}};
- check();
- const sub=AppState.addEventListener('change',s=>{if(s==='active'&&local.auto(user.id))retry().catch(()=>{})});
- return()=>{live=false;clearTimeout(t);sub.remove()}
-},[token,user?.id,onboardingReady]);
-useEffect(()=>{
- const handle=url=>{const review=healthAirReviewSpec(url);if(review){AirReview(review);return;}if(url==='novahealth://air'){setLink({page:'HealthHome'});return;}const m=/^novahealth:\/\/(calendar|analytics|record|safety|groups|post)(?:\/([0-9a-f-]{36}))?$/i.exec(url||'');if(!m||m[1]==='post'&&!m[2])return;setLink({page:({calendar:'Calendar',analytics:'Analytics',record:'Track',safety:'Safety',groups:'Groups',post:'Home'})[m[1].toLowerCase()],id:m[2]})};
- Linking.getInitialURL().then(handle).catch(()=>{});const sub=Linking.addEventListener('url',e=>handle(e.url));return()=>sub.remove()
-},[]);
-
-useEffect(()=>{(async()=>{const started=Date.now();try{const raw=await SecureStore.getItemAsync(KEY);if(raw){const s=JSON.parse(raw);if(s.origin===origin&&s.token&&s.user){active.current=s.token;T(s.token);U(s.user);const recovered=await rec.recover(s.user.id);if(recovered?.id)recoveredAtLaunch.current=recovered.id;D(recovered);OBR(await onboardingDone(s.user.id));const history=local.read(s.user.id,'history',[]);if(Array.isArray(history))R(history.filter(x=>x&&typeof x==='object'&&x.kind==='nh.activities'));sync(s.token).catch(networkError=>{if(active.current!==s.token)return;if(networkError.status===401){local.clear(s.user.id);active.current='';U(null);T('');R([]);OBR(false);SecureStore.deleteItemAsync(KEY).catch(()=>{});E('Please sign in again.');return}E('Offline: cloud synchronization unavailable. Your local recording draft is preserved.')})}}}catch(e){E(e.message)}finally{await new Promise(resolve=>setTimeout(resolve,Math.max(0,650-(Date.now()-started))));B(false)}})()},[]);
-useEffect(()=>{if(!user?.id)return;const tick=()=>{try{const latest=rec.draft(user.id);D(latest);N(Date.now());if(latest?.runningSince)rec.probe(user.id,latest).catch(()=>{})}catch(e){E(e.message)}};tick();const t=setInterval(()=>{if(recording.current&&AppState.currentState==="active")tick()},1100);const sub=AppState.addEventListener('change',s=>{if(s==='active')tick()});return()=>{clearInterval(t);sub.remove();sensor.current?.remove();sensor.current=null}},[user?.id]);
-
-// Prompt only for a draft recovered at application launch, never for a newly started workout.
-const recoveredPrompt=useRef('');
-const recoveredAtLaunch=useRef('');
-useEffect(()=>{if(boot||!user?.id||!draft?.id||recoveredPrompt.current===draft.id||recoveredAtLaunch.current!==draft.id)return;
-  recoveredPrompt.current=draft.id;recoveredAtLaunch.current='';
-  if(!draft.runningSince)V('Recover');else V('Track');
-
-
-
-
-
-},[boot,user?.id,draft?.id]);
-const logout=()=>guard(async()=>{AirReview(null);local.clear(user.id);ReminderModules.NovaReminder?.connectHeart?.("").catch(()=>{});positions.current={};ReminderModules.NovaReminder?.cancel();await rec.stop(user.id);try{await request('/api/logout',token,'POST',{})}catch(e){if(e.status!==401)console.warn('Remote logout unavailable; local session cleared')}await SecureStore.deleteItemAsync(KEY);active.current='';U(null);T('');R([]);SC({});RD(false);D(null);ED(null);SEL(null);ST(null);RPROFILE('Only Me');RAUDIENCE(null);PLANROUTE(null);SUMMARY(false);FOLLOWREQ([]);V('Home')});
-const start=(requestedSport,requestedLabel)=>guard(async()=>{const target=draft?.type||(typeof requestedSport==='string'?requestedSport:sport);if(!draft){SP(target);SportLabel(requestedLabel||selectedSportLabel);if(plannedRoute?.sport!==target)PLANROUTE(null)}await rec.start(user.id,target,today,{autoPause,route:plannedRoute?.sport===target?plannedRoute:null,sportLabel:requestedLabel||selectedSportLabel});D(rec.draft(user.id));SUMMARY(false)});
-const pause=()=>guard(async()=>{await rec.stop(user.id);D(rec.draft(user.id))});
-const airWorkout=async(action,type='Run')=>{
- if(!airSports.includes(type)||!user?.id||AppState.currentState!=='active')throw Error('Open Health to control this activity.');
- if(lock.current)throw Error('Health is busy. Try again in a moment.');
- lock.current=true;Q(true);E('');
- try{return await controlAirWorkout(action,type,{
-  read:()=>rec.draft(user.id),
-  start:()=>rec.start(user.id,type,today,{autoPause,route:plannedRoute?.sport===type?plannedRoute:null}),
-  stop:()=>rec.stop(user.id),
-  showTrack:()=>{SP(type);SportLabel('');if(plannedRoute?.sport!==type)PLANROUTE(null);SUMMARY(false);ED(null);V('Track');}
- });}
- finally{lock.current=false;Q(false);D(rec.draft(user.id));}
+const onboardingKey=id=>'nova.health.onboarding.v1.'+id;
+const empty=()=>({user:null,token:'',onboarded:false,verification:null});
+const LOCAL='https://fitvyn.local/';
+const privacyData=(p={})=>{
+ const out={visibility:visibilityValue(p.visibility)};
+ if(typeof p.gearId==='string'&&/^[a-f0-9-]{36}$/i.test(p.gearId))out.gearId=p.gearId;
+ if(typeof p.mapHidden==='boolean')out.mapHidden=p.mapHidden;
+ if(Number.isInteger(p.maskStartEndMeters)&&p.maskStartEndMeters>=0&&p.maskStartEndMeters<=5000)out.maskStartEndMeters=p.maskStartEndMeters;
+ return out;
 };
-const openAir=openAIR;
-const airFinish=async(type='Run')=>{
- const d=rec.draft(user.id);if(!airSports.includes(type)||!d||d.type!==type||d.submitted||d.finished)throw Error('There is no unfinished '+type.toLowerCase()+' to review.');
- const ok=await finish();if(!ok||rec.draft(user.id)?.runningSince)throw Error('AIR could not finish this activity. Use Record to review it.');
- V('Track');return type+' stopped. Review and save it on the Record screen.';
-};
-// A deep link is an untrusted request, never direct authorization.
-const confirmAIRReview=async()=>{
- const review=airReview;AirReview(null);
- if(!review||!user?.id||!token||active.current!==token||AppState.currentState!=='active')return;
- try{
-  if(review.phase==='finish')await airFinish(review.sport);
-  else await airWorkout(review.phase,review.sport);
- }catch(e){E(e.message||'Workout review could not be completed.')}
-};
-const finish=()=>guard(async()=>{await rec.stop(user.id);const d=rec.draft(user.id);if(!d)return;if(d.submitted){SUMMARY(true);return}if(!d.title){let area='',match=null;const p=d.points[0],dist=routeStats(d.points).distance;try{match=matchingRoute(d.points,dist,[d.plannedRoute].filter(Boolean),d.type);if(!match&&p){const [own,near]=await Promise.race([Promise.all([request('/api/health/routes',token).catch(()=>({items:[]})),request('/api/health/routes/discover?lat='+p.lat+'&lon='+p.lon+'&sport='+d.type,token).catch(()=>({items:[]}))]),new Promise(resolve=>setTimeout(()=>resolve([{items:[]},{items:[]}]),1200))]);match=matchingRoute(d.points,dist,[...own.items,...near.items],d.type)}}catch{}if(!match&&p){try{const g=await Promise.race([Location.reverseGeocodeAsync({latitude:p.lat,longitude:p.lon}),new Promise(resolve=>setTimeout(()=>resolve([]),1200))]);const loc=g[0];area=loc?.district||loc?.subregion||loc?.city||'';}catch{}}rec.updateDraft(user.id,{title:sportTitle(d.sportLabel,match?.title||locationTitle(area,d.type,new Date(d.points[0]?.time||Date.now()))),notes:d.notes||''});}D(rec.draft(user.id));SUMMARY(true)});
-const save=(title,notes)=>guard(async()=>{await rec.stop(user.id);if(draft?.sportLabel)title=sportTitle(draft.sportLabel,title||draft?.title);let d=rec.draft(user.id);if(!d.submitted){rec.updateDraft(user.id,{title:title||d.title||d.type+' activity',notes});d=rec.draft(user.id);}const body=activityPayload(d),owner=user.id,accountToken=token;local.enqueue(owner,body);rec.remove(owner);D(null);SUMMARY(false);PLANROUTE(null);SportLabel('');SEL(null);V('Queue');if(active.current===accountToken)completeActivity(body.data,owner,body.sessionId,false);retry().catch(e=>E(e.message)).finally(()=>{if(active.current===accountToken){try{const pending=local.pending(owner);Celebration(old=>old?.sessionId===body.sessionId?syncConfirmed(old,pending,owner):old)}catch{}}})});
-const discardWorkout=()=>Alert.alert('Discard activity?','Unsaved GPS data will be removed.',[{text:'Cancel',style:'cancel'},{text:'Discard',style:'destructive',onPress:()=>guard(async()=>{await rec.stop(user.id);rec.remove(user.id);D(null);SUMMARY(false)})}]);
-useEffect(()=>{if(tab==='Track'&&token){request('/api/health/athletes/me',token).then(r=>RPROFILE(r.profile.visibility)).catch(()=>{});request('/api/health/privacy',token).then(r=>RAUDIENCE(r.settings.activity_visibility)).catch(()=>{})}},[tab,token]);
-const openMaps=(page='explore',backToRecord=false)=>{MAPAGE(page);MAPKEY(x=>x+1);RETURNREC(backToRecord);V('Maps')};
-const useRoute=r=>{if(draft){Alert.alert('Workout in progress','Finish the existing workout before selecting a new route.');return}PLANROUTE(r);SP(r.sport);SportLabel('');V('Track')};
-
-const open=(k,r=null)=>{if(!schemas[k]){E('Connect and refresh to load forms');return}ED({k,r,values:formDefaults(schemas[k],r,today)})};const write=()=>guard(async()=>{const data=payload(schemas[edit.k],edit.values),owner=user.id,accountToken=token,isNewActivity=edit.k==='nh.activities'&&!edit.r;if(edit.manualLabel){data.title=sportTitle(edit.manualLabel,data.title);data.source='Manual';delete data.route}if(edit.r)await request('/api/records/'+edit.r.id,token,'PATCH',{revision:edit.r.revision,data});else await request('/api/records',token,'POST',{kind:edit.k,data});ED(null);if(isNewActivity&&active.current===accountToken)completeActivity(data,owner,null,true);await sync(token)});
-const recordSteps=()=>guard(async()=>{if(sensor.current)return;if(!await Pedometer.isAvailableAsync())throw Error('Step sensor unavailable');if(!(await Pedometer.requestPermissionsAsync()).granted)throw Error('Activity permission denied');ST(0);sensor.current=Pedometer.watchStepCount(r=>ST(r.steps))});
-const updateNotice=rel.update?<Card><H>Update available · {rel.update.version}</H><M>Installed {rel.installed} · {(rel.update.size/1048576).toFixed(1)} MB</M>{!!rel.update.notes&&<M>{rel.update.notes}</M>}{rel.progress!==null&&<LiquidProgress value={rel.progress} target={100}/>}<Btn title={rel.progress===null?'Download & update':`Downloading ${rel.progress}%`} disabled={rel.progress!==null||!!draft} onPress={()=>rel.install('health')}/>{draft&&<M>Finish or discard your activity before installing an update.</M>}</Card>:null;
-const openMembership=()=>V('Membership');
-const trainingPlan=goal=>{PlanGoal(goal);V(membershipActive(membership)?'PlanBuilder':'Membership')};
-const selectRecord=type=>{if(!draft){SP(type);SportLabel('');if(plannedRoute?.sport!==type)PLANROUTE(null)}V('Track')};
-const manualSport=s=>{if(!schemas['nh.activities']){E('Connect and refresh to load the activity form.');return}const values=formDefaults(schemas['nh.activities'],null,today);ED({k:'nh.activities',r:null,manualLabel:s.label,values:{...values,title:s.label+' — activity',type:s.type,notes:'',source:'Manual'}});};
-const backFrom=()=>{const prev=trail.current.pop()||'Home';currentTab.current=prev;setScreen(prev)};
-const notice=err?<Text style={S.error}>{err}</Text>:null;const brand=tab==='Home'?<ReferenceHeader home user={user} onProfile={()=>V('Profile')} onHome={()=>{ED(null);V('Home')}} onSearch={()=>V('Search')} onMessages={()=>{IP(null);V('Messages')}} onNotifications={()=>V('Notifications')}/>:tab==='You'?<ReferenceHeader title="You" user={user} onProfile={()=>V('Profile')} onSearch={()=>V('Search')} onSettings={()=>V('Settings')}/>:tab==='Groups'?<ReferenceHeader title="Groups" onMessages={()=>{IP(null);V('Messages')}} onSearch={()=>V('Search')} onSettings={()=>V('Settings')}/>:tab==='Track'?<ReferenceHeader title="Workout"/>:null;
-if(boot)return <LaunchExperience/>;
-if(!user || (user.emailRequired&&!user.emailVerified) || !onboardingReady)return <AuthExperience
- user={user} token={token} mode={mode} busy={busy} error={err} verificationTiming={verificationTiming}
- onSignIn={(identifier,password)=>guard(async()=>{const r=await request('/api/mobile/login',null,'POST',{identifier,password,remember:true});if(!r.token||!r.user)throw Error('Sign in failed');await SecureStore.setItemAsync(KEY,JSON.stringify({origin,token:r.token,user:r.user}));active.current=r.token;T(r.token);U(r.user);VT(null);OBR(false);const recovered=await rec.recover(r.user.id);if(recovered?.id)recoveredAtLaunch.current=recovered.id;D(recovered);if(r.user.emailVerified||!r.user.emailRequired){OBR(await onboardingDone(r.user.id));await sync(r.token)}return r})}
- onRegister={data=>guard(async()=>{const r=await request('/api/mobile/register',null,'POST',data);if(!r.token||!r.user)throw Error('Registration failed');await SecureStore.setItemAsync(KEY,JSON.stringify({origin,token:r.token,user:r.user}));active.current=r.token;T(r.token);U(r.user);VT(r.verification||null);OBR(false);if(r.verificationSent===false)E('Code delivery failed. Please request another code.');return r})}
- onVerify={(code,onVerified)=>guard(async()=>{const answer=await request('/api/auth/verify-code',token,'POST',{code});await onVerified?.(answer);const updated=await request('/api/session',token);U(updated.user);await SecureStore.setItemAsync(KEY,JSON.stringify({origin,token,user:updated.user}));OBR(await onboardingDone(updated.user.id));await sync(token);VT(null)})}
- onResend={()=>guard(async()=>{const r=await request('/api/auth/send-verification-code',token,'POST',{});VT(r);return r})}
- onForgot={email=>guard(()=>request('/api/auth/recovery-code',null,'POST',{email}))}
- onReset={data=>guard(()=>request('/api/auth/reset-code',null,'POST',data))}
- onComplete={async data=>{await saveOnboarding(user.id,data);OBR(true)}}
- onLogout={async()=>{AirReview(null);if(user?.id)local.clear(user.id);await SecureStore.deleteItemAsync(KEY);active.current='';U(null);T('');OBR(false);E('')}}
-/>;
-const withAir=screen=><View style={{flex:1}}>{screen}{airReview&&<Modal visible transparent onRequestClose={()=>AirReview(null)}><View style={{flex:1,justifyContent:'flex-end',backgroundColor:'#000A'}}><Card><H>Review AIR workout request</H><M>{airReview.phase[0].toUpperCase()+airReview.phase.slice(1)} your {airReview.sport.toLowerCase()}?</M><M>Confirm this action for the signed-in Health account: {user.name||user.email||'Your account'}. The request itself does not authorize a workout change.</M><Btn title="Confirm workout action" disabled={busy} onPress={confirmAIRReview}/><Btn title="Cancel" secondary onPress={()=>AirReview(null)}/></Card></View></Modal>}</View>;
-if(['OfflineCoach','ModelPacks','AirCoach'].includes(tab))return withAir(<SafeAreaView style={S.safe}><Card><H>Central AIR</H><M>Voice, assistant conversations and offline models are now managed in the standalone AIR app.</M><Btn title="Open AIR" onPress={openAir}/><Btn secondary title="Back to Health" onPress={()=>V('Home')}/></Card></SafeAreaView>);
-if(tab==='FitvynAdmin')return withAir(<SafeAreaView style={S.safe}><StatusBar barStyle={mode==='light'?'dark-content':'light-content'} backgroundColor={C.bg}/>{adminAccess?.admin===true?<FitvynAdminWorkspace token={token} onClose={backFrom} palette={C}/>:<Card><H>Admin access required</H><Btn title="Back" onPress={backFrom}/></Card>}</SafeAreaView>);
-if(tab==='PlanBuilder'&&!membershipActive(membership))return withAir(<SafeAreaView style={S.safe}><ReferenceHeader title="Membership" onBack={backFrom}/><ScrollView><MembershipScreen key={token} token={token} state={membership} onReload={refreshMembership} onClose={backFrom} onContinue={()=>V('TrainingPlans')}/></ScrollView></SafeAreaView>);
-if(['Coach','PlanBuilder'].includes(tab))return withAir(<SafeAreaView style={{flex:1,backgroundColor:mineralPaint("#000","background")}}><StatusBar barStyle={mode==='light'?'dark-content':'light-content'} backgroundColor={C.bg}/><CoachExperience membershipActive={membershipActive(membership)} onMembership={openMembership} initialGoal={planGoal} openAIR={openAIR} key={user.id} initial={tab} registerBack={registerBack} token={token} user={user} activities={activities} today={today} nav={V} exit={()=>{const prev=trail.current.pop()||'Home';currentTab.current=prev;setScreen(prev)}} onRecord={type=>{if(!draft){if(['Run','Walk','Cycle','Hike'].includes(type))selectRecord(type);else{V('Track');manualSport({type:type==='Swim'?'Swim':'Workout',label:type||'Workout'})}}else V('Track')}}/><Dock tab="Home" go={t=>{ED(null);SEL(null);if(t==='Maps')openMaps();else V(t==='Profile'?'You':t)}}/></SafeAreaView>);
-const full=tab==='Track'&&draft&&!summary&&!draft.finished&&!draft.submitted;
-return withAir(<SafeAreaView style={[S.safe,['Home','Maps','Track','You','Profile','Groups'].includes(tab)&&{backgroundColor:mineralPaint("#000","background")}]}><StatusBar barStyle={mode==='light'?'dark-content':'light-content'} backgroundColor={C.bg}/>{!full&&tab!=='Maps'&&<FitvynSectionBoundary key={'header-'+tab} title="Header" palette={C}>{brand}</FitvynSectionBoundary>}<FitvynSectionBoundary key={'body-'+tab+(tab==='Home'?homeSection:'')} title={tab==='Track'?'Record activity':tab} palette={C} onNavigate={t=>{ED(null);SEL(null);V(t)}}><ElasticScroll key={tab==='Home'?'Home-'+homeSection:tab} ref={scrollRef} motionEnabled={!full&&tab!=='Maps'&&tab!=='Track'} onScroll={e=>{notifyChromeScroll();if(tab==='Home')positions.current[homeSection]=e.nativeEvent.contentOffset.y}} scrollEventThrottle={100} onContentSizeChange={(_,h)=>{if(tab==='Home'&&restore.current>0&&h>restore.current){scrollRef.current?.scrollTo({y:restore.current,animated:false});restore.current=0}}} scrollEnabled={!full} contentContainerStyle={full?{flex:1}:tab==='Maps'?{padding:0}:['Home','Maps','Track','You','Profile','Groups'].includes(tab)&&!edit?{paddingHorizontal:tab==='Home'?0:12,paddingTop:8,paddingBottom:12}:S.content} keyboardShouldPersistTaps="handled">{!full&&notice}{!full&&tab!=='Home'&&updateNotice}{!full&&busy&&<M>Working…</M>}{edit?<Card><H>{schemas[edit.k].label}</H>{Object.entries(schemas[edit.k].fields).filter(([k])=>k!=='route'&&(!edit.manualLabel||k!=='type')&&(k!=='source'||edit.k==='nh.nutrition')).map(([k,f])=>f.type==='checkbox'?<View key={k} style={S.row}><M>{f.label}</M><Switch value={!!edit.values[k]} onValueChange={v=>ED(x=>({...x,values:{...x.values,[k]:v}}))}/></View>:f.type==='select'?<View key={k}><M>{f.label}</M><View style={S.wrap}>{f.options.map(v=><Btn key={v} title={v} secondary={edit.values[k]!==v} onPress={()=>ED(x=>({...x,values:{...x.values,[k]:v}}))}/>)}</View></View>:<Field key={k} label={f.label} value={edit.values[k]} numeric={f.type==='number'} multi={f.type==='textarea'} onChange={v=>ED(x=>({...x,values:{...x.values,[k]:v}}))}/>)}<Btn title="Save" disabled={busy} onPress={write}/><Btn secondary title="Cancel" onPress={()=>ED(null)}/></Card>:<>
- {tab==='Today'&&<MineralToday activities={activities} today={today} quests={get('nh.quests')} logs={get('nh.questlogs')} workouts={get('nh.workouts')} record={()=>V('Track')} train={()=>V('Quests')} coach={()=>V('Coach')} history={()=>V('History')}/>}
- {tab==='Home'&&<View><SocialHome overview={<HomeOverview activities={activities} today={today} onConsistency={()=>V('Consistency')} onGoal={()=>V('Targets')} onPlans={()=>V('TrainingPlans')} onProgress={()=>V('You')} onRecord={selectRecord} membership={membership} onMembership={openMembership}/>}  refresh={()=>sync(token)} postRequest={postRequest} handled={()=>POSTID(null)} message={peer=>{IP(peer);V('Messages')}} token={token} user={user} activities={activities} today={today} onConsistency={()=>V('Consistency')} searchRequest={homeSearch} onSearchHandled={()=>HS(0)}/></View>}
- {pages.includes(tab)&&<Tools {...{tab,user,token,today,activities,draft,retry,nav:V,finish,discardWorkout}} resume={()=>{V('Track');if(!draft.runningSince&&!draft.submitted)start()}}/>}
- {link&&<LinkCard link={link} cancel={()=>setLink(null)} go={()=>{setLink(null);ED(null);if(link.page==='HealthHome'){setHomeSection('Feed');V('Home');return;}if(link.page==='Home'){setHomeSection('Feed');positions.current.Feed=0;POSTID(link.id);}V(link.page)}}/>}
-{tab==='Inbox'&&<><ScreenHead title="Messages & Notifications" subtitle="Direct messages require mutual following or an accepted message request." onBack={()=>V('Home')}/><View style={S.wrap}><Btn title="Direct" secondary={inboxView!=='Direct'} onPress={()=>IV('Direct')}/><Btn title="Notifications" secondary={inboxView!=='Notifications'} onPress={()=>IV('Notifications')}/><Btn title={followRequests.length?'Requests ('+followRequests.length+')':'Follow requests'} secondary={inboxView!=='Requests'} onPress={()=>{IV('Requests');loadFollowRequests()}}/><Btn title="Refresh" secondary onPress={loadInbox}/></View>{inboxLoading&&<M>Loading inbox…</M>}{!!inboxError&&<Text style={S.error}>{inboxError}</Text>}{inboxView==='Direct'&&<>{inboxPeer?<><Btn title="← Conversations" secondary onPress={()=>IP(null)}/><Card><H>Private conversation</H>{inboxMessages.map(m=><View key={m.id} style={S.feedEntry}><M>{m.sender===user.id?'You':'Athlete'} · {new Date(m.created).toLocaleString()}</M><Text style={S.feedTitle}>{m.body}</Text>{m.sender===user.id&&<Btn title="Unsend" secondary onPress={async()=>{await request('/api/health/inbox/messages/'+m.id+'/unsend',token,'POST',{});await openInboxThread(inboxPeer)}}/>}</View>)}<Field label="Message" value={inboxDraft} onChange={ID} multi/><Btn title="Send message" disabled={inboxLoading||!inboxDraft.trim()} onPress={sendInboxMessage}/></Card></>:<><Card><H>Direct messages</H><M>Open an athlete profile to send a message or a message request.</M>{inboxConversations.map(c=><Pressable key={c.peer} style={S.menuItem} onPress={()=>openInboxThread(c.peer)}><View><Text style={S.feedTitle}>{c.peer_name}</Text><M>{c.body}</M></View><Text style={S.actionText}>Open ›</Text></Pressable>)}{!inboxConversations.length&&<M>No conversations yet.</M>}</Card></>}</>}{inboxView==='Requests'&&<Card><H>Follow requests</H>{followRequests.map(r=><View key={r.id} style={S.feedEntry}><H>{r.name}</H><M>@{r.username||'athlete'}</M><View style={S.wrap}><Btn title="Decline" secondary onPress={()=>guard(async()=>{await request('/api/health/social/follow-requests/'+r.id,token,'DELETE');await loadFollowRequests()})}/><Btn title="Confirm" onPress={()=>guard(async()=>{await request('/api/health/social/follow-requests/'+r.id,token,'POST');await loadFollowRequests()})}/></View></View>)}{!followRequests.length&&<M>No pending follow requests.</M>}</Card>}{inboxView==='Notifications'&&<Card><H>Notifications</H>{inboxNotifications.map(n=><View key={n.id} style={S.feedEntry}><M>{new Date(n.created).toLocaleString()} · {n.kind}{n.read_at?'':' · Unread'}</M><Text style={S.feedTitle}>{n.body}</Text><View style={S.wrap}>{!n.read_at&&<Btn title="Mark read" secondary onPress={async()=>{await request('/api/health/inbox/notifications/'+n.id,token,'PATCH',{});await loadInbox()}}/>}<Btn title="Delete" secondary onPress={async()=>{await request('/api/health/inbox/notifications/'+n.id,token,'DELETE');await loadInbox()}}/></View></View>)}{!inboxNotifications.length&&<M>No notifications.</M>}</Card>}</>}
-{tab==='You'&&<YouExperience key={youInitialTab} initialTab={youInitialTab} user={user} activities={activities} today={today} membership={membership} onMembership={openMembership} onPlans={()=>V('TrainingPlans')} onProfile={()=>V('Profile')} onNav={V} onRecord={selectRecord} onActivity={a=>{SEL(a);V('History')}}/>}
-{tab==='TrainingPlans'&&<><ReferenceHeader title="Training plans" onBack={backFrom}/><TrainingPlans membership={membership} onMembership={openMembership} onPlan={trainingPlan}/></>}
-{tab==='Membership'&&<><ReferenceHeader title="Membership" onBack={backFrom}/><MembershipScreen key={token} token={token} state={membership} onReload={refreshMembership} onClose={backFrom} onContinue={()=>V('TrainingPlans')}/></>}
-{tab==='Maps'&&<MapsExperience registerBack={registerBack} key={mapKey} token={token} user={user} initialPage={mapPage} onUseRoute={useRoute} onBackToRecord={returnRecord?()=>V('Track'):undefined}/>}
-{tab==='Groups'&&<Groups registerBack={registerBack} token={token} user={user}/>}
-{['Messages','Notifications','Search','Goals','Settings','Network','Levels','Badges','Streaks'].includes(tab)&&<Hub adminAccess={adminAccess?.admin===true} registerBack={registerBack} key={tab} initial={tab} initialPeer={tab==='Messages'&&inboxPeer?{id:inboxPeer,name:'Direct message'}:null} token={token} user={user} nav={V} open={id=>{setHomeSection('Feed');positions.current.Feed=0;POSTID(id);V('Home')}} activities={activities} today={today} xp={earnedXp} defs={milestoneDefs} unlocked={unlocked} logout={logout} week={weekDistance} month={monthDistance} targets={[goalWeek,goalMonth]}/>}
-{(tab==='Profile'||tab==='EditMe')&&<Athlete onBack={()=>V('You')} registerBack={registerBack} key={tab} autoEdit={tab==='EditMe'} initialSection={profileSection} onSection={ProfileSection} targets={[goalWeek,goalMonth]} openOwn={id=>{const a=activities.find(x=>x.id===id);if(a){SEL(a);V('History')}else{V('History');guard(()=>sync(token))}}} nav={V} today={today} token={token} id={user.id} own xp={earnedXp} updated={data=>U(old=>({...old,...data}))} menu={()=>V('Settings')} groups={()=>V('Groups')} saved={()=>openMaps('saved')} open={id=>{setHomeSection('Feed');positions.current.Feed=0;POSTID(id);V('Home')}}/>}
-{tab==='Track'&&<WorkoutExperience onManual={manualSport} onPlans={()=>V('TrainingPlans')} selectedSportLabel={selectedSportLabel} onSelectSportLabel={SportLabel} draft={draft} sport={sport} setSport={SP} autoPause={autoPause} setAutoPause={AUTO} planned={plannedRoute} setPlanned={PLANROUTE} onChooseRoute={()=>openMaps('saved',true)} onStart={start} onAir={openAir} onPause={pause} onFinish={finish} onSave={save} onDiscard={discardWorkout} onResume={()=>guard(async()=>{await rec.start(user.id,draft.type,today,{autoPause});D(rec.draft(user.id));SUMMARY(false)})} busy={busy} elapsed={clock} summary={summary} profile={recordAudience==='Only Me'||recordProfile==='Only Me'?'Only Me':recordAudience==='Followers'||recordProfile==='Followers'?'Followers':recordAudience==='Public'?'Public':'Only Me'} token={token} error={err}/>}
-{tab==='History'&&<><ScreenHead title="Activities" subtitle="Your saved workouts, maps and splits."/>{selected?<><Btn secondary title="Back to history" onPress={()=>SEL(null)}/><Card><H>{selected.title}</H><Counter value={selected.distance.toFixed(2)+' km'} style={S.big}/><M>{selected.date} · {Math.round(selected.minutes)} min · {paceText(selected.minutes,selected.distance)}</M><M>Estimated elevation gain {Math.round(routeStats(routePoints(selected.route)).gain)} m</M><View style={S.metricGrid}><Tile label="ELAPSED PACE" value={elapsedPace(selected.minutes,selected.distance)}/><Tile label="MOVING PACE" value={inspectRoute(selected.route).movingPace||'—'}/><Tile label="GPS POINTS" value={String(inspectRoute(selected.route).points)}/><Tile label="TRACK SEGMENTS" value={String(inspectRoute(selected.route).segments)}/></View><M>{inspectRoute(selected.route).quality} · GPS measurements are estimates, not verified race results.</M><Btn secondary title="Share summary (no GPS coordinates)" onPress={()=>Share.share({message:activitySummary(selected)})}/>{inspectRoute(selected.route).splits.map(split=><M key={split.km}>Km {split.km}: {durationText(split.seconds*1000)} · {split.pace}</M>)}</Card>{selected.notes?<Card><H>Notes</H><M>{selected.notes}</M></Card>:null}{routePoints(selected.route).length>1?<WorkoutMap points={routePoints(selected.route)} height={320}/>:<M>No recorded GPS route.</M>}</>:activities.length?activities.map(r=><Card key={r.id}><H>{r.title}</H><M>{r.date} · {r.source}</M><Text style={S.h}>{r.distance.toFixed(2)} km · {Math.round(r.minutes)} min</Text><Btn secondary title="View activity" onPress={()=>SEL(r)}/></Card>):<M>No synchronized activities yet.</M>}<Btn secondary title="Export activity history (CSV)" onPress={()=>Share.share({message:activityCsv(activities),title:'Fitvyn activity history — CSV'})}/><Btn secondary title="Refresh history" onPress={()=>guard(()=>sync(token))}/></>}
-
-
-
-{tab==='Statistics'&&<><Card><H>Monthly analytics</H><View style={S.wrap}><Btn title="‹ Month" secondary onPress={()=>AMO(n=>Math.max(-36,n-1))}/><Btn title="Next ›" secondary onPress={()=>AMO(n=>Math.min(0,n+1))}/></View><M>{monthFromOffset(today,analyticsMonthOffset)}</M><View style={S.wrap}>{['All','Run','Walk','Cycle','Swim','Strength'].map(x=><Btn key={x} title={x} secondary={analyticsSport!==x} onPress={()=>ASP(x)}/>)}</View>{(()=>{const a=monthSummary(activities,monthFromOffset(today,analyticsMonthOffset),analyticsSport);return <><View style={S.metricGrid}><Tile label="Distance" value={a.distanceKm.toFixed(2)+' km'}/><Tile label="Sessions" value={String(a.activities)}/><Tile label="Active days" value={String(a.activeDays)}/><Tile label="Time" value={Math.round(a.minutes)+' min'}/></View>{a.daily.map(d=><M key={d.date}>{d.date}: {d.km.toFixed(2)} km</M>)}</>})()}</Card><ScreenHead title="Statistics" subtitle="Your actual recorded training metrics." onBack={()=>V('Profile')}/><View style={S.wrap}>{['Week','Month','Year','All'].map(t=><Btn key={t} title={t} secondary={statsFilter!==t} onPress={()=>SF(t)}/>)}</View><M>Based on your synchronized activities; no invented results.</M><Card><H>Distance · {statsFilter}</H><Text style={S.big}>{(statsFilter==='Week'?weekDistance:statsFilter==='Month'?monthDistance:statsFilter==='Year'?activities.filter(a=>a.date?.slice(0,4)===today.slice(0,4)).reduce((n,a)=>n+a.distance,0):totalDistance).toFixed(2)} km</Text><M>Calculated from saved activities</M></Card><View style={S.wrap}><Card><H>Last 7 days</H><Text style={S.big}>{weekDistance.toFixed(1)}</Text><M>kilometres</M></Card><Card><H>This month</H><Text style={S.big}>{monthDistance.toFixed(1)}</Text><M>kilometres</M></Card></View><Card><H>Activity breakdown</H>{Object.entries(sportMetrics).map(([type,metric])=><View key={type} style={S.row}><M>{type} · {metric.sessions} sessions</M><M>{metric.distance.toFixed(2)} km</M></View>)}{!Object.keys(sportMetrics).length&&<M>No activities recorded.</M>}</Card><Card><H>Export your training history</H><M>Exports activity summaries without GPS coordinates, email or login tokens. Sharing is initiated only when you tap the button.</M><Btn secondary title="Share CSV report" onPress={()=>Share.share({message:activityCsv(activities),title:'Fitvyn activity history — CSV'})}/></Card></>}
-{tab==='Consistency'&&<><ScreenHead title="Consistency & Streaks" subtitle="Training days from your saved activity history" onBack={()=>V('Profile')}/><View style={S.metricGrid}><Tile label="CURRENT STREAK" value={streak.current+' days'}/><Tile label="LONGEST STREAK" value={streak.longest+' days'}/><Tile label="ACTIVE DAYS" value={String(streak.activeDays)}/><Tile label="ACTIVE WEEKS" value={String(activeWeeks)}/></View><Card><View style={S.row}><Pressable accessibilityRole="button" accessibilityLabel="Previous month" onPress={()=>CAL(x=>Math.max(-36,x-1))}><Text style={S.actionText}>‹ Previous</Text></Pressable><H>{(()=>{const d=new Date(today+'T12:00:00Z');d.setUTCMonth(d.getUTCMonth()+calendarOffset,1);return d.toLocaleDateString('en-US',{month:'long',year:'numeric',timeZone:'UTC'})})()}</H><Pressable accessibilityRole="button" accessibilityLabel="Next month" disabled={calendarOffset>=0} onPress={()=>CAL(x=>Math.min(0,x+1))}><Text style={[S.actionText,calendarOffset>=0&&{opacity:.3}]}>Next ›</Text></Pressable></View><View style={S.calendarRow}>{['M','T','W','T','F','S','S'].map((x,i)=><Text key={i} style={S.calendarDay}>{x}</Text>)}</View>{(()=>{const d=new Date(today+'T12:00:00Z');d.setUTCMonth(d.getUTCMonth()+calendarOffset,1);const grid=monthGrid(activities,d.getUTCFullYear(),d.getUTCMonth()+1);return Array.from({length:grid.length/7},(_,week)=><View key={week} style={S.calendarRow}>{grid.slice(week*7,week*7+7).map(x=><View key={x.date} style={[S.calendarCell,x.count>0&&S.calendarActive,!x.inMonth&&{opacity:.25}]}><Text style={{color:x.count>0?C.onAccent:C.text,fontWeight:x.count>0?'900':'500'}}>{Number(x.date.slice(-2))}</Text></View>)}</View>)})()}<M>Sage-highlighted dates contain at least one saved workout. Activity days are not independently GPS-verified.</M></Card><Card><H>Last 8 weeks</H>{weeklyTrend.map(w=><View key={w.start} style={{gap:6}}><View style={S.row}><M>{w.start} · {w.count} sessions</M><M>{w.km.toFixed(1)} km</M></View><Progress value={w.km} target={Math.max(1,...weeklyTrend.map(x=>x.km))}/></View>)}</Card><Btn title="Open workout history" onPress={()=>V('History')}/></>}
-{tab==='Quests'&&<><ScreenHead title="Build your strength." subtitle="Daily quests and better habits." onBack={()=>V('Home')}/><Card><H>Daily quests</H><M>Progress is calculated from saved activities and workout records.</M>{get('nh.quests').map(q=>{const x=questSummary(q,get('nh.questlogs'),today,activities,get('nh.workouts'));return <View key={q.id} style={{gap:7,paddingVertical:10,borderBottomWidth:1,borderColor:C.subtleLine}}><View style={S.row}><H>{q.title||q.exercise}</H><M>{x.rest?'Rest day':x.actual+' / '+x.target+' '+x.unit}</M></View>{!x.rest&&<Progress value={x.actual} target={x.target}/>}<Btn title="Edit quest" secondary onPress={()=>open('nh.quests',q)}/></View>})}{!get('nh.quests').length&&<M>No quests yet. Add a personal goal to start.</M>}<Btn title="Add quest" onPress={()=>open('nh.quests')}/></Card><Card><H>Training & workouts</H><M>Record your actual workout repetitions or training session.</M><Btn title="Log workout" onPress={()=>open('nh.workouts')}/><Btn title="Plan training with AIR Coach" secondary onPress={()=>V('Coach')}/><Btn title="Distance goals" secondary onPress={()=>V('Targets')}/></Card></>}
- {tab==='Targets'&&<><ScreenHead title="Goals" subtitle="Set distance targets and monitor progress." onBack={()=>V('Profile')}/><M>Targets are stored on this device. Your progress is calculated from actual synchronized activities.</M>{[['week','Weekly distance',goalWeek,GW,weekDistance],['month','Monthly distance',goalMonth,GM,monthDistance]].map(([period,label,value,setValue,actual])=><Card key={period}><H>{label}</H><Text style={S.big}>{actual.toFixed(1)} / {Number(value)>0?Number(value).toFixed(1):'—'} km</Text><View style={S.progressTrack}><View style={[S.progressFill,{width:(Number(value)>0?Math.min(100,actual/Number(value)*100):0)+'%'}]}/></View><M>{Number(value)>0?Math.min(100,Math.round(actual/Number(value)*100)):0}% completed</M><Field label="Target (km)" numeric value={value} onChange={setValue}/><Btn title="Save target" onPress={()=>{try{writeGoal(user.id,period,Number(value));Alert.alert('Goal saved',label+' updated')}catch(e){Alert.alert('Invalid target',e.message)}}}/></Card>)}<Btn title="Create personal quest" onPress={()=>V('Quests')}/></>}
-{tab==='ProfileMenu'&&<><ScreenHead onBack={()=>V('Profile')} title="You" subtitle="Your fitness profile and achievements."/><Card><View style={S.row}><View><H>{user.name||'VEYLQON Runner'}</H><M>{user.email}</M></View><Text style={{fontSize:34}}>🏃</Text></View><H>Level {level}</H><Progress value={earnedXp%500} target={500}/><M>{earnedXp} XP total · {500-earnedXp%500} XP to next level</M></Card><View style={S.metricGrid}><Tile label="Total distance" value={totalDistance.toFixed(1)+' km'}/><Tile label="Total activities" value={String(activities.length)}/><Tile label="Workout time" value={Math.round(activities.reduce((n,a)=>n+(a.minutes||0),0)/60)+' h'}/><Tile label="Badges" value={String(unlocked.length)}/></View><View style={S.wrap}><Btn title="Edit athlete profile" secondary onPress={()=>{V('AthleteSettings');loadAthlete()}}/><Btn title="Find athletes" secondary onPress={()=>{V('Search')}}/><Btn title="Saved routes" secondary onPress={()=>openMaps('saved')}/></View>{[['🏆','Achievements'],['▥','Statistics'],['▦','Calendar'],['◉','Goals'],['▦','Consistency'],['♛','Quests'],['♡','Community'],['⚙','More']].map(([icon,dest])=><Pressable key={dest} style={S.menuItem} onPress={()=>{V(dest);if(dest==='Calendar')loadCalendar()}}><Text style={S.menuText}>{icon}  {dest}</Text><Text style={S.m}>›</Text></Pressable>)}</>}
-{tab==='AthleteSearch'&&<><ScreenHead title="Find Athletes" subtitle="Search public Fitvyn profiles" onBack={()=>V('Profile')}/><Card><Field label="Name or username" value={athleteSearch} onChange={ASQ}/><Btn title="Search athletes" disabled={athleteBusy||athleteSearch.trim().length<2} onPress={searchAthletes}/>{!!athleteError&&<Text style={S.error}>{athleteError}</Text>}</Card>{athleteMatches.map(a=><Card key={a.id}><H>{a.name||a.username||'Athlete'}</H><M>{a.city||'Location not shared'}</M><M>{a.bio||'No public bio'}</M></Card>)}{!athleteMatches.length&&<M>Public profiles can be discovered here. Use Home search for private usernames and follow requests.</M>}</>}
-{tab==='AthleteSettings'&&<><ScreenHead title="Athlete Profile" subtitle="Control how others see your Health profile" onBack={()=>V('Profile')}/><Card><Btn secondary title="Load current profile" onPress={loadAthlete}/>{athleteLoaded&&<><Field label="Bio (max 280 characters)" value={athleteBio} onChange={AB}/><Field label="City (optional)" value={athleteCity} onChange={AC}/><H>Profile visibility</H><View style={S.wrap}>{['Public','Followers'].map(v=><Btn key={v} title={v==='Followers'?'Private · approved followers':v} secondary={athleteVisibility!==v} onPress={()=>AV(v)}/>)}</View><View style={S.row}><M>Show level on your profile</M><Switch value={athleteShowLevel} onValueChange={AL}/></View><Btn title="Save athlete profile" disabled={athleteBusy} onPress={saveAthlete}/></>}{!!athleteError&&<Text style={S.error}>{athleteError}</Text>}</Card></>}
-{tab==='Achievements'&&<><ScreenHead title="Achievements" subtitle="Earned only from real recorded distances." onBack={()=>V('Profile')}/><Card><Text style={{fontSize:42,textAlign:'center'}}>🏆</Text><Text style={[S.hero,{textAlign:'center'}]}>Level {level}</Text><M>{earnedXp} XP · {unlocked.length} of {milestoneDefs.length} distance badges unlocked</M><Progress value={earnedXp%500} target={500}/></Card><View style={S.metricGrid}>{milestoneDefs.map(([id,title,km])=>{const won=unlocked.some(x=>x[0]===id);return <View key={id} style={[S.tile,{alignItems:'center',opacity:won?1:.5}]}><Text style={{fontSize:36}}>{won?'🏅':'🔒'}</Text><Text style={S.quickText}>{title}</Text><M>{won?'Unlocked':(id==='hundred'||id==='thousand'?totalDistance:maxSingle).toFixed(1)+' / '+km+' km'}</M></View>})}</View><M>Quest XP is synchronized from your VEYLQON records. Badge XP is awarded once per earned milestone in this view.</M></>}
-{tab==='Community'&&<><ScreenHead title="Community" subtitle="Share your journey and connect through your own VEYLQON account." onBack={()=>V('Profile')}/><View style={S.wrap}>{['Feed','Friends','Clubs'].map(t=><Btn key={t} title={t} secondary={communityFilter!==t} onPress={()=>CMF(t)}/>)}</View>{communityFilter==='Feed'?<><Card><H>Share an activity</H><M>Share a completed activity using your phone's share sheet. No private GPS route is shared automatically.</M>{activities.slice(0,5).map(a=><View key={a.id} style={{gap:7}}><M>{a.title} · {a.distance.toFixed(2)} km · {a.date}</M><Btn secondary title="Share activity summary" onPress={()=>Share.share({message:`Fitvyn 🏃\n${a.title} — ${a.distance.toFixed(2)} km in ${Math.round(a.minutes)} min. #Fitvyn`})}/></View>)}{!activities.length&&<M>Record a workout to share your first achievement.</M>}</Card></>:<Card><H>{communityFilter}</H><M>Account-based {communityFilter.toLowerCase()} require a deployed social API. This build does not fabricate other users, clubs, or posts.</M></Card>}</>}
-{tab==='HealthPrivacy'&&<><ScreenHead title="Privacy & account" subtitle="Fitvyn-specific controls" onBack={()=>V('More')}/><Card><H>Health privacy</H><M>Workout GPS and activity sharing are independent. GPS defaults to Only Me. These settings are stored on the server; existing feature-specific permissions may require additional enforcement.</M><Btn title="Refresh privacy settings" secondary onPress={loadHealthPrivacy}/>{healthPrivacy&&<>{['gps_visibility','activity_visibility'].map(k=><View key={k}><H>{k==='gps_visibility'?'GPS route visibility':'Activity visibility'}</H><View style={S.wrap}>{['Only Me','Followers','Public'].map(v=><Btn key={v} title={(healthPrivacy[k]===v?'✓ ':'')+v} secondary={healthPrivacy[k]!==v} onPress={()=>updateHealthPrivacy(k,v)}/>)}</View></View>)}{[['discoverable','Allow athlete discovery'],['show_level','Show level'],['read_receipts','Message read receipts'],['notification_preview','Notification previews']].map(([k,label])=><View key={k} style={S.row}><M>{label}</M><Switch value={!!healthPrivacy[k]} onValueChange={v=>updateHealthPrivacy(k,v)}/></View>)}</>}</Card><Card><H>Delete Fitvyn profile</H><M>This is separate from deleting your VEYLQON identity. Deletion requests have a seven-day cancellation window. Automatic suspension and final data erasure are NOT yet available; do not assume the data has been deleted.</M>{healthDeletion?<><M>Requested: {new Date(healthDeletion.requested_at).toLocaleString()}</M><M>Recovery deadline: {new Date(healthDeletion.expires_at).toLocaleString()}</M><Btn title="Cancel deletion request" onPress={cancelHealthDeletion}/></>:<><Field visibilityKey={user?.id} label="Confirm your VEYLQON password" secure value={deletionPassword} onChange={DP}/><Btn title="Request Health profile deletion" secondary onPress={()=>Alert.alert('Request deletion?','This requests a seven-day deletion window, but automated final erasure is not yet implemented. Your VEYLQON identity is not deleted.',[{text:'Cancel'},{text:'Continue',onPress:()=>Alert.alert('Confirm Health deletion request','Confirm that you want to request deletion of VEYLQON Health profile data.',[{text:'Cancel'},{text:'Request deletion',onPress:requestHealthDeletion}])}])}/></>}</Card>{!!privacyError&&<Text style={S.error}>{privacyError}</Text>}<Btn title="Manage central VEYLQON account on web" secondary onPress={()=>Linking.openURL(origin)}/></>}
-{tab==='More'&&<><ScreenHead title="Settings & wellness" subtitle="Your health records and app preferences." onBack={()=>V('Profile')}/><Card><H>Appearance</H><M>Choose a display mode. System follows your Android appearance setting.</M><View style={S.wrap}>{['Dark','Light','System'].map(option=><Btn key={option} title={(appearance===option?'✓ ':'')+option} secondary={appearance!==option} onPress={e=>chooseAppearance(option,e)}/>)}</View><M>Active theme: {mode==='dark'?'Mineral Graphite':'Mineral Ivory'}. Sage indicates actions; green marks completed or verified milestones.</M></Card><H>{user.name}</H><View style={S.wrap}><Btn title="Coach" secondary onPress={()=>V('Coach')}/><Btn title="Calendar" secondary onPress={()=>{V('Calendar');loadCalendar()}}/><Btn title="Quests" secondary onPress={()=>V('Quests')}/><Btn title="Achievements" secondary onPress={()=>V('Achievements')}/><Btn title="Community" secondary onPress={()=>V('Home')}/></View><View style={S.wrap}><Btn title="Statistics" secondary onPress={()=>V('Statistics')}/><Btn title="Goals" secondary onPress={()=>V('Goals')}/></View><M>{user.email} · {origin}</M><Card><H>Devices & imports</H><M>Preview and save private GPX/TCX metadata. Native device connections are not yet supported.</M><Btn title="Open Devices & Imports" onPress={()=>{V('Devices');loadTrackImports()}}/></Card><Card><H>Live Safety</H><M>Opt-in timed check-ins and saved emergency contacts. No automatic dispatch or location sharing yet.</M><Btn title="Open Live Safety" onPress={()=>{V('Safety');loadSafety()}}/></Card><Card><H>Health privacy & account</H><Btn title="Open Privacy & Deletion" onPress={()=>{V('HealthPrivacy');loadHealthPrivacy()}}/></Card><Card><H>Data & privacy</H><M>Saved activities remain private unless you explicitly share them. CSV exports omit route coordinates and personal account details.</M><Btn secondary title="Export activity history" onPress={()=>Share.share({message:activityCsv(activities),title:'Fitvyn activity history — CSV'})}/><Btn secondary title="Review activity history" onPress={()=>V('History')}/></Card>{modules.map(([k,label])=><Card key={k}><H>{label}</H><Btn title={'Add '+label.toLowerCase()} onPress={()=>open(k)}/>{get(k).slice(0,10).map(r=><View key={r.id}><M>{r.title} {r.date||''}</M><Btn secondary title="Edit" onPress={()=>open(k,r)}/></View>)}</Card>)}<Card><H>Application version</H><M>{rel.installed||'Unknown'} · {rel.status}</M><Btn title="Check for updates" secondary onPress={rel.refresh}/></Card><Btn secondary title="Manage VEYLQON ID on web" onPress={()=>Linking.openURL(origin)}/><Btn secondary title="Refresh" disabled={busy} onPress={()=>guard(()=>sync(token))}/><Btn secondary title="Sign out" disabled={busy} onPress={logout}/></>}
-</>}</ElasticScroll></FitvynSectionBoundary><Dock tab={tab==='You'?'Profile':['Home','Maps','Track','Groups','Profile'].includes(tab)?tab:['Messages','Notifications','Search','Coach','PlanBuilder','Inbox'].includes(tab)?'Home':'Profile'} go={t=>{ED(null);SEL(null);if(t==='Maps')openMaps();else V(t==='Profile'?'You':t)}}/><ThemeReveal event={themeEvent} color={themeEvent?.color} onEnd={()=>ThemeEvent(null)}/>{celebration&&celebration.owner===user?.id&&<FitvynSectionBoundary palette={C} title="Activity celebration" onDismiss={()=>Celebration(null)}><FitvynActivityCelebration receipt={celebration} onClose={()=>{Celebration(null);V('Home')}} onView={()=>{const dest=celebration?.synced?'You':'Queue';Celebration(null);if(dest==='You'){YouInitialTab('Activities');V('You')}else V(dest)}}/></FitvynSectionBoundary>}</SafeAreaView>)}
-export default function App(){return <SafeAreaProvider><Health/></SafeAreaProvider>}
-function styleDefinitions(){return {calendarRow:{flexDirection:'row',justifyContent:'space-between',gap:4},calendarDay:{flex:1,textAlign:'center',color:C.muted,fontWeight:'800',fontSize:12},calendarCell:{flex:1,minHeight:40,alignItems:'center',justifyContent:'center',borderRadius:8,backgroundColor:C.card},calendarActive:{backgroundColor:C.lime},heroPanel:{backgroundColor:C.card,borderWidth:1,borderColor:C.line,padding:20,gap:15,borderRadius:10},eyebrow:{color:C.lime,fontSize:11,fontWeight:'900',letterSpacing:2},heroStats:{flexDirection:'row',justifyContent:'space-between',paddingVertical:10},heroMetric:{color:C.text,fontSize:40,fontWeight:'900'},heroUnit:{fontSize:15,color:C.muted},actionText:{color:C.lime,fontWeight:'800',fontSize:13},feedTabs:{flexDirection:'row',gap:20,borderBottomWidth:1,borderColor:C.line,paddingBottom:12},feedTabSelected:{color:C.lime,fontWeight:'900',fontSize:15},feedTab:{color:C.muted,fontWeight:'700',fontSize:15},liveMapSurface:{backgroundColor:C.card,borderRadius:20,padding:6,gap:8,minHeight:430},routeMapSurface:{backgroundColor:C.card,borderRadius:16,padding:12,gap:8},recordMetrics:{backgroundColor:C.card,borderRadius:20,padding:18,gap:12},streakSection:{backgroundColor:C.card,borderRadius:10,padding:18,gap:15},streakNumber:{fontSize:42,fontWeight:'900',color:C.lime},streakUnit:{fontSize:15,color:C.text},streakDays:{flexDirection:'row',justifyContent:'space-between'},streakDay:{alignItems:'center',gap:8},dayLabel:{color:C.muted,fontSize:12},dayDot:{width:36,height:36,borderRadius:18,borderWidth:1,borderColor:C.line,alignItems:'center',justifyContent:'center'},dayDotActive:{backgroundColor:C.green,borderColor:C.green},feedEntry:{paddingVertical:12,borderTopWidth:1,borderTopColor:C.line,gap:8},feedTitle:{color:C.text,fontSize:17,fontWeight:'800'},safe:{flex:1,backgroundColor:C.bg},content:{paddingHorizontal:18,paddingTop:8,gap:16,paddingBottom:40},card:{...chromeCard(),backgroundColor:C.card,borderColor:C.subtleLine,padding:18,gap:12},h:{color:C.text,fontSize:19,fontWeight:'800'},hero:{color:C.text,fontSize:32,fontWeight:'900',letterSpacing:-1},big:{color:C.lime,fontSize:38,fontWeight:'900'},m:{color:C.muted,fontSize:13,lineHeight:20},btn:{backgroundColor:C.lime,padding:14,borderRadius:16,alignItems:'center',minHeight:46,justifyContent:'center',borderWidth:1,borderColor:C.cyan,elevation:1,shadowColor:C.shadow},secondary:{backgroundColor:C.card,borderWidth:1,borderColor:C.line,borderTopColor:C.subtleLine},bt:{color:C.onAccent,fontWeight:'800',fontSize:13},input:{backgroundColor:C.bg,borderColor:C.line,borderWidth:1,borderRadius:10,padding:12,color:C.text,minHeight:44},error:{color:C.errorText,backgroundColor:C.errorBg,padding:12,borderRadius:10},row:{flexDirection:'row',justifyContent:'space-between',alignItems:'center'},wrap:{flexDirection:'row',flexWrap:'wrap',gap:8},nav:{flexDirection:'row',backgroundColor:C.nav,borderTopWidth:1,borderColor:C.line,paddingBottom:4},quickGrid:{flexDirection:'row',gap:8},quick:{flex:1,alignItems:'center',backgroundColor:C.card,borderRadius:13,paddingVertical:15,borderWidth:1,borderColor:C.line},quickText:{color:C.text,fontWeight:'800',fontSize:12,textAlign:'center'},metricGrid:{flexDirection:'row',flexWrap:'wrap',gap:9},tile:{...chromeCard(),backgroundColor:C.card,borderColor:C.line,padding:16,gap:6,width:'48%'},tileValue:{color:C.lime,fontSize:23,fontWeight:'900'},menuItem:{...chromeCard(),flexDirection:'row',justifyContent:'space-between',alignItems:'center',backgroundColor:C.card,padding:16,borderColor:C.line},menuText:{color:C.text,fontSize:16,fontWeight:'700'},topbar:{flexDirection:'row',alignItems:'center',gap:10,paddingVertical:12,paddingHorizontal:2},brandWord:{color:C.text,fontSize:22,fontWeight:'900',letterSpacing:-.6},topIcon:{alignItems:'center',justifyContent:'center',minWidth:40,minHeight:46},topIconText:{color:C.text,fontSize:27,fontWeight:'600'},topIconCaption:{color:C.lime,fontSize:9,fontWeight:'700'},navItem:{flex:1,alignItems:'center',justifyContent:'center',paddingVertical:11,gap:3},navSelected:{borderTopWidth:2,borderTopColor:C.lime},navGlyph:{fontSize:24,fontWeight:'700'},navLabel:{fontSize:11,fontWeight:'800'},progressTrack:{height:8,borderRadius:9,backgroundColor:C.track,overflow:'hidden'},progressFill:{height:'100%',backgroundColor:C.cyan,borderRadius:9}};}
-let S=StyleSheet.create(styleDefinitions());
+const appPage=(name,params={})=>({screen:name,params});
+const isVerified=s=>!!s.user&&(!s.user.emailRequired||s.user.emailVerified);
+function pickFields(source,keys){return Object.fromEntries(keys.filter(k=>Object.hasOwn(source||{},k)).map(k=>[k,source[k]]))}
+function themeDb(){const db=SQLite.openDatabaseSync('nova-health-appearance.db');db.execSync('CREATE TABLE IF NOT EXISTS appearance(key TEXT PRIMARY KEY,value TEXT NOT NULL)');return db}
+function readTheme(){try{const db=themeDb();try{return (db.getFirstSync('SELECT value FROM appearance WHERE key=?','mode')?.value||'Light').toLowerCase()}finally{db.closeSync()}}catch{return 'light'}}
+function writeTheme(value){if(!['light','dark','system'].includes(value))throw Error('Invalid appearance mode');const db=themeDb();try{db.runSync('INSERT INTO appearance(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value','mode',value[0].toUpperCase()+value.slice(1))}finally{db.closeSync()}}
+const errorText=e=>typeof e?.message==='string'?e.message.slice(0,240):'Fitvyn could not complete this action.';
+function confirm(title,message,yes){return new Promise(resolve=>Alert.alert(title,message,[{text:'Cancel',style:'cancel',onPress:()=>resolve(false)},{text:yes,style:'destructive',onPress:()=>resolve(true)}],{cancelable:true,onDismiss:()=>resolve(false)}))}
+function activitySnapshot(d,points=d?.points||[],pendingCount=0){
+ const m=d?routeStats(points):{distance:0,gain:0,splits:[],maxSpeed:0};
+ const elapsedMs=d?Math.min(86400000,elapsed(d)):0;
+ const weak=!!d?.runningSince&&(!!d.error||Date.now()-(d.lastFix||d.runningSince)>15000);
+ return {draft:d?{...d,points}:null,points,elapsedMs,distanceKm:m.distance,elevationGainMeters:m.gain,pace:paceText(elapsedMs/60000,m.distance),paceSecondsPerKm:m.distance>0?Math.round(elapsedMs/1000/m.distance):null,speedKmh:elapsedMs>0?m.distance/(elapsedMs/3600000):null,splits:m.splits,lapCount:d?.laps?.length||0,running:!!d?.runningSince,autoPaused:!!d?.autoPausedAt,gpsWeak:weak,pendingCount};
+}
+async function locationStatus(){
+ const [servicesEnabled,foreground,background]=await Promise.all([Location.hasServicesEnabledAsync(),Location.getForegroundPermissionsAsync(),Location.getBackgroundPermissionsAsync()]);
+ return {servicesEnabled,foreground,background};
+}
+async function readSession(){return JSON.parse(await SecureStore.getItemAsync(KEY)||'null')}
+async function saveSession(s){await SecureStore.setItemAsync(KEY,JSON.stringify({origin,token:s.token,user:s.user}))}
+async function onboardingDone(id){try{return !!(await SecureStore.getItemAsync(onboardingKey(id)))}catch{return false}}
+function FitvynHost(){
+ const auth=useRef(empty()),state=useRef({}),history=useRef([]),epoch=useRef(0),booting=useRef(true),web=useRef(null),mounted=useRef(true),operation=useRef(false),apiInFlight=useRef(0),lastReceipt=useRef(null),recovery=useRef(null),pendingLink=useRef(null);
+ const [themePref,setThemePref]=useState(readTheme),themeRef=useRef(themePref);
+ const [appAppearance,setAppAppearance]=useState(Appearance.getColorScheme()||'light');
+ const resolveTheme=(v=themeRef.current)=>v==='system'?(Appearance.getColorScheme()==='dark'?'dark':'light'):v==='dark'?'dark':'light';
+ const current=useRef(appPage(1));
+ const [page,setPage]=useState(()=>({screen:1,params:{},revision:0,bootstrap:{screen:1,params:{},theme:resolveTheme(),user:null,state:{},booting:true}}));
+ const sessionResult=()=>{
+  const s=auth.current;let draft=null;if(s.user&&isVerified(s)&&s.onboarded){try{draft=recorder.draft(s.user.id)}catch{}}
+  return {user:safeUser(s.user),verified:isVerified(s),onboarded:!!s.onboarded,initialScreen:initialScreen({...s,draft}),verification:s.verification||null,booting:booting.current};
+ };
+ const snapshot=()=>{const s=auth.current;if(!s.user)throw Error('Sign in to record activities.');const d=recorder.draft(s.user.id);return activitySnapshot(d,d?.points||[],local.pending(s.user.id).length)};
+ const sameAccount=(s)=>s.token===auth.current.token&&s.user?.id===auth.current.user?.id;
+ const requireVerified=()=>{const s=auth.current;if(!isVerified(s)||!s.token||!s.onboarded)throw Error('Finish Fitvyn sign-in and onboarding first.');return s};
+ const refreshSession=async(s)=>{
+  const reply=await request('/api/session',s.token);
+  if(!reply?.user||reply.user.id!==s.user.id)throw Error('Invalid account session.');
+  if(!sameAccount(s))throw Error('Account changed. Please retry.');
+  const next={...s,user:safeUser(reply.user)};
+  await saveSession(next);
+  if(sameAccount(s))auth.current=next;
+  return next;
+ };
+ const allowedScreen=(n,params)=>validScreen(n,auth.current,{booting:booting.current,resetFlow:params?.reset===true&&!!recovery.current});
+ const openPage=(screen,rawParams={},replace=false)=>{
+  const n=Number(screen),params=safeParams(rawParams);
+  if(!allowedScreen(n,params))throw Error('Finish sign-in before opening this screen.');
+  if(!replace&&n!==current.current.screen)history.current=[...history.current.slice(-39),current.current];
+  current.current={screen:n,params};
+  const revision=++epoch.current;
+  const bootstrap={screen:n,params,theme:resolveTheme(),themePreference:themeRef.current,user:safeUser(auth.current.user),state:{...state.current},booting:booting.current};
+  if(mounted.current)setPage({screen:n,params,revision,bootstrap});
+ };
+ const back=()=>{
+  while(history.current.length){const previous=history.current.pop();if(allowedScreen(previous.screen,previous.params)){openPage(previous.screen,previous.params,true);return true}}
+  if(current.current.screen===sessionResult().initialScreen)return false;
+  openPage(sessionResult().initialScreen,{},true);return true;
+ };
+ const flush=async(s)=>{
+  if(!sameAccount(s)||!isVerified(s)||!s.token)return 0;
+  return local.flush(s.user.id,s.token);
+ };
+ const clearAccount=async({remote=true}={})=>{
+  const s=auth.current;
+  if(s.user?.id){
+   await recorder.stop(s.user.id); // preserve the paused draft and queued sessions
+   // Keep account-scoped snapshots, coaching data, recordings and queued activities.
+   // Signing out revokes access, not ownership of previously saved data.
+  }
+  if(remote&&s.token)try{await request('/api/logout',s.token,'POST',{})}catch{}
+  await SecureStore.deleteItemAsync(KEY);
+  auth.current=empty();state.current={};history.current=[];lastReceipt.current=null;recovery.current=null;
+ };
+ const installSession=async(r)=>{
+  if(typeof r.token!=='string'||!r.token||!safeUser(r.user))throw Error('Sign-in was not confirmed.');
+  if(auth.current.user&&auth.current.user.id!==r.user.id)throw Error('Sign out before using another account.');
+  const s={user:safeUser(r.user),token:r.token,onboarded:await onboardingDone(r.user.id),verification:r.verification||null};
+  await saveSession(s);
+  auth.current=s;state.current={};history.current=[];lastReceipt.current=null;recovery.current=null;
+  if(isVerified(s))try{await recorder.recover(s.user.id)}catch{}
+  return {...sessionResult(),verificationSent:r.verificationSent};
+ };
+ useEffect(()=>{
+  mounted.current=true;
+  const boot=async()=>{
+   try{
+    const cached=await readSession();
+    if(cached?.origin===origin&&typeof cached.token==='string'&&cached.token&&safeUser(cached.user)){
+     const s={...cached,user:safeUser(cached.user),onboarded:await onboardingDone(cached.user.id),verification:null};
+     auth.current=s;
+     if(isVerified(s)){
+      try{await recorder.recover(s.user.id)}catch{}
+      // Don't block startup or lose draft if the user is offline.
+      refreshSession(s).then(()=>{if(sameAccount(s))flush(auth.current).catch(()=>{})}).catch(async(error)=>{
+       if(error.status===401&&sameAccount(s)){try{await clearAccount({remote:false});if(!booting.current)openPage(2,{},true)}catch{}}
+      });
+     }
+    }
+   }catch{/* inaccessible session is not erased */}
+   if(!mounted.current)return;
+   booting.current=false;openPage(sessionResult().initialScreen,{},true);
+   if(pendingLink.current){const url=pendingLink.current;pendingLink.current=null;processLink(url);}
+  };
+  boot();
+  const appearance=Appearance.addChangeListener(({colorScheme})=>setAppAppearance(colorScheme||'light'));
+  const subscription=BackHandler.addEventListener('hardwareBackPress',back);
+  const tick=()=>{
+   const s=auth.current;if(!s.user?.id||!isVerified(s)||AppState.currentState!=='active')return;
+   try{const draft=recorder.draft(s.user.id);if(draft?.runningSince)recorder.probe(s.user.id,draft).catch(()=>{});if(local.auto(s.user.id)&&local.pending(s.user.id).length)flush(s).catch(()=>{})}catch{}
+  };
+  const interval=setInterval(tick,15000);
+  const app=AppState.addEventListener('change',next=>{if(next==='active')tick()});
+  return()=>{mounted.current=false;appearance.remove();subscription.remove();app.remove();clearInterval(interval)};
+ },[]);
+ useEffect(()=>{
+  if(booting.current||themeRef.current!=='system')return;
+  openPage(current.current.screen,current.current.params,true);
+ },[appAppearance]);
+ const processLink=(url)=>{
+  if(typeof url!=='string')return;
+  if(booting.current){pendingLink.current=url;return;}
+  const s=auth.current;
+  if(!isVerified(s)||!s.onboarded||!s.token||AppState.currentState!=='active')return;
+  const review=healthAirReviewSpec(url);
+  if(review){
+   const eligible=()=>{
+    if(!sameAccount(s)||AppState.currentState!=='active'||!isVerified(auth.current)||!auth.current.onboarded)return false;
+    try{const d=recorder.draft(s.user.id);
+     if(review.phase==='start')return !d;
+     if(!d||d.type!==review.sport)return false;
+     if(review.phase==='pause')return !!d.runningSince;
+     if(review.phase==='resume')return !d.runningSince;
+     return true;
+    }catch{return false}
+   };
+   if(!eligible()){Alert.alert('Workout request not available','Check the active Fitvyn recording and selected sport.');return;}
+   Alert.alert('Review AIR workout request','Review '+review.phase+' for your '+review.sport.toLowerCase()+' in this signed-in Fitvyn account? No recording action will run automatically.',[
+    {text:'Cancel',style:'cancel'},
+    {text:'Confirm workout review',onPress:()=>{if(!eligible())return;try{
+      const screen={start:37,pause:40,resume:41,finish:47}[review.phase];
+      openPage(screen,{sport:review.sport,airAction:review.phase});
+    }catch{}}}
+   ]);return;
+  }
+  const m=/^novahealth:\/\/(calendar|analytics|record|groups|post)(?:\/([a-f0-9-]{36}))?$/i.exec(url);
+  if(!m)return;
+  try{openPage(({calendar:92,analytics:66,record:37,groups:77,post:17})[m[1].toLowerCase()],m[2]?{postId:m[2]}:{})}catch{}
+ };
+ useEffect(()=>{
+  Linking.getInitialURL().then(processLink).catch(()=>{});
+  const sub=Linking.addEventListener('url',({url})=>processLink(url));
+  return()=>sub.remove();
+ },[]);
+ // Calls intentionally request only this user's Fitvyn and account profile APIs.
+ async function callApi(m){
+  const s=requireVerified(),details=apiDetails(m.path,m.method||'GET'),body=m.body;
+  if(details.bare==='/api/session')return {user:safeUser((await refreshSession(s)).user)};
+  if(details.method==='GET'&&body!==undefined&&body!==null)throw Error('GET cannot include a body.');
+  if(body!=null&&(typeof body!=='object'||Array.isArray(body)))throw Error('Invalid API request body.');
+  if(details.bare.startsWith('/api/records/'))validRecordScope(details,body,healthRecords(await request('/api/records',s.token)));
+  else validRecordScope(details,body);
+  if(details.bare==='/api/account/profile'){
+   const fields=['name','username','phone','dob','gender','timezone','address','occupation','country','state','city','language','visibility','avatar'];
+   if(!body||Object.keys(body).some(k=>!fields.includes(k)))throw Error('Only account profile fields can be changed here.');
+  }
+  if(!sameAccount(s))throw Error('Your account changed.');
+  const result=await request(details.path,s.token,details.method,details.method==='GET'?undefined:body).catch(e=>{e.fitvynToken=s.token;throw e});
+  if(!sameAccount(s))throw Error('Your account changed.');
+  if(details.bare==='/api/records'&&details.method==='GET')return healthRecords(result);
+  if(details.bare==='/api/schemas')return healthSchemas(result);
+  if(details.bare==='/api/account/profile'&&details.method==='PATCH')await refreshSession(s);
+  if(details.bare==='/api/account/password'&&result?.ok){await clearAccount({remote:false});history.current=[];}
+  return result;
+ }
+ async function nativeAction(action,payload={}){
+  const s=auth.current;
+  if(action==='auth.session')return sessionResult();
+  if(action==='theme.set'){
+   const value=payload.theme;if(!['light','dark','system'].includes(value))throw Error('Invalid appearance mode');
+   writeTheme(value);themeRef.current=value;setThemePref(value);return {theme:resolveTheme(),preference:value};
+  }
+  if(action==='navigation.back')return {back:true};
+  if(booting.current)throw Error('Fitvyn is starting. Please wait.');
+  if(action==='auth.login'){
+   if(s.user)throw Error('Sign out before using another account.');
+   const data={identifier:boundText(payload.identifier,254),password:boundText(payload.password,128),remember:true};
+   return installSession(await request('/api/mobile/login',null,'POST',data));
+  }
+  if(action==='auth.register'){
+   if(s.user)throw Error('Sign out before creating another account.');
+   const data=pickFields(payload,['name','email','username','phone','dob','gender','timezone','password','confirmPassword']);
+   // Stitch has no username field. Assign a unique, non-identifying handle
+   // only if the caller hasn't chosen one; they can change it via account settings.
+   if(!data.username)data.username='fitvyn'+Crypto.randomUUID().replace(/-/g,'').slice(0,14);
+   data.gender=data.gender||'Prefer not to say';data.timezone=data.timezone||Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC';data.remember=true;
+   return installSession(await request('/api/mobile/register',null,'POST',data));
+  }
+  if(action==='auth.forgot'&&!s.user){
+   const email=boundText(payload.email,254).trim();
+   const result=await request('/api/auth/recovery-code',null,'POST',{email});
+   recovery.current={email,expiresAt:Date.now()+Number(result.expiresIn||300)*1000,code:null};
+   return result;
+  }
+  if(action==='auth.stageReset'&&!s.user){
+   if(!recovery.current||recovery.current.email!==payload.email||recovery.current.expiresAt<=Date.now()||!/^\d{6}$/.test(payload.code||''))throw Error('Enter your six-digit recovery code before it expires.');
+   recovery.current={...recovery.current,code:payload.code};return {staged:true};
+  }
+  if(action==='auth.reset'&&!s.user){
+   const staged=recovery.current;
+   const data=pickFields(payload,['email','code','password','confirmPassword']);
+   if(staged?.email===data.email&&!data.code&&staged.expiresAt>Date.now())data.code=staged.code;
+   if(!/^\d{6}$/.test(data.code||''))throw Error('Request and enter a six-digit recovery code.');
+   const result=await request('/api/auth/reset-code',null,'POST',data);
+   if(result?.ok)recovery.current=null;
+   return result;
+  }
+  if(action==='auth.verify'){
+   if(!s.user||!s.token||isVerified(s))throw Error('No unverified account session.');
+   const answer=await request('/api/auth/verify-code',s.token,'POST',{code:boundText(payload.code,6)});
+   if(answer?.ok!==true)throw Error('Verification was not confirmed.');
+   await refreshSession(s);auth.current.verification=null;return {...sessionResult(),ok:true};
+  }
+  if(action==='auth.resend'){
+   if(!s.user||!s.token||isVerified(s))throw Error('No unverified account session.');
+   const timing=await request('/api/auth/send-verification-code',s.token,'POST',{});
+   auth.current.verification=timing;return timing;
+  }
+  if(action==='auth.signout'){await clearAccount();return {...sessionResult(),ok:true}}
+  if(action==='auth.onboardingComplete'){
+   if(!isVerified(s)||!s.token)throw Error('Sign in and verify your account first.');
+   const info=pickFields(payload,['sport','sports','goal','level','locationConsent','reminderConsent','units','privacy']);
+   // Persist this explicit onboarding action to the Fitvyn service; first
+   // onboarding initializes missing profile/privacy data as private in SQL.
+   const aliases={Run:'Run',Running:'Run',Runner:'Run',Walk:'Walk',Walking:'Walk',Cycle:'Cycle',Cycling:'Cycle',Cyclist:'Cycle',Hike:'Hike',Hiking:'Hike',Hiker:'Hike',Swim:'Swim',Swimming:'Swim',Indoor:'Workout','Indoor Workout':'Workout',Workout:'Workout',Mobility:'Workout','General Fitness':'Workout'};
+   const inputSports=Array.isArray(info.sports)?info.sports:[info.sport].filter(Boolean);
+   const sports=[...new Set(inputSports.map(x=>aliases[x]).filter(Boolean))];
+   const before=await request('/api/health/fitvyn/preferences',s.token);
+   const settings={onboarded:true,sports,timezone:s.user.timezone||'UTC',...(typeof info.goal==='string'&&info.goal.trim()?{goal:info.goal.slice(0,100)}:{}),...(typeof info.reminderConsent==='boolean'?{notifications:info.reminderConsent}:{}),...(['metric','imperial'].includes(info.units)?{units:info.units}:{})};
+   if(!Number.isSafeInteger(before?.revision))throw Error('Fitvyn preference service did not confirm a revision.');
+   await request('/api/health/fitvyn/preferences',s.token,'PUT',{settings,revision:before.revision});
+   if(typeof info.privacy==='string')await request('/api/health/privacy',s.token,'PUT',{activity_visibility:visibilityValue(info.privacy),futureOnly:true});
+   await SecureStore.setItemAsync(onboardingKey(s.user.id),JSON.stringify({...info,completedAt:new Date().toISOString()}));
+   auth.current={...s,onboarded:true};return {...sessionResult(),ok:true};
+  }
+  if(action==='permissions.openSettings'){await Linking.openSettings();return {opened:true}}
+  if(action==='location.status'){if(!isVerified(s))throw Error('Sign in before using GPS.');return locationStatus()}
+  if(action==='location.request'){
+   if(!isVerified(s))throw Error('Sign in before using GPS.');
+   const fg=await Location.requestForegroundPermissionsAsync();if(payload.background===true&&fg.granted)await Location.requestBackgroundPermissionsAsync();
+   return locationStatus();
+  }
+  if(action==='permissions.notifications'){
+   if(!isVerified(s))throw Error('Sign in before changing permissions.');
+   if(Platform.OS!=='android'||Number(Platform.Version)<33)return {granted:true,required:false};
+   const permission=PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS;
+   return {granted:(await PermissionsAndroid.request(permission))===PermissionsAndroid.RESULTS.GRANTED,required:true};
+  }
+  const verified=requireVerified();
+  const owner=verified.user.id;
+  if(action==='location.current'){
+   const status=await locationStatus();if(!status.servicesEnabled||!status.foreground.granted)throw Error('Enable location and grant permission first.');
+   const p=await Location.getCurrentPositionAsync({accuracy:Location.Accuracy.High});
+   return {latitude:p.coords.latitude,longitude:p.coords.longitude,accuracy:p.coords.accuracy,altitude:p.coords.altitude,timestamp:p.timestamp};
+  }
+  if(action==='location.search'){
+   const query=boundText(payload.query,180).trim();if(!query)throw Error('Enter a place to search.');
+   const status=await locationStatus();if(!status.foreground.granted)throw Error('Allow location permission to use your device geocoder.');
+   const hits=await Location.geocodeAsync(query);return {items:hits.slice(0,10).map(x=>pickFields(x,['latitude','longitude','accuracy','altitude']))};
+  }
+  if(action==='location.reverse'){
+   if(!Number.isFinite(payload.latitude)||Math.abs(payload.latitude)>90||!Number.isFinite(payload.longitude)||Math.abs(payload.longitude)>180)throw Error('Select a valid map point.');
+   const hits=await Location.reverseGeocodeAsync({latitude:payload.latitude,longitude:payload.longitude});return {items:hits.slice(0,5).map(x=>pickFields(x,['name','street','district','city','region','country','postalCode']))};
+  }
+  if(action==='air.open'){return {opened:await openAIR()};}
+  if(action==='recorder.status'){const d=recorder.draft(owner);if(d?.runningSince)recorder.probe(owner,d).catch(()=>{});return snapshot();}
+  if(action==='recorder.recover'){await recorder.recover(owner);return snapshot()}
+  if(action==='recorder.start'||action==='recorder.resume'){
+   const existing=recorder.draft(owner),sport=existing?.type||payload.sport;
+   if(!['Run','Walk','Cycle','Hike'].includes(sport))throw Error('GPS recording supports Run, Walk, Cycle and Hike. Use manual activity entry for indoor sessions.');
+   if(action==='recorder.resume'&&!existing)throw Error('There is no saved recording to resume.');
+   await recorder.start(owner,sport,day(verified.user.timezone),{autoPause:!!payload.autoPause,sportLabel:typeof payload.sportLabel==='string'?payload.sportLabel.slice(0,60):undefined});
+   return snapshot();
+  }
+  if(action==='recorder.pause'){await recorder.stop(owner);return snapshot()}
+  if(action==='recorder.lap'){
+   const d=recorder.draft(owner);if(!d?.runningSince)throw Error('Start recording before marking a lap.');
+   recorder.markLap(owner);return snapshot();
+  }
+  if(action==='recorder.finish'){
+   await recorder.stop(owner);
+   const d=recorder.draft(owner);if(!d)throw Error('There is no recording to finish.');
+   recorder.updateDraft(owner,{title:d.title||d.type+' activity',notes:d.notes||''});return snapshot();
+  }
+  if(action==='recorder.save'){
+   const d=recorder.draft(owner);if(!d||d.runningSince)throw Error('Finish recording before saving.');
+   if(d.submitted)throw Error('This recording has already been submitted.');
+   recorder.updateDraft(owner,{title:typeof payload.title==='string'?payload.title:d.title,notes:typeof payload.notes==='string'?payload.notes:d.notes});
+   const validated=recorder.draft(owner),body=activityPayload(validated),privateFields=privacyData(payload);
+   Object.assign(body.data,privateFields);body.privateOnly=privateFields.visibility==='Only Me';
+   // A persisted outbox entry is the local commit point. No draft removal
+   // precedes it. Replay is server-idempotent via the immutable native session id.
+   local.enqueue(owner,body);recorder.remove(owner);
+   const previous=lastReceipt.current?.quoteIndex??-1;
+   const receipt=completionReceipt(body.data,{owner,sessionId:body.sessionId,synced:false,lastQuote:previous});lastReceipt.current=receipt;
+   flush(verified).catch(()=>{});
+   return {receipt,pendingCount:local.pending(owner).length};
+  }
+  if(action==='recorder.discard'){
+   if(!recorder.draft(owner))return {discarded:false};
+   if(!(await confirm('Discard activity?','Your unsaved GPS recording will be removed. This cannot be undone.','Discard')))return {discarded:false};
+   if(!sameAccount(verified))throw Error('Account changed while confirming. No recording was discarded.');
+   await recorder.stop(owner);recorder.remove(owner);return {discarded:true,...snapshot()};
+  }
+  if(action==='recorder.sync'){
+   const syncedCount=await flush(verified);return {syncedCount,pendingCount:local.pending(owner).length};
+  }
+  if(action==='share.text'){
+   const message=boundText(payload.message,300000);
+   if(!message.trim())throw Error('No content to share.');
+   const result=await Share.share({message});return {shared:result.action===Share.sharedAction};
+  }
+  if(action==='share.dataExport'){
+   const data=payload.data;const json=JSON.stringify(data,null,2);
+   if(!json||json.length>15000000)throw Error('Export too large. Export individual data sections.');
+   if(Platform.OS==='android'){
+    const saf=FileSystem.StorageAccessFramework;
+    const permission=await saf.requestDirectoryPermissionsAsync();
+    if(!permission.granted)return {saved:false,cancelled:true};
+    const name='Fitvyn-export-'+new Date().toISOString().slice(0,10);
+    const uri=await saf.createFileAsync(permission.directoryUri,name,'application/json');
+    await FileSystem.writeAsStringAsync(uri,json,{encoding:FileSystem.EncodingType.UTF8});
+    return {saved:true,name:name+'.json'};
+   }
+   if(json.length>200000)throw Error('Export individual data sections on this device.');
+   const result=await Share.share({message:json,title:'Fitvyn data export'});return {shared:result.action===Share.sharedAction};
+  }
+  if(action==='media.pickAvatar'||action==='media.pickActivityPhoto'){
+   const pick=await ImagePicker.launchImageLibraryAsync({mediaTypes:['images'],allowsEditing:action==='media.pickAvatar',aspect:[1,1],quality:.8});
+   if(pick.canceled)return {cancelled:true};
+   const asset=pick.assets?.[0];if(!asset?.uri)throw Error('No photo selected.');
+   const manip=await ImageManipulator.manipulateAsync(asset.uri,[{resize:{width:action==='media.pickAvatar'?256:640}}],{compress:.75,format:ImageManipulator.SaveFormat.JPEG,base64:true});
+   if(!manip.base64||manip.base64.length>330000)throw Error('Choose a smaller image.');
+   return {base64:manip.base64,mimeType:'image/jpeg',dataUri:'data:image/jpeg;base64,'+manip.base64};
+  }
+  if(action==='file.pickTrack'){
+   const selection=await DocumentPicker.getDocumentAsync({type:['application/gpx+xml','application/xml','text/xml','application/octet-stream'],copyToCacheDirectory:true,multiple:false});
+   if(selection.canceled)return {cancelled:true};
+   const asset=selection.assets?.[0];if(!asset?.uri||!/^.+\.(gpx|tcx)$/i.test(asset.name||'')||asset.size>1500000)throw Error('Choose a GPX or TCX text file under 1.5 MB.');
+   try{const info=await FileSystem.getInfoAsync(asset.uri);if(!info.exists||info.size>1500000)throw Error('Track exceeds the supported size.');
+    const xml=await FileSystem.readAsStringAsync(asset.uri,{encoding:FileSystem.EncodingType.UTF8});if(xml.length>1500000||!/^\s*(?:<\?xml[^>]*>\s*)?<(?:gpx|TrainingCenterDatabase)\b/i.test(xml))throw Error('Choose a valid GPX or TCX file. FIT binary is not supported.');
+    return {name:asset.name,xml};
+   }finally{await FileSystem.deleteAsync(asset.uri,{idempotent:true}).catch(()=>{})}
+  }
+  throw Error('This native feature is not available in this Fitvyn build.');
+ }
+ const reply=(id,ok,data,error,revision,status)=>{
+  if(revision!==epoch.current||!mounted.current)return;
+  const result={id,ok,...(ok?{data:data??null}:{error,status:Number(status)||undefined})};
+  try{web.current?.injectJavaScript('window.__fitvynReceive&&window.__fitvynReceive('+jsonScript(result)+');true;')}catch{}
+ };
+ async function receive(event){
+  const revision=page.revision;
+  if(revision!==epoch.current)return;
+  let m;try{m=bridgeMessage(event.nativeEvent.data)}catch{return}
+  if(m.kind==='navigate'){
+   try{const n=Number(m.screen),p=safeParams(m.params);if(!allowedScreen(n,p))throw Error('Finish sign-in first.');
+    reply(m.id,true,{screen:n},null,revision);setTimeout(()=>{if(revision===epoch.current)try{openPage(n,p,!!m.replace)}catch{}},10);
+   }catch(e){reply(m.id,false,null,errorText(e),revision)}
+   return;
+  }
+  if(m.kind==='state'){
+   try{
+    const a=m.action||'get',p=m.payload||m;
+    if(a==='get'){reply(m.id,true,p.key?state.current[p.key]??null:{...state.current},null,revision);return;}
+    if(!['set','remove'].includes(a))throw Error('Invalid state operation.');
+    state.current=setSafeState(state.current,p.key,p.value,a==='remove');
+    reply(m.id,true,{ok:true},null,revision);
+   }catch(e){reply(m.id,false,null,errorText(e),revision)}
+   return;
+  }
+  // Serialise native mutations. API requests run independently but cannot
+  // use a stale token/result after auth or navigation changes.
+  const mutation=m.kind==='native'&&!['auth.session','recorder.status','location.status','location.current','location.search','location.reverse'].includes(m.action);
+  if(mutation&&operation.current){reply(m.id,false,null,'Another action is finishing. Try again.',revision);return;}
+  if(m.kind==='api'&&apiInFlight.current>=12){reply(m.id,false,null,'Too many simultaneous requests. Retry.',revision);return;}
+  if(mutation)operation.current=true;if(m.kind==='api')apiInFlight.current++;
+  try{
+   const result=m.kind==='api'?await callApi(m):await nativeAction(m.action,m.payload||{});
+   reply(m.id,true,result,null,revision);
+   if(m.action==='navigation.back'&&revision===epoch.current)setTimeout(()=>{if(revision===epoch.current)back()},10);
+   // Shared password change revokes all sessions; no subsequent screen claims
+   // access with that revoked token.
+   if(m.kind==='api'&&m.path==='/api/account/password'&&!auth.current.user)setTimeout(()=>{if(revision===epoch.current)openPage(2,{},true)},20);
+  }catch(e){
+   reply(m.id,false,null,errorText(e),revision,e.status);
+   if(m.kind==='api'&&e.status===401&&auth.current.user&&e.fitvynToken===auth.current.token){const before=auth.current;clearAccount({remote:false}).then(()=>{if(!auth.current.user||auth.current===before)openPage(2,{},true)}).catch(()=>{})}
+  }finally{if(mutation)operation.current=false;if(m.kind==='api')apiInFlight.current--;}
+ }
+ const visual=useMemo(()=>htmlWithBootstrap(screens[page.screen],page.bootstrap),[page.revision]);
+ const dark=resolveTheme(themePref)==='dark';
+ const allowedNav=r=>allowedNavigation(r.url);
+ const failed=()=>Alert.alert('Fitvyn could not load this screen','Your saved recording is unchanged.',[{text:'Retry',onPress:()=>{try{openPage(current.current.screen,current.current.params,true)}catch{}}}]);
+ return <SafeAreaView edges={['top','bottom','left','right']} style={{flex:1,backgroundColor:dark?'#161E1A':'#F9FAF5'}}><StatusBar barStyle={dark?'light-content':'dark-content'} backgroundColor={dark?'#161E1A':'#F9FAF5'}/><View style={{flex:1}}><WebView key={page.revision} ref={web} source={{html:visual,baseUrl:LOCAL}} originWhitelist={['*']} onShouldStartLoadWithRequest={allowedNav} javaScriptEnabled domStorageEnabled={false} cacheEnabled={false} incognito mixedContentMode="never" allowFileAccess={false} allowFileAccessFromFileURLs={false} allowUniversalAccessFromFileURLs={false} javaScriptCanOpenWindowsAutomatically={false} setSupportMultipleWindows={false} allowsLinkPreview={false} thirdPartyCookiesEnabled={false} sharedCookiesEnabled={false} onMessage={receive} onError={failed} onRenderProcessGone={failed} style={{flex:1,backgroundColor:dark?'#161E1A':'#F9FAF5'}}/></View></SafeAreaView>;
+}
+// Host-only recovery is not an alternate product design; the bundled Stitch
+// screen remains the UI. A genuine native failure can remount without deleting
+// the user's account, SQLite recordings or outbox.
+class HostBoundary extends React.Component{
+ state={failed:false,revision:0};
+ static getDerivedStateFromError(){return {failed:true}}
+ render(){
+  if(!this.state.failed)return <FitvynHost key={this.state.revision}/>;
+  return <SafeAreaView style={{flex:1,justifyContent:'center',padding:28,backgroundColor:'#161E1A',alignItems:'center'}}><Text accessibilityRole="header" style={{fontSize:28,fontWeight:'700',color:'#F9FAF5'}}>Fitvyn</Text><Text style={{fontSize:16,color:'#F9FAF5',textAlign:'center',marginVertical:24}}>Fitvyn could not open this screen. Your saved activities remain on this device.</Text><Pressable accessibilityRole="button" accessibilityLabel="Retry opening Fitvyn" onPress={()=>this.setState(s=>({failed:false,revision:s.revision+1}))} style={{padding:16,borderRadius:20,backgroundColor:'#A8C9B0'}}><Text style={{fontSize:16,fontWeight:'700',color:'#161E1A'}}>Try again</Text></Pressable></SafeAreaView>;
+ }
+}
+export default function App(){return <SafeAreaProvider><HostBoundary/></SafeAreaProvider>}

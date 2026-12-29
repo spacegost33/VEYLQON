@@ -20,8 +20,12 @@ try {
   await admin.query(access.replaceAll('REPLACE_WITH_HYPERDRIVE_ROLE','edge_test'));
   const migration=await readFile(new URL('./migrations/veylqon-fitvyn.sql',import.meta.url),'utf8');
   await admin.query(migration); // additive and idempotent with openDb
+  await admin.query(await readFile(new URL('./migrations/veylqon-fitvyn-admin-management.sql',import.meta.url),'utf8'));
+  await admin.query(await readFile(new URL('./migrations/veylqon-fitvyn-consumer.sql',import.meta.url),'utf8'));
   const fitvynAccess=await readFile(new URL('./fitvyn-access.sql',import.meta.url),'utf8');
   await admin.query(fitvynAccess.replaceAll('REPLACE_WITH_HYPERDRIVE_ROLE','edge_test'));
+  const consumerAccess=await readFile(new URL('./fitvyn-consumer-access.sql',import.meta.url),'utf8');
+  await admin.query(consumerAccess.replaceAll('REPLACE_WITH_HYPERDRIVE_ROLE','edge_test'));
   const operator='disposable-fitvyn-owner';
   await admin.query('INSERT INTO nx2_users(id,email,password,name,created,email_verified) VALUES($1,$2,$3,$4,$5,1)',[operator,'fitvyn-owner@example.test','not-a-password','Disposable operator',now()]);
   const bootstrap=await readFile(new URL('./migrations/fitvyn-admin-bootstrap.manual.sql',import.meta.url),'utf8');
@@ -37,6 +41,8 @@ Object.assign(process.env,{NODE_ENV:'production',APP_ORIGIN:'https://nova-x-ecos
 await withDatabase(env,async db=>{
   assert.equal(Number((await db.query('SELECT price_paise FROM fv_plan WHERE singleton=1')).rows[0].price_paise),1000);
   assert.equal((await db.query('SELECT status FROM fv_admin_members')).rows[0].status,'pending');
+  assert.equal(Number((await db.query('SELECT count(*) AS n FROM nh_fitvyn_preferences')).rows[0].n),0);
+  assert.equal(Number((await db.query('SELECT count(*) AS n FROM fv_catalogue')).rows[0].n),0);
   await assert.rejects(db.query('UPDATE fv_admin_bootstrap SET owner=?',[secret()]),{code:'42501'});
   await assert.rejects(db.query('DELETE FROM fv_admin_audit'),{code:'42501'});
   const limit=limiter(db);

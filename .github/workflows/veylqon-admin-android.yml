@@ -1,0 +1,100 @@
+name: VEYLQON Admin Android APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: apps/admin-mobile
+    env:
+      APK_NAME: VEYLQON-Admin-1.0.0.apk
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: apps/admin-mobile/package-lock.json
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Configure Android SDK
+        run: |
+          echo "ANDROID_HOME=$ANDROID_SDK_ROOT" >> "$GITHUB_ENV"
+          SDKMANAGER="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" "platform-tools" "platforms;android-35" "platforms;android-36" "build-tools;35.0.0" "build-tools;36.0.0"
+
+      - name: Install dependencies and run tests
+        run: |
+          npm ci
+          npm test
+          mkdir -p "$RUNNER_TEMP/admin-policy"
+          javac -d "$RUNNER_TEMP/admin-policy" native/AdminNavigationPolicy.java tests/AdminNavigationPolicyTest.java
+          java -cp "$RUNNER_TEMP/admin-policy" com.reactnativecommunity.webview.AdminNavigationPolicyTest
+
+      - name: Generate native Android app
+        run: npx expo prebuild --platform android --clean --no-install
+
+      - name: Configure existing release signer
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: python3 ../../scripts/configure-health-signing.py
+
+      - name: Assemble signed release APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew :app:assembleRelease --no-daemon
+
+      - name: Verify Android APK identity, signature and restricted permissions
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk=android/app/build/outputs/apk/release/app-release.apk
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          "$tools/apksigner" verify --verbose "$apk"
+          "$tools/aapt" dump badging "$apk" | grep -F "package: name='com.veylqon.admin' versionCode='1' versionName='1.0.0'"
+          "$tools/aapt" dump badging "$apk" | grep -F "application-label:'VEYLQON Admin'"
+          "$tools/aapt" dump permissions "$apk" | tee /tmp/admin-apk-permissions.txt
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          raw=Path('/tmp/admin-apk-permissions.txt').read_text()
+          perms=set(re.findall(r"uses-permission(?:-sdk-\d+)?: name='([^']+)'",raw))
+          assert 'android.permission.INTERNET' in perms, 'INTERNET permission missing'
+          # AndroidX may generate an app-owned signature permission. It cannot
+          # grant device data access, and all other Android permissions fail.
+          allowed={'android.permission.INTERNET','com.veylqon.admin.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'}
+          assert not perms-allowed, f'Unexpected Android permissions: {sorted(perms-allowed)}'
+          PY
+          "$tools/aapt" dump xmltree "$apk" AndroidManifest.xml | tee /tmp/admin-apk-manifest.txt
+          grep -Eq 'android:allowBackup[^=]*=\(type 0x12\)0x0' /tmp/admin-apk-manifest.txt
+          grep -Eq 'android:usesCleartextTraffic[^=]*=\(type 0x12\)0x0' /tmp/admin-apk-manifest.txt
+          cp "$apk" "$APK_NAME"
+
+      - name: Upload signed Admin APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: veylqon-admin-signed-apk
+          path: apps/admin-mobile/${{ env.APK_NAME }}
+          if-no-files-found: error
+          retention-days: 14

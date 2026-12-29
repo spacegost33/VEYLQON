@@ -2,6 +2,7 @@
 // All amounts are integer INR paise, never floats. No unverified payment grants.
 import {assert,digest,email,now,passwordMatches,secret,uuid} from '../../core/util.js';
 import {sessionToken} from '../../core/auth.js';
+import {fitvynManagementSchema,fitvynManagementRoute,fitvynRole,fitvynRolePermissions,hasFitvynPermission,adminRoles,fitvynCatalogue} from './fitvyn-admin-management.js';
 import {createCipheriv,createDecipheriv,createHmac,randomBytes,timingSafeEqual} from 'node:crypto';
 
 const prefix='/api/health/';
@@ -26,7 +27,8 @@ export const fitvynSchema=[
   `CREATE TABLE IF NOT EXISTS fv_memberships(owner TEXT PRIMARY KEY REFERENCES nx2_users(id) ON DELETE CASCADE,expires TEXT NOT NULL,updated TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS fv_activations(id TEXT PRIMARY KEY,owner TEXT REFERENCES nx2_users(id) ON DELETE SET NULL,coupon TEXT NOT NULL REFERENCES fv_coupons(code),price_paise INTEGER NOT NULL,discount_paise INTEGER NOT NULL,total_paise INTEGER NOT NULL CHECK(total_paise=0),created TEXT NOT NULL,expires TEXT NOT NULL,UNIQUE(owner,coupon))`,
   `CREATE INDEX IF NOT EXISTS fv_memberships_expiry ON fv_memberships(expires)`,
-  `CREATE INDEX IF NOT EXISTS fv_admin_audit_created ON fv_admin_audit(created)`
+  `CREATE INDEX IF NOT EXISTS fv_admin_audit_created ON fv_admin_audit(created)`,
+  ...fitvynManagementSchema
 ];
 
 export const recordFitvynAdminAudit=(db,actor,action,detail={})=>db.query('INSERT INTO fv_admin_audit(id,actor,action,detail,created) VALUES(?,?,?,?,?)',[uuid(),actor,action,JSON.stringify(detail),now()]);
@@ -79,7 +81,7 @@ async function sessionAdmin(db,user,req){
   if(!t)return null;
   return row(db,`SELECT s.expires FROM fv_admin_sessions s JOIN fv_admin_members a ON a.owner=s.owner
       JOIN nx2_sessions n ON n.token=s.session_hash AND n.owner=s.owner JOIN nx2_users u ON u.id=s.owner
-      WHERE s.session_hash=? AND s.owner=? AND s.expires>? AND n.expires>? AND a.status='active' AND u.email_verified=1`,[digest(t),user.id,now(),now()]);
+      WHERE s.session_hash=? AND s.owner=? AND s.expires>? AND n.expires>? AND a.status='active' AND u.email_verified=1 AND NOT EXISTS(SELECT 1 FROM fv_admin_roles r WHERE r.owner=a.owner AND r.enabled=0)`,[digest(t),user.id,now(),now()]);
 }
 export async function isFitvynAdminSession(db,user,req){
   return !!req&&!!user?.emailVerified&&/^[a-fA-F0-9]{64}$/.test(process.env.VEYLQON_FITVYN_MFA_KEY||'')&&!!(await sessionAdmin(db,user,req));
@@ -87,6 +89,8 @@ export async function isFitvynAdminSession(db,user,req){
 async function assertSession(db,user,req){
   key();assert(await sessionAdmin(db,user,req),'Fitvyn administrator MFA required',403);
 }
+export async function isFitvynAdminPermission(db,user,req,permission){return await isFitvynAdminSession(db,user,req)&&await hasFitvynPermission(db,user.id,permission)}
+async function assertScope(db,user,req,permission){await assertSession(db,user,req);assert(await hasFitvynPermission(db,user.id,permission),'Fitvyn administrator permission required',403)}
 async function openAdminSession(db,user,req){
   const expires=inMs(sessionMs),hash=digest(sessionToken(req));
   const valid=await row(db,'SELECT owner FROM nx2_sessions WHERE token=? AND owner=? AND expires>?',[hash,user.id,now()]);
@@ -143,6 +147,14 @@ export default async function fitvynRoutes(ctx){
   if(path!==memberPath&&!path.startsWith(memberPath+'/')&&!path.startsWith(adminPath))return false;
   const uid=user.id;
   if(path===memberPath&&method==='GET')return send(await membershipStatus(db,uid));
+  if(path===memberPath+'/catalogue'&&method==='GET'){
+    const active=(await membershipStatus(db,uid)).active;
+    return send({items:(await fitvynCatalogue(db)).map(item=>active?{...item,locked:false}:{...item,sessions:[],locked:true})});
+  }
+  if(path===memberPath+'/receipts'&&method==='GET'){
+    const items=(await db.query('SELECT id,coupon,price_paise,discount_paise,total_paise,created,expires FROM fv_activations WHERE owner=? ORDER BY created DESC,id LIMIT 200',[uid])).rows;
+    return send({items:items.map(r=>({id:r.id,code:r.coupon,pricePaise:Number(r.price_paise),discountPaise:Number(r.discount_paise),totalPaise:Number(r.total_paise),createdAt:r.created,expiresAt:r.expires,currency:'INR'}))});
+  }
   if(path===memberPath+'/quote'&&method==='POST'){
     await rate('fitvyn-quote:'+uid,20,60000);
     return send(await quote(db,uid,(await body()).code));
@@ -169,19 +181,20 @@ export default async function fitvynRoutes(ctx){
   const action=path.slice(adminPath.length);
   if(action==='access'&&method==='GET'){
     const member=await adminMember(db,uid);
-    if(!member||!user.emailVerified)return send({admin:false});
+    const role=await fitvynRole(db,uid);
+    if(!member||!role||!user.emailVerified)return send({admin:false});
     const session=await isFitvynAdminSession(db,user,req)?await sessionAdmin(db,user,req):null;
-    return send({admin:true,status:member.status,mfaVerified:!!session,mfaExpiresAt:session?.expires||null});
+    return send({admin:true,status:member.status,mfaVerified:!!session,mfaExpiresAt:session?.expires||null,role:role.role,permissions:role.permissions});
   }
-  assert(await adminMember(db,uid)&&user.emailVerified,'Fitvyn administrator only',403);
-  if(['enroll/start','enroll/finish','verify','invite'].includes(action)&&method==='POST'){
+  assert(await fitvynRole(db,uid)&&user.emailVerified,'Fitvyn administrator only',403);
+  if(['enroll/start','enroll/finish','verify','invite','roles/change'].includes(action)&&method==='POST'){
     // One per-account shared bucket for all MFA routes, also subject to the dispatch IP limit.
     await rate('fitvyn-mfa:'+uid,10,300000);
     key();
     const b=await body();
     if(action==='enroll/start')return send(await db.transaction(async tx=>{
       await checkedAdminUser(tx,uid,b.password);
-      const member=await adminMember(tx,uid,true);checkInvite(member,b.enrollmentToken);
+      const member=await adminMember(tx,uid,true);assert(await fitvynRole(tx,uid),'Fitvyn administrator only',403);checkInvite(member,b.enrollmentToken);
       const seed=member.totp_cipher?decryptSeed(uid,member.totp_cipher):randomBytes(20),encoded=base32(seed);
       if(!member.totp_cipher){
         await tx.query('UPDATE fv_admin_members SET totp_cipher=? WHERE owner=?',[encryptSeed(uid,seed),uid]);
@@ -191,7 +204,7 @@ export default async function fitvynRoutes(ctx){
       return {secret:encoded,otpauthUri:`otpauth://totp/${label}?secret=${encoded}&issuer=${issuer}&algorithm=SHA1&digits=6&period=30`};
     }));
     if(action==='enroll/finish')return send(await db.transaction(async tx=>{
-      const member=await adminMember(tx,uid,true);checkInvite(member,b.enrollmentToken);
+      const member=await adminMember(tx,uid,true);assert(await fitvynRole(tx,uid),'Fitvyn administrator only',403);checkInvite(member,b.enrollmentToken);
       const step=checkCode(uid,member,b.code);
       await tx.query("UPDATE fv_admin_members SET status='active',activated=?,invite_hash=NULL,invite_expires=NULL,last_step=? WHERE owner=?",[now(),step,uid]);
       await recordFitvynAdminAudit(tx,uid,'enrollment_completed');
@@ -199,7 +212,7 @@ export default async function fitvynRoutes(ctx){
     }));
     if(action==='verify')return send(await db.transaction(async tx=>{
       await checkedAdminUser(tx,uid,b.password);
-      const member=await adminMember(tx,uid,true);assert(member?.status==='active','Finish administrator enrollment',403);
+      const member=await adminMember(tx,uid,true);assert(member?.status==='active'&&await fitvynRole(tx,uid),'Finish administrator enrollment',403);
       const step=checkCode(uid,member,b.code);
       await tx.query('UPDATE fv_admin_members SET last_step=? WHERE owner=?',[step,uid]);
       await recordFitvynAdminAudit(tx,uid,'mfa_verified');
@@ -208,7 +221,8 @@ export default async function fitvynRoutes(ctx){
     if(action==='invite'){
       // An unlocked admin session alone is insufficient: fresh password + unused
       // authenticator code required for each grant. Never assign other roles.
-      await assertSession(db,user,req);
+      await assertScope(db,user,req,'admins');
+      const role=b.role??'operator';assert(adminRoles.includes(role),'Invalid admin role');
       assert(typeof b.email==='string','Existing verified email required');
       const targetEmail=email(b.email);
       return send(await db.transaction(async tx=>{
@@ -218,7 +232,7 @@ export default async function fitvynRoutes(ctx){
         await plan(tx,true);
         assert(await row(tx,'SELECT singleton FROM fv_admin_bootstrap WHERE singleton=1'),'Initial admin bootstrap is missing',503);
         const member=await adminMember(tx,uid,true);assert(member?.status==='active','Fitvyn administrator only',403);
-        assert(await sessionAdmin(tx,user,req),'Fitvyn administrator MFA required',403);
+        await assertScope(tx,user,req,'admins');
         const step=checkCode(uid,member,b.code);
         const target=await row(tx,'SELECT id,email_verified FROM nx2_users WHERE email=?',[targetEmail]);
         assert(target&&Number(target.email_verified)===1&&target.id!==uid,'Invite an existing, verified account',400);
@@ -226,9 +240,25 @@ export default async function fitvynRoutes(ctx){
         assert(!existing||(existing.status==='pending'&&existing.origin==='invite'&&existing.invite_expires<=now()),'That account already has an administrator grant',409);
         const token=secret(),expires=inMs(invitationMs);
         await tx.query('INSERT INTO fv_admin_members(owner,status,origin,invited_by,created,invite_hash,invite_expires) VALUES(?,?,?,?,?,?,?) ON CONFLICT(owner) DO UPDATE SET invited_by=excluded.invited_by,invite_hash=excluded.invite_hash,invite_expires=excluded.invite_expires,totp_cipher=NULL,last_step=-1',[target.id,'pending','invite',uid,now(),digest(token),expires]);
+        await tx.query('INSERT INTO fv_admin_roles(owner,role,enabled,updated) VALUES(?,?,1,?) ON CONFLICT(owner) DO UPDATE SET role=excluded.role,enabled=1,updated=excluded.updated',[target.id,role,now()]);
         await tx.query('UPDATE fv_admin_members SET last_step=? WHERE owner=?',[step,uid]);
-        await recordFitvynAdminAudit(tx,uid,'admin_invited',{operator:target.id});
-        return {enrollmentToken:token,expiresAt:expires};
+        await recordFitvynAdminAudit(tx,uid,'admin_invited',{operator:target.id,role});
+        return {enrollmentToken:token,expiresAt:expires,role};
+      }));
+    }
+    if(action==='roles/change'){
+      await assertScope(db,user,req,'admins');
+      assert(typeof b.owner==='string'&&b.owner.length<=100&&b.owner!==uid&&adminRoles.includes(b.role)&&typeof b.enabled==='boolean'&&b.confirmed===true,'Confirm a scoped operator role change');
+      return send(await db.transaction(async tx=>{
+        await checkedAdminUser(tx,uid,b.password);
+        await plan(tx,true);await assertScope(tx,user,req,'admins');
+        const member=await adminMember(tx,uid,true),target=await adminMember(tx,b.owner,true);
+        assert(target&&target.origin==='invite','Only delegated operators can be changed',404);
+        const step=checkCode(uid,member,b.code);
+        await tx.query('INSERT INTO fv_admin_roles(owner,role,enabled,updated) VALUES(?,?,?,?) ON CONFLICT(owner) DO UPDATE SET role=excluded.role,enabled=excluded.enabled,updated=excluded.updated',[b.owner,b.role,b.enabled?1:0,now()]);
+        await tx.query('DELETE FROM fv_admin_sessions WHERE owner=?',[b.owner]);
+        await tx.query('UPDATE fv_admin_members SET last_step=? WHERE owner=?',[step,uid]);
+        await recordFitvynAdminAudit(tx,uid,'admin_role_changed',{operator:b.owner,role:b.role,enabled:b.enabled});return {ok:true};
       }));
     }
   }
@@ -239,12 +269,45 @@ export default async function fitvynRoutes(ctx){
   }
   await assertSession(db,user,req);
   await rate('fitvyn-admin:'+uid,40,60000);
-  if(action==='dashboard'&&method==='GET')return send(await getDashboard(db));
+  if(action==='dashboard'&&method==='GET'){
+    await assertScope(db,user,req,'overview');const data=await getDashboard(db),role=await fitvynRole(db,uid);
+    if(!role.permissions.includes('billing')){delete data.plan;delete data.coupons}
+    if(!role.permissions.includes('admins')&&!role.permissions.includes('audit'))delete data.admins;
+    if(!role.permissions.includes('audit'))delete data.audit;return send({...data,role:role.role,permissions:role.permissions});
+  }
+  if(action==='audit'&&method==='GET'){await assertScope(db,user,req,'audit');return send({items:(await db.query('SELECT id,actor,action,detail,created FROM fv_admin_audit ORDER BY created DESC,id DESC LIMIT 200')).rows.map(r=>({...r,detail:JSON.parse(r.detail)}))})}
+  if(action==='roles'&&method==='GET'){
+    await assertScope(db,user,req,'admins');
+    const items=(await db.query("SELECT m.owner,m.status,m.origin,m.created,m.activated,r.role,r.enabled FROM fv_admin_members m LEFT JOIN fv_admin_roles r ON r.owner=m.owner ORDER BY m.created LIMIT 200")).rows.map(r=>({...r,role:r.origin==='sql'?'owner':r.role||'operator',enabled:r.enabled==null||!!r.enabled}));
+    return send({items,roles:fitvynRolePermissions,service:'fitvyn'});
+  }
+  if(action==='plan'&&method==='GET'){await assertScope(db,user,req,'billing');return send({plan:await plan(db)})}
+  if(action==='coupons'&&method==='GET'){await assertScope(db,user,req,'billing');return send({items:(await db.query('SELECT * FROM fv_coupons ORDER BY created DESC LIMIT 200')).rows.map(couponOut)})}
+  if(action==='membership-analytics'&&method==='GET'){
+    await assertScope(db,user,req,'billing');const current=await getDashboard(db);
+    const since=new Date(Date.now()-29*86400000).toISOString().slice(0,10),grouped=(await db.query("SELECT SUBSTR(created,1,10) AS day,COUNT(*) AS activations,COALESCE(SUM(total_paise),0) AS revenue,COALESCE(SUM(discount_paise),0) AS discounts FROM fv_activations WHERE created>=? GROUP BY SUBSTR(created,1,10) ORDER BY day",[since])).rows;
+    const days=Array.from({length:30},(_,i)=>new Date(Date.now()-(29-i)*86400000).toISOString().slice(0,10)).map(day=>{const r=grouped.find(x=>x.day===day);return {day,activations:Number(r?.activations||0),verifiedRevenuePaise:Number(r?.revenue||0),discountPaise:Number(r?.discounts||0)}});
+    return send({metrics:current.metrics,days,paymentsEnabled:false,currency:'INR'});
+  }
+  if(action==='coupon-utilization'&&method==='GET'){
+    await assertScope(db,user,req,'billing');
+    const items=(await db.query("SELECT c.code,c.kind,c.value,c.uses,c.max_uses,c.enabled,c.expires,COUNT(a.id) AS activations,COALESCE(SUM(a.discount_paise),0) AS discounts FROM fv_coupons c LEFT JOIN fv_activations a ON a.coupon=c.code GROUP BY c.code,c.kind,c.value,c.uses,c.max_uses,c.enabled,c.expires ORDER BY c.code LIMIT 200")).rows.map(r=>({code:r.code,kind:r.kind,value:Number(r.value),uses:Number(r.uses),maxUses:Number(r.max_uses),enabled:!!r.enabled,expiresAt:r.expires,activations:Number(r.activations),discountPaise:Number(r.discounts)}));return send({items,currency:'INR'});
+  }
+  if(action==='coupons/edit'&&method==='PUT'){
+    const b=await body(),code=couponCode(b.code);
+    assert(whole(b.maxUses,1,1000000)&&typeof b.enabled==='boolean','Specify coupon limit and enabled');
+    assert(typeof b.expiresAt==='string'&&Number.isFinite(Date.parse(b.expiresAt))&&Date.parse(b.expiresAt)>Date.now()&&Date.parse(b.expiresAt)<=Date.now()+3*366*86400000,'Specify a future coupon expiry within three years');
+    return send(await db.transaction(async tx=>{
+      await plan(tx,true);await assertScope(tx,user,req,'billing');const c=await row(tx,'SELECT * FROM fv_coupons WHERE code=?'+lock(tx),[code]);assert(c,'Coupon not found',404);
+      assert(b.maxUses>=Number(c.uses),'Limit cannot be below existing uses',409);
+      assert((b.kind===undefined||b.kind===c.kind)&&(b.value===undefined||b.value===Number(c.value))&&(b.eligibility===undefined||b.eligibility===c.eligibility),'Create a new coupon for a changed discount or eligibility',409);
+      await tx.query('UPDATE fv_coupons SET expires=?,max_uses=?,enabled=? WHERE code=?',[new Date(b.expiresAt).toISOString(),b.maxUses,b.enabled?1:0,code]);await recordFitvynAdminAudit(tx,uid,'coupon_updated',{code,maxUses:b.maxUses,enabled:b.enabled});return {coupon:couponOut(await row(tx,'SELECT * FROM fv_coupons WHERE code=?',[code]))};
+    }));
+  }
   if(action==='plan'&&method==='PUT'){
     const b=await body();assert(whole(b.pricePaise,100,10000000)&&whole(b.periodDays,1,365)&&typeof b.enabled==='boolean','Specify price in paise (minimum ₹1), membership days (1–365), and enabled');
     return send(await db.transaction(async tx=>{
-      assert(await sessionAdmin(tx,user,req),'Fitvyn administrator MFA required',403);
-      const previous=await plan(tx,true);
+      const previous=await plan(tx,true);await assertScope(tx,user,req,'billing');
       await tx.query('UPDATE fv_plan SET price_paise=?,period_days=?,enabled=?,updated=? WHERE singleton=1',[b.pricePaise,b.periodDays,b.enabled?1:0,now()]);
       await recordFitvynAdminAudit(tx,uid,'plan_changed',{previous,pricePaise:b.pricePaise,periodDays:b.periodDays,enabled:b.enabled});
       return {plan:await plan(tx)};
@@ -256,8 +319,7 @@ export default async function fitvynRoutes(ctx){
     assert(typeof b.expiresAt==='string'&&Number.isFinite(Date.parse(b.expiresAt))&&Date.parse(b.expiresAt)>Date.now()&&Date.parse(b.expiresAt)<=Date.now()+3*366*86400000,'Specify a future coupon expiry within three years');
     const expires=new Date(b.expiresAt).toISOString();
     return send(await db.transaction(async tx=>{
-      assert(await sessionAdmin(tx,user,req),'Fitvyn administrator MFA required',403);
-      await plan(tx,true);assert(!await row(tx,'SELECT code FROM fv_coupons WHERE code=?',[code]),'Coupon already exists',409);
+      await plan(tx,true);await assertScope(tx,user,req,'billing');assert(!await row(tx,'SELECT code FROM fv_coupons WHERE code=?',[code]),'Coupon already exists',409);
       await tx.query('INSERT INTO fv_coupons(code,kind,value,expires,max_uses,eligibility,created) VALUES(?,?,?,?,?,?,?)',[code,b.kind,b.value,expires,b.maxUses,b.eligibility,now()]);
       await recordFitvynAdminAudit(tx,uid,'coupon_created',{code});
       return {coupon:couponOut(await row(tx,'SELECT * FROM fv_coupons WHERE code=?',[code]))};
@@ -266,11 +328,11 @@ export default async function fitvynRoutes(ctx){
   if(action==='coupons/disable'&&method==='POST'){
     const code=couponCode((await body()).code);
     return send(await db.transaction(async tx=>{
-      assert(await sessionAdmin(tx,user,req),'Fitvyn administrator MFA required',403);
-      await plan(tx,true);assert((await tx.query('UPDATE fv_coupons SET enabled=0 WHERE code=?',[code])).count,'Coupon not found',404);
+      await plan(tx,true);await assertScope(tx,user,req,'billing');assert((await tx.query('UPDATE fv_coupons SET enabled=0 WHERE code=?',[code])).count,'Coupon not found',404);
       await recordFitvynAdminAudit(tx,uid,'coupon_disabled',{code});return {ok:true};
     }));
   }
+  if(await fitvynManagementRoute(ctx,action,{assertSession,recordAudit:recordFitvynAdminAudit}))return true;
   // No generic user/record edit, user search, activity exports, or admin-created
   // memberships. Users redeem their own published coupons via their own sessions.
   assert(false,'Fitvyn administrator endpoint not found',404);

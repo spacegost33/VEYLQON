@@ -1,0 +1,1226 @@
+[
+  {
+    "folder": "01._splash",
+    "sha256_original": "a61c79368b7bab375d61b4b085ab2941f95e91ab66257a863d7871cfa3bec0a0",
+    "original_bytes": 15688,
+    "optimized_bytes": 15688,
+    "screen": 1,
+    "role": "consumer",
+    "sanitized_sha256": "55b05d2b3605e657351b5ef71d81adbf9246ea4e4275ba51a145cac2d178621d"
+  },
+  {
+    "folder": "02._get_started",
+    "sha256_original": "2c5e24501c834ff9212f88e441d4ff32cb416535e31a93cec46ceda94526f92c",
+    "original_bytes": 955281,
+    "optimized_bytes": 600962,
+    "screen": 2,
+    "role": "consumer",
+    "sanitized_sha256": "5b118a2769d7d4b10768b252775128fe0fb0db77dd40379ded222d194d767a06"
+  },
+  {
+    "folder": "03._login",
+    "sha256_original": "ce0301dc03cd1bba995c9c9aede32f469c2a9e0b8916c2327cf0a6aa5511b1cd",
+    "original_bytes": 21001,
+    "optimized_bytes": 21001,
+    "screen": 3,
+    "role": "consumer",
+    "sanitized_sha256": "3e38abe137c735f123e994a26e3382032e69912bef934b1c0ceb6c39a46c57f0"
+  },
+  {
+    "folder": "04._sign_up",
+    "sha256_original": "07efa03a2e78c018eca2e15c46c923d64deb0ccf9c30070ff57e84d3f3bb6db6",
+    "original_bytes": 25087,
+    "optimized_bytes": 25087,
+    "screen": 4,
+    "role": "consumer",
+    "sanitized_sha256": "bcd7eef7df0b94fcd26952a9ee839f388dd90b9764d99bc7b24d29f7a836a6bb"
+  },
+  {
+    "folder": "05._email_verification_otp",
+    "sha256_original": "01d1125b73b925b891a15a1502cd55fcd6a125eff08ba18ea81e1a185da19645",
+    "original_bytes": 21498,
+    "optimized_bytes": 21498,
+    "screen": 5,
+    "role": "consumer",
+    "sanitized_sha256": "9b69c39673b4a2906804b0ad7bf0ad026cd54f7120781acfa048984f16fe6e5b"
+  },
+  {
+    "folder": "06._forgot_password",
+    "sha256_original": "c6fd7c3f5fd20d753a590c7b9b6aba3140d97f751111c284e99fbd5747834e16",
+    "original_bytes": 20763,
+    "optimized_bytes": 20763,
+    "screen": 6,
+    "role": "consumer",
+    "sanitized_sha256": "8028ba10dc5335ad0ed4b987c521a70f22073ed6a0e2a6a7133664247b3dac26"
+  },
+  {
+    "folder": "07._reset_password",
+    "sha256_original": "36bf91c8d99ff976fa49de7be932581e848926b8eb2fd23ad43b4c1192d6078a",
+    "original_bytes": 21542,
+    "optimized_bytes": 21542,
+    "screen": 7,
+    "role": "consumer",
+    "sanitized_sha256": "4a996764396b2711df415fad095a68c10ffe09c1bdfdf1cdd56b3b44eba86164"
+  },
+  {
+    "folder": "08._welcome_sport_preferences",
+    "sha256_original": "b851d055d89858c48ef6ff1285fd203c05470be685553c41df8a05f71609fbaf",
+    "original_bytes": 24665,
+    "optimized_bytes": 24665,
+    "screen": 8,
+    "role": "consumer",
+    "sanitized_sha256": "314696e157e056040d841bde2d51638c322d6c184efc2da320ef26c9cdee63d9"
+  },
+  {
+    "folder": "09._fitness_goal_selection",
+    "sha256_original": "2ff7904f971d556ab66482fdbcfa8e4acf4accd9963cf07d39c19bd5d3cd3c5b",
+    "original_bytes": 21846,
+    "optimized_bytes": 21846,
+    "screen": 9,
+    "role": "consumer",
+    "sanitized_sha256": "7a2a30f94dc9696f823db34bc3eb0f4c62577b5c7f773eb34f92497ebaf1643d"
+  },
+  {
+    "folder": "10._privacy_permission_setup",
+    "sha256_original": "efcba51cb9eb66afe82e447235d12d5137bdcccb063814e9c8f8cf500a8431da",
+    "original_bytes": 21273,
+    "optimized_bytes": 21273,
+    "screen": 10,
+    "role": "consumer",
+    "sanitized_sha256": "3dd20e2f96f09dc2eb191f7573076d4e7b1a7007c804d8b26adabfdafe99f180"
+  },
+  {
+    "folder": "11._home_dashboard",
+    "sha256_original": "ee389226f9a7601c1bc342a40e74b2ef80848baf220e8f8b7e5339aab599ec07",
+    "original_bytes": 991124,
+    "optimized_bytes": 3663744,
+    "screen": 11,
+    "role": "consumer",
+    "sanitized_sha256": "27cf72102efae39ed4691f4710994b60ef3197940be8f3f5822115688143772b"
+  },
+  {
+    "folder": "12._weekly_activity_summary",
+    "sha256_original": "1e8ed2c06cfd6a0c9d6b0182b1d9126ee3ab6565319fdbcd275bba69f6dc0f27",
+    "original_bytes": 44608,
+    "optimized_bytes": 44608,
+    "screen": 12,
+    "role": "consumer",
+    "sanitized_sha256": "eb0361ec5ebf5c4a2d7b2cc3a8d2b2da5e1033eff4a4655b22e5e5a87e16cc0e"
+  },
+  {
+    "folder": "13._streak_calendar",
+    "sha256_original": "fb8d166ae8b5cc2713edc61e4d92c259d264a1620d79b8a8ca333c583989b5cb",
+    "original_bytes": 38249,
+    "optimized_bytes": 38249,
+    "screen": 13,
+    "role": "consumer",
+    "sanitized_sha256": "ae636e01a6a7687d3df29c95ae2ee9ce9cc3a1a302414dd7cf0f90599cb36a77"
+  },
+  {
+    "folder": "14._goal_details",
+    "sha256_original": "58fe4a49568971df75fdd17102cdb4b7db31ebe8a975ec5a96cb11f4977d1343",
+    "original_bytes": 32094,
+    "optimized_bytes": 32094,
+    "screen": 14,
+    "role": "consumer",
+    "sanitized_sha256": "65da8c620f55d9afbc8e207aed991ce9f281460d5783bb0ccdc812e774dc8621"
+  },
+  {
+    "folder": "15._create_edit_goal",
+    "sha256_original": "71925561fa2d2dba15bf00a434144af9dc21d80f60f9f93b196439e3edd9f3b8",
+    "original_bytes": 33550,
+    "optimized_bytes": 33550,
+    "screen": 15,
+    "role": "consumer",
+    "sanitized_sha256": "799145b6eb01af1fec83a0ff4892e1f93b90b9fc3a3292d03a95b78f5b271b54"
+  },
+  {
+    "folder": "16._daily_workout_preview",
+    "sha256_original": "e16cc9935e682aab0f822edef89737fc528b8dd8967ca1624911072ff1a76c92",
+    "original_bytes": 33736,
+    "optimized_bytes": 33736,
+    "screen": 16,
+    "role": "consumer",
+    "sanitized_sha256": "4b886c375b58ae36101e332000eb82723eda2f54deec0c931b7d661097fa9bc8"
+  },
+  {
+    "folder": "17._activity_feed",
+    "sha256_original": "35a4835c58b9208f6164ae922fd0c2a59675de0c4e5b67a09f94af4e8f12b956",
+    "original_bytes": 1494348,
+    "optimized_bytes": 4144240,
+    "screen": 17,
+    "role": "consumer",
+    "sanitized_sha256": "013030afc1c7a3a447db6c1ba307a9fa80c8f9be0ab8ae6ea6372266117e53c5"
+  },
+  {
+    "folder": "18._notifications",
+    "sha256_original": "2b25b4dbb6cefffd2698f7e91bd912c0e3eccf490498f2c56e23f01a608b4f56",
+    "original_bytes": 1473755,
+    "optimized_bytes": 1978133,
+    "screen": 18,
+    "role": "consumer",
+    "sanitized_sha256": "651da0556afe0d286c10df16f7592f3c443c6e0a1f2db34cc5a763afcdddf67e"
+  },
+  {
+    "folder": "19._global_search",
+    "sha256_original": "2d05fb82a30a943f554c7d56b41b9b5c3b746d0d2414de50f0d487e79938ed6b",
+    "original_bytes": 33060,
+    "optimized_bytes": 33060,
+    "screen": 19,
+    "role": "consumer",
+    "sanitized_sha256": "f01afc4ce01e27389b0cc53b6242754eebd80463a9ea0f807e01a9def8042f46"
+  },
+  {
+    "folder": "20._search_results_people_clubs_suggested",
+    "sha256_original": "29f70e8f0cf037a26da5ccf9f93680936f6f9789decfc5c042b0cfc97c9700a0",
+    "original_bytes": 1476854,
+    "optimized_bytes": 1981232,
+    "screen": 20,
+    "role": "consumer",
+    "sanitized_sha256": "ee34cde5705a8c9a2c976c613186e9c2a7eb03336c8cde5f2bc532e3f4244add"
+  },
+  {
+    "folder": "21._find_friends_via_contacts",
+    "sha256_original": "b3a41fde77bb66b405247e2ffad5e1f7175fdd73b0ebd53b3779b474011105c6",
+    "original_bytes": 1474855,
+    "optimized_bytes": 1979233,
+    "screen": 21,
+    "role": "consumer",
+    "sanitized_sha256": "9450bf60d1da50a4fb5c6f331efaeeee03c4275be8c7d6268fd9b419469be376"
+  },
+  {
+    "folder": "22._qr_profile_scan",
+    "sha256_original": "cad58f640675996bd5ec0cf223d582e168b6dbe379a3d41c7c536beff81b81df",
+    "original_bytes": 33125,
+    "optimized_bytes": 1105882,
+    "screen": 22,
+    "role": "consumer",
+    "sanitized_sha256": "c9d2716a9263e4fcc4d2237e3db90d0be2112d7d5732ab189e9c97b2552fa032"
+  },
+  {
+    "folder": "23._messages_inbox",
+    "sha256_original": "1bf51b3fb29753e0109fd1a89a5f3593faeec465f72bd558d32b070022599960",
+    "original_bytes": 1483798,
+    "optimized_bytes": 3060933,
+    "screen": 23,
+    "role": "consumer",
+    "sanitized_sha256": "af61207a6dc70a893a5233abece1d607c4bef17fd590b5a1172b5406ad803c21"
+  },
+  {
+    "folder": "24._conversation_chat",
+    "sha256_original": "fd1166b7a89925ae4a4483d2204649daafc51d56ef69a73a08aec708671bb4a3",
+    "original_bytes": 1477473,
+    "optimized_bytes": 3561325,
+    "screen": 24,
+    "role": "consumer",
+    "sanitized_sha256": "f699c44de2b582e6b9877ffd776c5dcfb3e8bc167f4adb4be3f6687ff9dfa651"
+  },
+  {
+    "folder": "25._new_conversation",
+    "sha256_original": "c0aa51114c1a99d75d9194959b04b858d5cf05d541f3d98f232cc229e8ac0d50",
+    "original_bytes": 1477690,
+    "optimized_bytes": 3054825,
+    "screen": 25,
+    "role": "consumer",
+    "sanitized_sha256": "a3431f72b1692a5ed2f3abcb4626612c430f481e091173aa27e506049a782956"
+  },
+  {
+    "folder": "26._explore_map",
+    "sha256_original": "537c999750b233db5c2f56fbaecb88c0e6c30f881d72687acec0a18ec7a0186e",
+    "original_bytes": 38774,
+    "optimized_bytes": 38774,
+    "screen": 26,
+    "role": "consumer",
+    "sanitized_sha256": "95a2a09fed42774eb8375c2bd2077ca7355253c9a8b25345e662be1b84e262dc"
+  },
+  {
+    "folder": "27._map_search",
+    "sha256_original": "3be6f65329173243409ef9bfdfb42dce813ca9294e9e75884482a97c3887145c",
+    "original_bytes": 33327,
+    "optimized_bytes": 33327,
+    "screen": 27,
+    "role": "consumer",
+    "sanitized_sha256": "980fea124ab97af40586c8b99ae7f6b8da9ac548eb45fdafeb4045f5a646c686"
+  },
+  {
+    "folder": "28._map_layers_filters",
+    "sha256_original": "2e986c38ac9f92d16a806f6b721388efda29ca1dc2283f7074d8b6772287ef9b",
+    "original_bytes": 34539,
+    "optimized_bytes": 34539,
+    "screen": 28,
+    "role": "consumer",
+    "sanitized_sha256": "dd2bde88eb5f389cc47530cccaf31a507dc3912a31ca3bd8f88dd60e559a41ad"
+  },
+  {
+    "folder": "29._route_discovery",
+    "sha256_original": "e9ecffb2a836a15773f37c051602a1a7677fa310ce45138754ce00324a87042e",
+    "original_bytes": 35699,
+    "optimized_bytes": 35699,
+    "screen": 29,
+    "role": "consumer",
+    "sanitized_sha256": "43c091d5fc1b4aeb3901a5c6b7508cea28f4ee75cfc7edc0d5c5250bc92fa733"
+  },
+  {
+    "folder": "30._route_details",
+    "sha256_original": "f87d2194d89c6ef158c563b48e18565e736aabdc0b97c1157361c8716f1526d5",
+    "original_bytes": 32561,
+    "optimized_bytes": 32561,
+    "screen": 30,
+    "role": "consumer",
+    "sanitized_sha256": "f18a0d7eda93faf859f5545b1bdea172c0d17c3ca04462f0373257f4c14e55c3"
+  },
+  {
+    "folder": "31._route_planner",
+    "sha256_original": "492792288d44cea07c4818a6eca19d9f24751e69319841b604193006848217e5",
+    "original_bytes": 38263,
+    "optimized_bytes": 38263,
+    "screen": 31,
+    "role": "consumer",
+    "sanitized_sha256": "fc8d1fb9eb66ec5e623e6c829c2839d71f2a74104162b656caee1f85915a33f1"
+  },
+  {
+    "folder": "32._waypoint_destination_selector",
+    "sha256_original": "39a92260bec5a3737f45b164150f4176a257c91a88d3c2e34642460a6117211b",
+    "original_bytes": 35330,
+    "optimized_bytes": 35330,
+    "screen": 32,
+    "role": "consumer",
+    "sanitized_sha256": "01fd038e564011fdfb0798b79c277dd67cacb3380f6084e64c045de31f15b009"
+  },
+  {
+    "folder": "33._saved_routes",
+    "sha256_original": "76e094773aa6771172c21f2666a14385fb6c05345fc0120737b572193bd7e338",
+    "original_bytes": 39103,
+    "optimized_bytes": 39103,
+    "screen": 33,
+    "role": "consumer",
+    "sanitized_sha256": "36d4db0f9bfa81177fa351a011c913aec039c1e19a1caf1232588372e4920269"
+  },
+  {
+    "folder": "34._navigation_preview",
+    "sha256_original": "1d652e2af1f5a44df39cdd7dd33ed21218dfd1d2422615dc39843e5a252d99f1",
+    "original_bytes": 34525,
+    "optimized_bytes": 34525,
+    "screen": 34,
+    "role": "consumer",
+    "sanitized_sha256": "110ab2e082e01125009026da66b3fcbbcb6097ad05ca7babaa5c7e969bb0550d"
+  },
+  {
+    "folder": "35._full_screen_route_map",
+    "sha256_original": "bdc4c0b05111542e88f70e537b641f3c6f758279dea4c5d0f34e7ede6033f8c1",
+    "original_bytes": 32535,
+    "optimized_bytes": 32535,
+    "screen": 35,
+    "role": "consumer",
+    "sanitized_sha256": "f2b61498504f51bba67257dfc7a7c70886e6270f6ba2432db1a036c902fd3f89"
+  },
+  {
+    "folder": "36._sport_selection",
+    "sha256_original": "aef2870529609a5a537ae7586fef195267abed2a61002846c5b3bf5e91127ec1",
+    "original_bytes": 34867,
+    "optimized_bytes": 34867,
+    "screen": 36,
+    "role": "consumer",
+    "sanitized_sha256": "9f066f53f9c598f9eb2a77efa45e19dc8a7dc7e2bc0e086c4c5416ca6a609d4e"
+  },
+  {
+    "folder": "37._pre_record",
+    "sha256_original": "180cccae4b3d0ffcced207cf3134484a5decf841cb62cccc12c0fde8c2112469",
+    "original_bytes": 32036,
+    "optimized_bytes": 32036,
+    "screen": 37,
+    "role": "consumer",
+    "sanitized_sha256": "c95bbc3e0fea2c6dce00b57fb4cbe743921c6c1bd62a4c0b42e5c9b6fad1889f"
+  },
+  {
+    "folder": "38._gps_permission_acquiring_signal",
+    "sha256_original": "2afb9c7c220f72b5cd1b1eb5ebcd198571f2ff703bab9fae24a95942c8e9e35f",
+    "original_bytes": 31398,
+    "optimized_bytes": 31398,
+    "screen": 38,
+    "role": "consumer",
+    "sanitized_sha256": "cd93aa26291e68c11d62764e32bbd41a14a218cbf43c4cb228af8926901d3734"
+  },
+  {
+    "folder": "39._start_countdown",
+    "sha256_original": "deadcfce1ffa863944b2f2038bd299a493178cbcb5e70b8d077f86fa316f2324",
+    "original_bytes": 28894,
+    "optimized_bytes": 28894,
+    "screen": 39,
+    "role": "consumer",
+    "sanitized_sha256": "76fc991630e11dfba7d2377af64ea5d079ec5463e446b989d85cd5b3eb59499c"
+  },
+  {
+    "folder": "40._live_recording",
+    "sha256_original": "842cf7c3fd92e3071ce8958182cb3639e68c32c22cf4e0b320746464621c43bf",
+    "original_bytes": 32248,
+    "optimized_bytes": 32248,
+    "screen": 40,
+    "role": "consumer",
+    "sanitized_sha256": "195687faa88d001f5d4aec3932b4af557819582217bbd95dc0ba47dc36359901"
+  },
+  {
+    "folder": "41._paused_recording",
+    "sha256_original": "efa5d5bfe8d7d8cf7c390951db0aae73216bedb9b653720ad5bdd7f3d2b97cc0",
+    "original_bytes": 30332,
+    "optimized_bytes": 30332,
+    "screen": 41,
+    "role": "consumer",
+    "sanitized_sha256": "e0177945e65728f1d3394f3428a31fad90b073343ed8e416a0669c1b37a46c6b"
+  },
+  {
+    "folder": "42._background_recording_notification",
+    "sha256_original": "705a4da5e9137c8b85674b1a40c9cb9ce0318ba4787e50cf3461fca1f8b54266",
+    "original_bytes": 31352,
+    "optimized_bytes": 31352,
+    "screen": 42,
+    "role": "consumer",
+    "sanitized_sha256": "5b1e038a6ffd9b7ea47149d4cd45785772ba34433b0a50430a542a1208aaf03d"
+  },
+  {
+    "folder": "43._gps_weak_signal_lost",
+    "sha256_original": "aaf4d4d81733d080fee2cc08cac74021512710c0d5f88c0e606ffae2e3c7f767",
+    "original_bytes": 30540,
+    "optimized_bytes": 30540,
+    "screen": 43,
+    "role": "consumer",
+    "sanitized_sha256": "ad924cbf188e0152b8e2cf5d2aeeba9d4d79a7a894598a256cf82f7869afb8d0"
+  },
+  {
+    "folder": "44._recording_settings",
+    "sha256_original": "0fe71387625cc7906c37b1ca6cab7374ce71b7568787af98245da9d533a87e85",
+    "original_bytes": 32688,
+    "optimized_bytes": 32688,
+    "screen": 44,
+    "role": "consumer",
+    "sanitized_sha256": "cdbe60901689330a37fbffd95d8fb4c3a741d39c7f850f78705e1552c528b860"
+  },
+  {
+    "folder": "45._live_metrics_selector",
+    "sha256_original": "17a0d9f0a5dad8f6616a9220867ff73c30d2e9c03a69ddc950c1b5a218b7055e",
+    "original_bytes": 33512,
+    "optimized_bytes": 33512,
+    "screen": 45,
+    "role": "consumer",
+    "sanitized_sha256": "422981c8fb6c5d92e55abf379271a85335af56cee26e426bedffda01f1ce1ff4"
+  },
+  {
+    "folder": "46._heart_rate_device_connection",
+    "sha256_original": "c7effd4a0d12e771c440d235445db8038ca1e0c7f4df4c94cb395ee736a9a393",
+    "original_bytes": 30855,
+    "optimized_bytes": 30855,
+    "screen": 46,
+    "role": "consumer",
+    "sanitized_sha256": "af3436b5aaea8381a3cca0f1154c5f78762a70ca0257ccd8b3b399acd8e70e2c"
+  },
+  {
+    "folder": "47._finish_activity_confirmation",
+    "sha256_original": "96030911f3a30ab9dd246f048a0bb3c2a7e3f0ddc0f0bd0d6702059f70eccfec",
+    "original_bytes": 29126,
+    "optimized_bytes": 29126,
+    "screen": 47,
+    "role": "consumer",
+    "sanitized_sha256": "8a497b0ab8c4269e9364be91ce9e9cfa4e13860fcb2768bf329c73254cbe2803"
+  },
+  {
+    "folder": "48._activity_review",
+    "sha256_original": "d2fa5633c7f86fac9afd574e5697f4058d6fa61b821b62c0698edd7d63ef065b",
+    "original_bytes": 969204,
+    "optimized_bytes": 614885,
+    "screen": 48,
+    "role": "consumer",
+    "sanitized_sha256": "7f6be1af115630772b8da5883dff78a2691daac40173c175932cfec408e9c9d4"
+  },
+  {
+    "folder": "49._activity_visibility_map_masking",
+    "sha256_original": "8f67371c655e4a71c74ac8894ed398a081d1f79812b013cdfd62ff115a7f8632",
+    "original_bytes": 33292,
+    "optimized_bytes": 33292,
+    "screen": 49,
+    "role": "consumer",
+    "sanitized_sha256": "195b758c4428390573f0c0490ba50213cf1c8aa3b940f16aa30411401088c098"
+  },
+  {
+    "folder": "50._save_activity_sync_pending",
+    "sha256_original": "44c3aa4f1d2e2b6048000cf9593bea9f73f30e9fe15818ec9e17de164fb70f63",
+    "original_bytes": 29157,
+    "optimized_bytes": 29157,
+    "screen": 50,
+    "role": "consumer",
+    "sanitized_sha256": "a9671e7af6af811d5eb7a3e1b2f6269d309dabe598e5b98dabda3ef07366010a"
+  },
+  {
+    "folder": "51._activity_saved_3d_celebration",
+    "sha256_original": "436c5a3821728a5bb26baae0909dbdbfb541da28ff80443373328e67825c91c3",
+    "original_bytes": 1010632,
+    "optimized_bytes": 659405,
+    "screen": 51,
+    "role": "consumer",
+    "sanitized_sha256": "cf3845e35f61650a13ac8e9eb1f3753a53c2d2fdae0ca26d83125c9f224165f8"
+  },
+  {
+    "folder": "52._manual_activity_entry",
+    "sha256_original": "5880f821f9c7a79bca0d9dc6254959b5da0734fc7fa4253012c6ab9a47828798",
+    "original_bytes": 32157,
+    "optimized_bytes": 32157,
+    "screen": 52,
+    "role": "consumer",
+    "sanitized_sha256": "299c0dce6cd5b6177e04fdc38f20283b1d725d4af444cbc2730cb83f5ed8c2d0"
+  },
+  {
+    "folder": "53._import_activity",
+    "sha256_original": "7e8c91261410ca77cc485bd053e85488c097a3a860e847566721f7dada890190",
+    "original_bytes": 31179,
+    "optimized_bytes": 31179,
+    "screen": 53,
+    "role": "consumer",
+    "sanitized_sha256": "38c7740aed42c3bcefa2fc9687ed2783079a79902fac41a2155ed8431796cbb1"
+  },
+  {
+    "folder": "54._recover_unsaved_activity",
+    "sha256_original": "6588f969ecb3cc4a06bfdcff9b6f2bee939f7abb5d1bb93bbc538dc7f2641648",
+    "original_bytes": 29203,
+    "optimized_bytes": 29203,
+    "screen": 54,
+    "role": "consumer",
+    "sanitized_sha256": "a8e90989226661c80ec40f278789738ead3b4640008ca7d3a6dd0c294e217794"
+  },
+  {
+    "folder": "55._discard_activity_confirmation",
+    "sha256_original": "fdaeaac8909196881848c1a31fadc2c3968be7f02517ebda2bfaacbfed0b01aa",
+    "original_bytes": 28418,
+    "optimized_bytes": 28418,
+    "screen": 55,
+    "role": "consumer",
+    "sanitized_sha256": "56d2bf90144327dbfc52a15f6d6f53d3634b8e8c188d621331be8a2f24688ddf"
+  },
+  {
+    "folder": "56._activity_history",
+    "sha256_original": "1ab42c2354f91fdf9e6ae182fc31c98ea090d363d69646d8478f076bcf412b8d",
+    "original_bytes": 35697,
+    "optimized_bytes": 35697,
+    "screen": 56,
+    "role": "consumer",
+    "sanitized_sha256": "d56895fdebd758fa16e02831d761fe3cf2453dba007b358aa10c94fece80b8d4"
+  },
+  {
+    "folder": "57._individual_activity_details",
+    "sha256_original": "4b508edb75a3ecb53716f7fc196e42397958482b69fba7eb419e5047dc301c59",
+    "original_bytes": 33624,
+    "optimized_bytes": 33624,
+    "screen": 57,
+    "role": "consumer",
+    "sanitized_sha256": "bd97e52a1119a307a361285445056a2bd1172d807782d0e27a264d8f389eaf82"
+  },
+  {
+    "folder": "58._activity_route_replay_map",
+    "sha256_original": "fdf1571eed89e3d0b277c4d9e42ee0ae21149ce7c5861a3da524e38b129e0797",
+    "original_bytes": 30496,
+    "optimized_bytes": 30496,
+    "screen": 58,
+    "role": "consumer",
+    "sanitized_sha256": "9d15dad1b9b60d312509b5b6e7ed9364d1e08fca99862a11f695d01bc34a3943"
+  },
+  {
+    "folder": "59._pace_speed_graph",
+    "sha256_original": "db973f11011857c78eb07e75276bcbbdb3df1345a6c93cc50265ca846385b30d",
+    "original_bytes": 31498,
+    "optimized_bytes": 31498,
+    "screen": 59,
+    "role": "consumer",
+    "sanitized_sha256": "05aed12e3d672c0f318b3e5502aca24f781d57e70415a358810bd850a488436b"
+  },
+  {
+    "folder": "60._splits_lap_times",
+    "sha256_original": "83b975b4ead9b20ae9628aad2496dd185461d4a0fb350209736cd9bba53daf5a",
+    "original_bytes": 30066,
+    "optimized_bytes": 30066,
+    "screen": 60,
+    "role": "consumer",
+    "sanitized_sha256": "829fbc16100dc5527325149a379507b2d00a02a7df98f3fe0ed3b3cde547ba17"
+  },
+  {
+    "folder": "61._elevation_graph",
+    "sha256_original": "4e07df9076f5f703dc24ab855c5f8d471af461882c7b81599a24f2dba0e27f65",
+    "original_bytes": 30115,
+    "optimized_bytes": 30115,
+    "screen": 61,
+    "role": "consumer",
+    "sanitized_sha256": "e0a935ef3768dd85b497bb3ae6d90343e64bd0fb5fee127f42b95bfe11ed4c60"
+  },
+  {
+    "folder": "62._heart_rate_effort_details",
+    "sha256_original": "41497cd14cce39be8e9686c2f93147056bc7a74f8b80917f8d7276e4b4a81e82",
+    "original_bytes": 30596,
+    "optimized_bytes": 30596,
+    "screen": 62,
+    "role": "consumer",
+    "sanitized_sha256": "ee352bbc69a430ae1e3c0fa15336928f6a17abe6181cc1f4b0cf21ade3b88e9b"
+  },
+  {
+    "folder": "63._edit_activity",
+    "sha256_original": "5114750630f58cb1ef06297187ca2f126493bd7a2d4f6eecdd55f522726d0d81",
+    "original_bytes": 29836,
+    "optimized_bytes": 29836,
+    "screen": 63,
+    "role": "consumer",
+    "sanitized_sha256": "f4d1640c09595b196b428edeae2ab2f564569cee8aa7559c637bf54e5164c339"
+  },
+  {
+    "folder": "64._share_activity_preview",
+    "sha256_original": "774c63e169c7269b2d5bebcda983abca4c61b26779dac95ae1469b8505545716",
+    "original_bytes": 30221,
+    "optimized_bytes": 30221,
+    "screen": 64,
+    "role": "consumer",
+    "sanitized_sha256": "1f4613902ce8fb602a401b6dda8cea5dd82d12dc2f56349160fc776f77f6220c"
+  },
+  {
+    "folder": "65._personal_records",
+    "sha256_original": "89a8617681e5d9f19825e482b0c960b7fac74fcdc3a78f5221a9de6087b85e58",
+    "original_bytes": 29922,
+    "optimized_bytes": 29922,
+    "screen": 65,
+    "role": "consumer",
+    "sanitized_sha256": "f2a8461c013b0b81d70e105669ab8ca6feb41ee897d9295bb15f6575d744e7a8"
+  },
+  {
+    "folder": "66._fitness_analytics_weekly_monthly_yearly",
+    "sha256_original": "88d3b6996bfcdc41ffee57be1655dfd7e9098f5a2ddcc5930819feea270b5b53",
+    "original_bytes": 32268,
+    "optimized_bytes": 32268,
+    "screen": 66,
+    "role": "consumer",
+    "sanitized_sha256": "c20c60fcf27de7494e9e05c525207bca751f0f11230df4febb9bead5b588283e"
+  },
+  {
+    "folder": "67._detailed_metric_history",
+    "sha256_original": "a00d88a1984f1fdc6a646d84202bcf8227dcbfdf5103fe033187e5dea3084251",
+    "original_bytes": 31282,
+    "optimized_bytes": 31282,
+    "screen": 67,
+    "role": "consumer",
+    "sanitized_sha256": "04b0ab8c8c4b40611a38bfcb6039a8dfb9d4ccfa03aee39a631e7723fb7811bb"
+  },
+  {
+    "folder": "68._gear_shoes_bike_tracking",
+    "sha256_original": "0410e834891e701f9ea08f74f5b0934586255b2fa6cbc76aa931751bfa300b91",
+    "original_bytes": 33686,
+    "optimized_bytes": 33686,
+    "screen": 68,
+    "role": "consumer",
+    "sanitized_sha256": "6c1ce518a2dfc8f5b01879fe52dac9aa5e4b1f8e854371ee5c2900e4a1f7493b"
+  },
+  {
+    "folder": "69._add_edit_gear",
+    "sha256_original": "2cb1240c575859c11015342e9f818ac1680d927f7f0f9457df312c514d45f0d9",
+    "original_bytes": 30909,
+    "optimized_bytes": 30909,
+    "screen": 69,
+    "role": "consumer",
+    "sanitized_sha256": "b3529d2321eda970f5af754eae2d163c91a36ae8f6ad988909c4ac0005fc1d65"
+  },
+  {
+    "folder": "70._social_dashboard",
+    "sha256_original": "ae473c91f0a3d990ec0f1dd5814337523e773cc8110e9eb761f7910cba9a4edf",
+    "original_bytes": 38094,
+    "optimized_bytes": 38094,
+    "screen": 70,
+    "role": "consumer",
+    "sanitized_sha256": "f89cb4377ded4cd8688299fe212c95d71eaeddeca1c0764e1b0657cfa4733aea"
+  },
+  {
+    "folder": "71._following_feed",
+    "sha256_original": "8cb1b21f9ad43cb4ff76df420b10786ec39426ed9d75db3d7ad452fe3b8a3fba",
+    "original_bytes": 1478190,
+    "optimized_bytes": 1982568,
+    "screen": 71,
+    "role": "consumer",
+    "sanitized_sha256": "da6b7fb7f2072c610cb9fb7c02af59c73053974d89d7c3fa465a962f66d799dc"
+  },
+  {
+    "folder": "72._discover_athletes",
+    "sha256_original": "7eac2b4eb35465ce1676f4ecd52320b95b80e3595cb34c6cc63791051c4103d0",
+    "original_bytes": 1476260,
+    "optimized_bytes": 3053395,
+    "screen": 72,
+    "role": "consumer",
+    "sanitized_sha256": "7f71c83ae25247b26829c315ac7f0e3fb0489f29d4d99b118d654321f75d5b9d"
+  },
+  {
+    "folder": "73._other_athlete_s_profile",
+    "sha256_original": "2c6aae0c5168d93667d1a28096c3f21cef96d0088fea5c0b70168573f19ae0d8",
+    "original_bytes": 1473990,
+    "optimized_bytes": 913567,
+    "screen": 73,
+    "role": "consumer",
+    "sanitized_sha256": "24bfd599414b0c8c06bb87901d71df402ea9c0e39e06a4d649baa39f4976d2eb"
+  },
+  {
+    "folder": "74._followers_following",
+    "sha256_original": "c4025351b22b5aa4e3a3d866784ad6f20def6db7a895e29d6063667a04f86686",
+    "original_bytes": 1474060,
+    "optimized_bytes": 3051195,
+    "screen": 74,
+    "role": "consumer",
+    "sanitized_sha256": "fd2adcddcdfb56b010b1b1d6edf3933d0b2d78917ac1ebfb07306ef22ea454f5"
+  },
+  {
+    "folder": "75._follow_requests",
+    "sha256_original": "b8a5d00f56882f75c3a939f63037b79f81e200806471b4d2de1e60351ddda812",
+    "original_bytes": 31221,
+    "optimized_bytes": 2168779,
+    "screen": 75,
+    "role": "consumer",
+    "sanitized_sha256": "718390dc44ffd1059a1a3cb5d32fa1a37ac36e9fdf662ccda4761341c165bad5"
+  },
+  {
+    "folder": "76._activity_comments",
+    "sha256_original": "59f7cb7c89189d6b9abe4c475db528abe12c4f8ab3716acb6636ce6e6c94e4d9",
+    "original_bytes": 1472868,
+    "optimized_bytes": 3050003,
+    "screen": 76,
+    "role": "consumer",
+    "sanitized_sha256": "9ceaca67b976befb6b5d3e400613c36f5085ba6d66f3b7355be3d35f87a02f57"
+  },
+  {
+    "folder": "77._club_discovery",
+    "sha256_original": "be3bf8c4fa671d07cbe4312717bde6272ecdf536b96ad40b4b0109403b6e2ede",
+    "original_bytes": 33264,
+    "optimized_bytes": 33264,
+    "screen": 77,
+    "role": "consumer",
+    "sanitized_sha256": "99134a2fb181ed14e049099f0028dfd46461fc5fd46808a6f327b44dd2b65659"
+  },
+  {
+    "folder": "78._club_details",
+    "sha256_original": "b50595e9d0946029cc923ae8220f6a9ea66274d202f1cd5e28ae1a7d306a5eae",
+    "original_bytes": 31340,
+    "optimized_bytes": 31340,
+    "screen": 78,
+    "role": "consumer",
+    "sanitized_sha256": "714fd7c7d144b4883a344b7dcb6bf9a9c4d5e8d1f658e96971a987b023d8733c"
+  },
+  {
+    "folder": "79._club_feed",
+    "sha256_original": "64c4dfe32b843730c9287ab6477af63a49a73fce5002b9d6a43f5ff3e0ab215f",
+    "original_bytes": 30967,
+    "optimized_bytes": 1103724,
+    "screen": 79,
+    "role": "consumer",
+    "sanitized_sha256": "7ab9bdb7c07e5a24dd475443f26ae120ff532b70fd0af07850ea61f096d4952d"
+  },
+  {
+    "folder": "80._club_members",
+    "sha256_original": "f34d2ae2c4771e37031d853a5e6751712c9d7a2ec562b29fcaf09b83c84b6d39",
+    "original_bytes": 1472876,
+    "optimized_bytes": 3050011,
+    "screen": 80,
+    "role": "consumer",
+    "sanitized_sha256": "8a24e01897cd2590422d8062ac2fd968fd53fe44288244093a32b9d7c10baab7"
+  },
+  {
+    "folder": "81._create_manage_club",
+    "sha256_original": "f2744d65ba8a490fbcfdad705013522555dcdacc4691de14bb0cf142921b4604",
+    "original_bytes": 29759,
+    "optimized_bytes": 29759,
+    "screen": 81,
+    "role": "consumer",
+    "sanitized_sha256": "1c1db475571590e04cf488e048a035234ee509a32b498fbe2c8970d9e6a8a1c1"
+  },
+  {
+    "folder": "82._club_events",
+    "sha256_original": "72f25187a502c69fb1a3bf22162502b367a967f1052cde72c4dee8fa45c0e1ec",
+    "original_bytes": 30140,
+    "optimized_bytes": 30140,
+    "screen": 82,
+    "role": "consumer",
+    "sanitized_sha256": "e5a9d4b7b793998c29d3ad97db3439171f1dcc5b5eee5bf79ee8e12f934df358"
+  },
+  {
+    "folder": "83._challenge_discovery",
+    "sha256_original": "e0d1b478cc5ec556c3b19deeba06e0fc7c306cbbef1e92d061cb15995caf7a5b",
+    "original_bytes": 32289,
+    "optimized_bytes": 32289,
+    "screen": 83,
+    "role": "consumer",
+    "sanitized_sha256": "cb4248a41dd54342d2abb5b6875d8949e7f2a138bcf0a7bb7b34ef5313d2ee42"
+  },
+  {
+    "folder": "84._challenge_details_rules",
+    "sha256_original": "8b2f06f58a66631ad1e6adaf3d863e0015fd80b411f1802476da145be63704f0",
+    "original_bytes": 30191,
+    "optimized_bytes": 30191,
+    "screen": 84,
+    "role": "consumer",
+    "sanitized_sha256": "71ca5f86c3f2f7642ff2056d49272419f29571750b769df76a667a82cdc1eba8"
+  },
+  {
+    "folder": "85._my_challenge_progress",
+    "sha256_original": "0fcf533aa14dd5700650107c3d9c7e536753ad4e013169263d5dea96a346a75f",
+    "original_bytes": 29739,
+    "optimized_bytes": 29739,
+    "screen": 85,
+    "role": "consumer",
+    "sanitized_sha256": "a9799f770d4cb000a23645c9c341bb16cdb26ef99e7b9b7f42a73039bf3224a7"
+  },
+  {
+    "folder": "86._challenge_leaderboard",
+    "sha256_original": "c6cde9b5b07f81deba3ef40ff91f84392ad515da9681f0a532a78cccafe98de0",
+    "original_bytes": 1472590,
+    "optimized_bytes": 3049725,
+    "screen": 86,
+    "role": "consumer",
+    "sanitized_sha256": "c318ea4353854e61e1e7b93416e8f3ee2cf710e0aa82cee3a11be9870fce0adf"
+  },
+  {
+    "folder": "87._report_block_mute_dialog",
+    "sha256_original": "5f36fc7b3e36f8f92ea021c4fc7a5f4c650b02261c028ddcee5c1ee73d8147b5",
+    "original_bytes": 1472085,
+    "optimized_bytes": 911662,
+    "screen": 87,
+    "role": "consumer",
+    "sanitized_sha256": "318c57ee52fc14655d9c3aa728b3195ce9b7ac7d3c03335d5a0feb49e1421e95"
+  },
+  {
+    "folder": "88._training_hub",
+    "sha256_original": "adac4aadcbf8f0e896bd824f8e1f380a1309c2d342a44c51d73c584c030923a2",
+    "original_bytes": 34282,
+    "optimized_bytes": 34282,
+    "screen": 88,
+    "role": "consumer",
+    "sanitized_sha256": "0afb9668478ad9947e90bc388d14eddd258aea0ed855ae4df668333ff0243f15"
+  },
+  {
+    "folder": "89._training_goal_selection",
+    "sha256_original": "b36844e06f64369c02f8d3d4f4437c7024f4cd46f6e5e531ab26be0f9f5c069b",
+    "original_bytes": 32910,
+    "optimized_bytes": 32910,
+    "screen": 89,
+    "role": "consumer",
+    "sanitized_sha256": "f6da8ddf6bd2584afb61a3a930e86d2e770ccc63d67925d1845c54134b012a8f"
+  },
+  {
+    "folder": "90._fitness_assessment_experience",
+    "sha256_original": "e54281798f20219469969b5a7d12a064ef5c5018b42c25291bb714a41f71b444",
+    "original_bytes": 31048,
+    "optimized_bytes": 31048,
+    "screen": 90,
+    "role": "consumer",
+    "sanitized_sha256": "0c0f758b3acbe1fc2bb0a235c61f46892e2464f9928f329389dab72e0ab1d1b3"
+  },
+  {
+    "folder": "91._training_plan_preview",
+    "sha256_original": "8eb0e12449ee8f0f46235335863f7a6a82b8c2eee814ecbcee5a110956848adc",
+    "original_bytes": 30835,
+    "optimized_bytes": 30835,
+    "screen": 91,
+    "role": "consumer",
+    "sanitized_sha256": "46605847b5cccf0cd8be9f990c9a3121d5d0ced8aec6ced91f769ff9ab9c4ef2"
+  },
+  {
+    "folder": "92._weekly_training_calendar",
+    "sha256_original": "68f1d618064d0c544bd08c99bca39cd6e1186b28ac203583db619dd2ade1c009",
+    "original_bytes": 30802,
+    "optimized_bytes": 30802,
+    "screen": 92,
+    "role": "consumer",
+    "sanitized_sha256": "65d27e7be3db00d76ca6111a3fcff8e10491d1e70402934aaa28f9d3928338c3"
+  },
+  {
+    "folder": "93._individual_workout_details",
+    "sha256_original": "067ce2b39704736d3b5e277455fb14d72653c1d4d72824a9a6c1722ddd4171d1",
+    "original_bytes": 29499,
+    "optimized_bytes": 29499,
+    "screen": 93,
+    "role": "consumer",
+    "sanitized_sha256": "eeb174a13ea4adcd123f8bb3b87224a17574c75d33d23838b67d9a70705dbd28"
+  },
+  {
+    "folder": "94._training_session_recording",
+    "sha256_original": "d1ae8168174eaa8543f7466d520f735e6150c8bdefa43eaa98d4d825846a8db2",
+    "original_bytes": 29251,
+    "optimized_bytes": 29251,
+    "screen": 94,
+    "role": "consumer",
+    "sanitized_sha256": "4bee7c449bf6662dc400636781e7e8ad606717ff9833f43f2f428d5f6e92d9f1"
+  },
+  {
+    "folder": "95._completed_workout_summary",
+    "sha256_original": "dc95a64ea4c18c3e448dbb96b3b2b552c363102fecb4a558471e5a75d6175631",
+    "original_bytes": 30646,
+    "optimized_bytes": 30646,
+    "screen": 95,
+    "role": "consumer",
+    "sanitized_sha256": "64108bc893491f485ad1e6a4dda07d392399ef866b37347763b25e88db48f4ce"
+  },
+  {
+    "folder": "96._reschedule_skip_workout",
+    "sha256_original": "3e87c6ee108c790e7987e088d09b815c0c11b08b5f78d87cd83f8f4e51d378b8",
+    "original_bytes": 29766,
+    "optimized_bytes": 29766,
+    "screen": 96,
+    "role": "consumer",
+    "sanitized_sha256": "282a7e364ab8580945dbc916e1254d971f20ce554fffbdbb8e205d924b9538e6"
+  },
+  {
+    "folder": "97._free_vs_premium_comparison",
+    "sha256_original": "f2747e5be9107075e4c0b6137dae300599848bfdec1c496eb2e83cb11b3c39f9",
+    "original_bytes": 29715,
+    "optimized_bytes": 29715,
+    "screen": 97,
+    "role": "consumer",
+    "sanitized_sha256": "48203c37343e45f7356866aeb1f4a9241fcce1e2cb66b22fec9be836464e11f6"
+  },
+  {
+    "folder": "98._subscription_checkout_starting_10",
+    "sha256_original": "58e96167b58051937293792845f6c81eb1f4220fca05c98791beec7df70b074c",
+    "original_bytes": 32581,
+    "optimized_bytes": 32581,
+    "screen": 98,
+    "role": "consumer",
+    "sanitized_sha256": "86c8b50575d18e8471937c7958cc7430fc8306cb3f46d288dc72770f6aac7aa2"
+  },
+  {
+    "folder": "99._apply_coupon_sheet",
+    "sha256_original": "e8b2c4398023b14f93c9b07e80fb08590b37ff038a048db78fc604f291bf8049",
+    "original_bytes": 30220,
+    "optimized_bytes": 30220,
+    "screen": 99,
+    "role": "consumer",
+    "sanitized_sha256": "9c2c2b5d92a93e722e18d17a800a9978c7a9349116f0137c3e1c268f2d662004"
+  },
+  {
+    "folder": "100._payment_pending_success_failed",
+    "sha256_original": "8fda045f8ed70ef56921979f6d8344f5bfc1185f38ee82a474202b928af0d8f8",
+    "original_bytes": 30778,
+    "optimized_bytes": 30778,
+    "screen": 100,
+    "role": "consumer",
+    "sanitized_sha256": "073dd14b97319e9929a25b73ebea89add1d85478ec1e13ea14b9df679cfa8faf"
+  },
+  {
+    "folder": "101._membership_details_receipts",
+    "sha256_original": "d15e1a2763ea155021b9e286c1e8ca692204c47482dc6926541054caff0020e5",
+    "original_bytes": 30294,
+    "optimized_bytes": 30294,
+    "screen": 101,
+    "role": "consumer",
+    "sanitized_sha256": "470a1aee9e28e134d4f934ada32002ec1d449c1819336c5a961261474d006c78"
+  },
+  {
+    "folder": "102._my_profile",
+    "sha256_original": "4d1b9c42560f07688fad9bf9b9fbb1cd4dee0557f60ffcacf97784d4f1530ac4",
+    "original_bytes": 38544,
+    "optimized_bytes": 1111301,
+    "screen": 102,
+    "role": "consumer",
+    "sanitized_sha256": "27cb037ada3e6ec1dc550ebfbcc2ce2fb957b92ff5cd99e5100abd20edd2559a"
+  },
+  {
+    "folder": "103._edit_profile",
+    "sha256_original": "5f8ffb310247aa03081319fe73df3f2d912b4cba5c6b017cb0889ac231e8b2b4",
+    "original_bytes": 32298,
+    "optimized_bytes": 1105055,
+    "screen": 103,
+    "role": "consumer",
+    "sanitized_sha256": "e40d3307e75507d4eadbba8b08898f840148007b55a326ce717a42c8fbd9509b"
+  },
+  {
+    "folder": "104._profile_fitness_overview",
+    "sha256_original": "d0ca198367c672ed69edecfe3af5e1fcccab1250e768533613779c2023c4d614",
+    "original_bytes": 32230,
+    "optimized_bytes": 32230,
+    "screen": 104,
+    "role": "consumer",
+    "sanitized_sha256": "56ee00d253b456551a88fda12b4e4b25cfee8a33f3bb67f06d20e45c268de449"
+  },
+  {
+    "folder": "105._privacy_settings",
+    "sha256_original": "021c6882c156bcccb1c1271e954104503b9186040d48a3b7131b49ce0a0a25ee",
+    "original_bytes": 30935,
+    "optimized_bytes": 30935,
+    "screen": 105,
+    "role": "consumer",
+    "sanitized_sha256": "7c4328843e6f79c69bd3fb82284d2db8ed28c6e11d0f85601dc1c8d5cee159c6"
+  },
+  {
+    "folder": "106._activity_profile_audience",
+    "sha256_original": "6d111676c9d366cfb33a5ae67801802be4f28b9a3aafd73a4c8a2280df320286",
+    "original_bytes": 31128,
+    "optimized_bytes": 31128,
+    "screen": 106,
+    "role": "consumer",
+    "sanitized_sha256": "cac253aaa6a0b8bad5c0f16d65c02ea795a9c694694adb7d4c6af1498d69700b"
+  },
+  {
+    "folder": "107._map_privacy_hidden_locations",
+    "sha256_original": "c8e545145cca1d4856d9cf854acecfed36950d60ffd83694594a8953643955a5",
+    "original_bytes": 31824,
+    "optimized_bytes": 31824,
+    "screen": 107,
+    "role": "consumer",
+    "sanitized_sha256": "6c66f238ced8fc5434119c8733416a4b0d959293819657c79be4b8a1a3b02747"
+  },
+  {
+    "folder": "108._connected_devices_integrations",
+    "sha256_original": "43175daa9da4ecf3d0b590f791e5705aa46bfae09fb83ca423d377bf2f7131fd",
+    "original_bytes": 32434,
+    "optimized_bytes": 32434,
+    "screen": 108,
+    "role": "consumer",
+    "sanitized_sha256": "01ba32e621ad031a7e01a75f951863086a445463413437cf3851e3f67c039830"
+  },
+  {
+    "folder": "109._device_connection_authorization",
+    "sha256_original": "eb1aaf0791597c983d16bdf4e34183baa2a28459f05b0d5faa09a1cb18df2326",
+    "original_bytes": 30417,
+    "optimized_bytes": 30417,
+    "screen": 109,
+    "role": "consumer",
+    "sanitized_sha256": "94b154fec4ea758b2cfaaa93fceb41b08acbbeb8861e071397fc11b53a8818cf"
+  },
+  {
+    "folder": "110._notification_preferences",
+    "sha256_original": "e7c7623d5b8ce9bb628adcf52e2f259594f6eb1546bc9347ee69fa6e512a8082",
+    "original_bytes": 30978,
+    "optimized_bytes": 30978,
+    "screen": 110,
+    "role": "consumer",
+    "sanitized_sha256": "f7a8dfdfdfab14477b290604f40e6f873337fb747a3f8a6c60a7e9ccee1254f3"
+  },
+  {
+    "folder": "111._units_display_preferences",
+    "sha256_original": "1a9e5b90e7c090ed1898240037144e380471ad3bffb9c4b56859e80600359a54",
+    "original_bytes": 30766,
+    "optimized_bytes": 30766,
+    "screen": 111,
+    "role": "consumer",
+    "sanitized_sha256": "f0fb912a4732f124d44c7faf71837615c6db953afa76c22240f15ac28cb8aaa4"
+  },
+  {
+    "folder": "112._theme_accessibility_reduced_motion",
+    "sha256_original": "63489d5f8bcaaedfc3c3844631a05a6ab8df253c4274c04a053b9d3ac73c7834",
+    "original_bytes": 31678,
+    "optimized_bytes": 31678,
+    "screen": 112,
+    "role": "consumer",
+    "sanitized_sha256": "8f4acfd05b61607d2d1cdc32656feb54cc6e752a98d0212aa1c12143e56d020a"
+  },
+  {
+    "folder": "113._account_settings",
+    "sha256_original": "4d8c257a2eb1f17900d39877639ccf939ab90bb0a59d1411d1e1e40f2e42cc1f",
+    "original_bytes": 31030,
+    "optimized_bytes": 31030,
+    "screen": 113,
+    "role": "consumer",
+    "sanitized_sha256": "47b183dfdf7fe3a583e2fd912a753ba3019d75f6e6f98ce70fa148b2eb739031"
+  },
+  {
+    "folder": "114._data_export",
+    "sha256_original": "a66bf99fe0eb59f8b37387621289f3970cc0cc1427b5a497e97ea573b9bc48ca",
+    "original_bytes": 30292,
+    "optimized_bytes": 30292,
+    "screen": 114,
+    "role": "consumer",
+    "sanitized_sha256": "e402f4f6c8298de5a5861985f3a8c5791dbdbe3bd22a4d027f1c0aadaa90b407"
+  },
+  {
+    "folder": "115._help_faq_support",
+    "sha256_original": "f3b73d16016586c6bf305139b765b8332d08af9ac1b91eac9facae0c40525b81",
+    "original_bytes": 30131,
+    "optimized_bytes": 30131,
+    "screen": 115,
+    "role": "consumer",
+    "sanitized_sha256": "9c55adc1a032669c623eb41b15d1a00b5bbd6d26c676167d4204ee12c8e26f4f"
+  },
+  {
+    "folder": "116._terms_privacy_policy",
+    "sha256_original": "a507a45734b74a28f25f374e028291b0279074f72ec2c3216b49436831dbfc54",
+    "original_bytes": 29140,
+    "optimized_bytes": 29140,
+    "screen": 116,
+    "role": "consumer",
+    "sanitized_sha256": "949ba0c8235d6ec04db02a3f3546ab3d257afcba37fcf0debb864ed0938cd23b"
+  },
+  {
+    "folder": "117._sign_out_confirmation",
+    "sha256_original": "9db7326b26544a1ce40f6a6aa04a7c044bdfd8c1def208801711f526f5cc7b03",
+    "original_bytes": 28580,
+    "optimized_bytes": 28580,
+    "screen": 117,
+    "role": "consumer",
+    "sanitized_sha256": "70621f024c797fcfa60d4c3b98b64fb3286ab92b4b010888ecaeb8b47fe36135"
+  },
+  {
+    "folder": "118._delete_account_confirmation",
+    "sha256_original": "d8d55765fe2eb1687959c20247ef2029c96e61ee036c21340e7d51640c2f1ace",
+    "original_bytes": 29914,
+    "optimized_bytes": 29914,
+    "screen": 118,
+    "role": "consumer",
+    "sanitized_sha256": "86ba320993668ff1649603e59dd733136795002f94e2489e633cd2c17f8977f4"
+  },
+  {
+    "folder": "admin_01._admin_login_and_mfa",
+    "sha256_original": "b3d84779a9960368f63c8d8b71a77a971ee2400a69aee16c2ebab39a1df1936e",
+    "original_bytes": 34867,
+    "optimized_bytes": 34867,
+    "screen": 201,
+    "role": "admin",
+    "sanitized_sha256": "7494bf0cb7c13ee0589dad008ab0d4ede071aec4648724b102decacdf582a3df"
+  },
+  {
+    "folder": "admin_02._veylqon_service_selector",
+    "sha256_original": "6b2e4a68193a2cfa7856d8166b25257dba2a0a89b8ffe3aaaf0523c75a5ecc43",
+    "original_bytes": 35929,
+    "optimized_bytes": 35929,
+    "screen": 202,
+    "role": "admin",
+    "sanitized_sha256": "0e8a052eeaf3ce8b42fface71ad7d81717d647c71250095484e44932842a52fc"
+  },
+  {
+    "folder": "admin_03._fitvyn_overview_dashboard",
+    "sha256_original": "aa4c37480f6e7135b9f0128b56d349bc14c548879edb31cfd44cd51f58fcbb06",
+    "original_bytes": 42944,
+    "optimized_bytes": 42944,
+    "screen": 203,
+    "role": "admin",
+    "sanitized_sha256": "4e3085c8389f20185fd45f4db901c2575dc80067f1b7381d205cc0bb0166f6d6"
+  },
+  {
+    "folder": "admin_04._membership_and_revenue_analytics",
+    "sha256_original": "86016f9614db56f2145b634f3d1e21cfa12fc752a43636ce499e4bbb24fd9a16",
+    "original_bytes": 37650,
+    "optimized_bytes": 37650,
+    "screen": 204,
+    "role": "admin",
+    "sanitized_sha256": "d3718ec61d435233e711b30acd8e24bf3697ede213147c440718dceb43f07d3c"
+  },
+  {
+    "folder": "admin_05._subscription_plan_management",
+    "sha256_original": "570965690355ef6bc1b26ea0bb0c9494f76823946163c43169d6b8f35867f52c",
+    "original_bytes": 34849,
+    "optimized_bytes": 34849,
+    "screen": 205,
+    "role": "admin",
+    "sanitized_sha256": "bf0e2944f24aaa5f8f15c3bde3347ab50853993b198b5df9b02a2ee46b4dc314"
+  },
+  {
+    "folder": "admin_06._create_edit_pricing_plan",
+    "sha256_original": "6fec3c2ef94be17d97facc88ff7407adf98eee63c9eda85410d7c0cd7fc2dc0e",
+    "original_bytes": 32687,
+    "optimized_bytes": 32687,
+    "screen": 206,
+    "role": "admin",
+    "sanitized_sha256": "d75ba9f2f14fb79b4bfe1c5487f7af97466dc51ad02327949bf300fb7beeac2f"
+  },
+  {
+    "folder": "admin_07._coupons_list",
+    "sha256_original": "316497d74380b74b192b33eb85effaef1827278a5082a1c52c4cb121bc5bbf7d",
+    "original_bytes": 34600,
+    "optimized_bytes": 34600,
+    "screen": 207,
+    "role": "admin",
+    "sanitized_sha256": "cc9d665e28c804159f654f613cdfb320c81426b544fd1501eb43233e812ecd48"
+  },
+  {
+    "folder": "admin_08._create_edit_coupon",
+    "sha256_original": "fd9c72ecb26f837bb4e76424395ce977eb950a20419bb7877ccdc7786232644f",
+    "original_bytes": 31718,
+    "optimized_bytes": 31718,
+    "screen": 208,
+    "role": "admin",
+    "sanitized_sha256": "295422b90c96af6ac2bb7d286a296db7fb86037e1426e418e7974edae3a19f2b"
+  },
+  {
+    "folder": "admin_09._coupon_utilization_report",
+    "sha256_original": "5394c6b9afd7d561d3dd02f7154734fde5b3067e6a3614178d3e166d2101e003",
+    "original_bytes": 30125,
+    "optimized_bytes": 30125,
+    "screen": 209,
+    "role": "admin",
+    "sanitized_sha256": "10e81110497634f1a0c00593ac3a77f60a3a186cb4c9212d7ac2ea0174932852"
+  },
+  {
+    "folder": "admin_10._training_plan_catalogue",
+    "sha256_original": "f8f5913142814b37055e9f9f05406b0c9cecdf296837aa3d17caf9e37221304f",
+    "original_bytes": 34700,
+    "optimized_bytes": 34700,
+    "screen": 210,
+    "role": "admin",
+    "sanitized_sha256": "05004f645ef209638b90d589581c666ce35fd9dc71a4d04583d79564f0a038da"
+  },
+  {
+    "folder": "admin_11._training_plan_editor_and_publish_review",
+    "sha256_original": "c544889acc9630b5dc0e6b8551ac133cec6fb12710ec6101fefec101a4d3c74a",
+    "original_bytes": 38258,
+    "optimized_bytes": 38258,
+    "screen": 211,
+    "role": "admin",
+    "sanitized_sha256": "2638479579eaf73589638ed3a8f539d618db5729fc28f42b69817ef40cc6fc95"
+  },
+  {
+    "folder": "admin_12._public_challenge_management",
+    "sha256_original": "87418d25b3dfb2ac825643fef44db2aa2f4d5cf0c0349eaf8c6134339b64c3bf",
+    "original_bytes": 35351,
+    "optimized_bytes": 35351,
+    "screen": 212,
+    "role": "admin",
+    "sanitized_sha256": "97a7a373ecc160143dcecedb34810f277c0034a3a28fcea61f68e3d655aa1595"
+  },
+  {
+    "folder": "admin_13._create_edit_challenge",
+    "sha256_original": "87bd48adecde4cbd2b98c1de6359667e84088b5db763ce5865816caaff58d254",
+    "original_bytes": 35206,
+    "optimized_bytes": 35206,
+    "screen": 213,
+    "role": "admin",
+    "sanitized_sha256": "991673936f88c9f0649b21c1d8a968b7ee5ca9b200e55e9da381b1a410ffa4a9"
+  },
+  {
+    "folder": "admin_14._public_content_moderation",
+    "sha256_original": "20092ced685eff76ce3d63c839a8f1f68180a5f05ef276a0a6f91436ad2e5208",
+    "original_bytes": 34261,
+    "optimized_bytes": 34261,
+    "screen": 214,
+    "role": "admin",
+    "sanitized_sha256": "8caaab18956e022d3099c1159294515ff580dd3be0c0c8514d02f81971cba02e"
+  },
+  {
+    "folder": "admin_15._service_health_and_diagnostics",
+    "sha256_original": "062c3a782abe1c3e4602c245b11fb460e07a4bcd7e82dd2f4de6279731e9a172",
+    "original_bytes": 34255,
+    "optimized_bytes": 34255,
+    "screen": 215,
+    "role": "admin",
+    "sanitized_sha256": "666c1873e8dfead72cde4e87cb8a264b51fd1a15b7101d770c0484d686dd4d74"
+  },
+  {
+    "folder": "admin_16._audit_history",
+    "sha256_original": "53ed7d8a8df234474b4fd5c2d92853312c5da409178d44a7717c728c2b224c1e",
+    "original_bytes": 34284,
+    "optimized_bytes": 34284,
+    "screen": 216,
+    "role": "admin",
+    "sanitized_sha256": "39f51ed1b29711f60f7d3730dc8e12dd5d92d4d3f86bc9d26dbb124a10e84a0f"
+  },
+  {
+    "folder": "admin_17._admin_role_and_permissions",
+    "sha256_original": "432f0c0c0e36ad6c0886cc3182b203fe62b72c9c641ccb7758035fb4845e928a",
+    "original_bytes": 35859,
+    "optimized_bytes": 35859,
+    "screen": 217,
+    "role": "admin",
+    "sanitized_sha256": "3cfd9c6c50fc036bc3f9800aa2f7a486e60ea51b1653d6af28be61504467c124"
+  },
+  {
+    "folder": "admin_18._invite_new_admin_with_mfa",
+    "sha256_original": "b24bbcb2127dba6a99089e3a1b63b4802b160fdcd82f975ae51317bb25fff8c8",
+    "original_bytes": 34324,
+    "optimized_bytes": 34324,
+    "screen": 218,
+    "role": "admin",
+    "sanitized_sha256": "28f697979434aba7395472e309a876a52f3d493af34ff92aa1b373f2209f618a"
+  }
+]

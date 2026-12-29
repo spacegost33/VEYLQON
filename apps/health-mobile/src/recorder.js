@@ -143,6 +143,20 @@ async function startInternal(owner,type,date,options){
   throw Error('Unable to start GPS recording: '+(e?.message||String(e)))
  }
 }
+// Mark an actual elapsed/distance point, persisted with this account's draft.
+// This metadata is a local live recording split, not an invented GPS reading.
+export function markLap(owner){
+ get().withTransactionSync(()=>{
+  if(active()!==owner)throw Error('Start a recording before marking a lap');
+  const d=draft(owner);if(!d?.runningSince||d.submitted)throw Error('No active recording');
+  const laps=Array.isArray(d.laps)?d.laps:[];
+  if(laps.length>=500)throw Error('Lap marker limit reached');
+  const item={elapsedMs:elapsed(d),distanceKm:Number(d.distanceKm)||distanceMetadata(d).distanceKm,time:Date.now()};
+  putLap(owner,d,{...item},laps);
+ });
+ return draft(owner);
+}
+function putLap(owner,d,item,laps){d.laps=[...laps,item];writeDraft(owner,d);}
 export function submitted(owner){const d=draft(owner);d.submitted=true;put(owner,d)}
 export function remove(owner){cached=null;if(active()===owner||stopping)throw Error('Stop recording first');get().withTransactionSync(()=>{get().runSync('DELETE FROM fixes WHERE owner=?',owner);get().runSync('DELETE FROM drafts WHERE owner=?',owner)})}
 export function updateDraft(owner,changes){const d=draft(owner);if(!d||d.runningSince||d.submitted)throw Error('Finish recording before editing');put(owner,{...d,title:String(changes.title||'').trim().slice(0,100),notes:String(changes.notes||'').trim().slice(0,1000),finished:true});}

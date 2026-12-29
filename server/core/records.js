@@ -1,5 +1,6 @@
 import {conversationMessages} from '../../web/core/ai-workspace.js';
 import {parseSets,questSummary,trainingKey} from '../../web/core/fitness-model.js';
+import {haversine} from '../../web/core/domain.js';
 import {routePoints,routeStats} from '../../web/core/activity-model.js';
 import {normalizeTax,normalizeInvoice,normalizeSplit,splitShares} from '../../web/core/finance-final.js';
 import {moneyValue,advanceBill} from '../../web/core/financial-planning.js';
@@ -56,7 +57,8 @@ async function checked(db, owner, kind, input, id) {
     if(kind==='lo.habits'&&data.frequency==='Custom'){
         const days=data.days.split(',').map(x=>x.trim().toLowerCase());assert(days.length&&days.every(x=>['mon','tue','wed','thu','fri','sat','sun'].includes(x)),'Use comma-separated days: Mon,Tue,Wed,Thu,Fri,Sat,Sun');
     }
-    if(kind==='nh.activities'&&data.route){const pts=routePoints(data.route);assert(pts.length>=2,'Invalid GPS route');assert(pts.every((p,i)=>!i||p.time>pts[i-1].time),'GPS timestamps must increase');}
+    if(kind==='nh.activities'&&data.route){const pts=routePoints(data.route);assert(pts.length>=2,'Invalid GPS route');assert(pts.every((p,i)=>!i||p.time>pts[i-1].time),'GPS timestamps must increase');const distance=pts.slice(1).reduce((n,p,i)=>n+(p.segment?0:haversine(pts[i],p)),0);assert(distance<=1000,'GPS route too long');}
+    if(kind==='nh.activities'&&data.gearId){const gear=(await db.query("SELECT data FROM nx2_records WHERE id=? AND owner=? AND kind='nh.fitvyn_gear' AND deleted=0",[data.gearId,owner])).rows[0];assert(gear,'Gear not found',404);const g=JSON.parse(gear.data);assert(g.sport===data.type,'Gear sport does not match activity');const prior=(await db.query("SELECT data FROM nx2_records WHERE id=? AND owner=? AND kind='nh.activities'",[id,owner])).rows[0];assert(!g.retired||prior&&JSON.parse(prior.data).gearId===data.gearId,'Gear has been retired',409);}
     if(kind.startsWith('nh.'))for(const [k,f] of Object.entries(schema.fields))if(f.type==='date'&&data[k])assert(validDay(data[k]),'Invalid health date');
     if(kind==='nh.measurements'){assert(data.weight||data.height||data.waist||data.hip||data.chest,'Log at least one measurement');assert(!data.weight||data.weight>=1,'Invalid weight');assert(!data.height||data.height>=30,'Invalid height');}
     if(kind==='nh.quests'){assert(/^\s*[0-6](\s*,\s*[0-6])*\s*$/.test(data.recoveryDays)||data.recoveryDays==='', 'Rest weekdays must be comma-separated 0–6');}
@@ -177,9 +179,9 @@ async function saveFocusSession(db,owner,b,kind='lo.focus'){
         if(kind==='nh.activities' && b.privateOnly!==true){
             const profile=(await tx.query('SELECT visibility FROM nh_athlete_profiles WHERE owner=?',[owner])).rows[0]?.visibility||'Public';
             const pref=await effectiveHealthPrivacy(tx,owner);
-            const rank={'Only Me':0,Followers:1,Public:2},audience=Object.hasOwn(rank,pref.activity_visibility)&&rank[pref.activity_visibility]<rank[profile]?pref.activity_visibility:profile;
+            const rank={'Only Me':0,Followers:1,Public:2}; const audience=[profile,pref.activity_visibility,data.visibility].filter(v=>Object.hasOwn(rank,v)).sort((a,b)=>rank[a]-rank[b])[0]||'Only Me';
             await tx.query('INSERT INTO nh_social_posts(id,owner,body,visibility,activity_id,created) VALUES(?,?,?,?,?,?)',[id,owner,data.title,audience,id,stamp]);
-            await tx.query('INSERT INTO nh_social_post_content(post,share_route) VALUES(?,?)',[id,1]);
+            await tx.query('INSERT INTO nh_social_post_content(post,share_route) VALUES(?,?)',[id,data.mapHidden?0:1]);
             await tx.query('INSERT INTO nh_automatic_posts(post) VALUES(?)',[id]);
         }
         return {id,kind,...data,created:stamp,updated:stamp,revision:0,deleted:false};

@@ -180,7 +180,7 @@ async function saveArt(tx,id,d){
  await tx.query('INSERT INTO nh_art(club,logo,cover) VALUES(?,?,?) ON CONFLICT(club) DO UPDATE SET logo=excluded.logo,cover=excluded.cover',[id,validPhoto(d.logo),validPhoto(d.cover)]);
 }
 async function distances(db,uid,table,key,id,start,end){
- const rows=(await db.query(`SELECT m.owner,u.name,r.data FROM ${table} m JOIN nx2_users u ON u.id=m.owner LEFT JOIN nx2_records r ON r.owner=m.owner AND r.kind='nh.activities' AND r.deleted=0 AND (r.owner=? OR EXISTS(SELECT 1 FROM nh_social_posts p WHERE p.activity_id=r.id AND p.owner=r.owner AND p.visibility='Public' AND p.deleted=0 AND COALESCE((SELECT visibility FROM nh_athlete_profiles WHERE owner=r.owner),'Public')='Public')) WHERE m.${key}=? AND NOT EXISTS(SELECT 1 FROM nx2_blocks b WHERE (b.owner=m.owner AND b.blocked=?) OR (b.blocked=m.owner AND b.owner=?))`,[uid,id,uid,uid])).rows;
+ const rows=(await db.query(`SELECT m.owner,u.name,r.data FROM ${table} m JOIN nx2_users u ON u.id=m.owner LEFT JOIN nx2_records r ON r.owner=m.owner AND r.kind='nh.activities' AND r.deleted=0 AND (r.owner=? OR EXISTS(SELECT 1 FROM nh_social_posts p WHERE p.activity_id=r.id AND p.owner=r.owner AND p.visibility='Public' AND p.deleted=0 AND NOT EXISTS(SELECT 1 FROM fv_public_moderation fm WHERE fm.kind='post' AND fm.target=p.id AND fm.hidden=1) AND COALESCE((SELECT visibility FROM nh_athlete_profiles WHERE owner=r.owner),'Public')='Public')) WHERE m.${key}=? AND NOT EXISTS(SELECT 1 FROM nx2_blocks b WHERE (b.owner=m.owner AND b.blocked=?) OR (b.blocked=m.owner AND b.owner=?))`,[uid,id,uid,uid])).rows;
  const scores=new Map();
  for(const r of rows){
   if(!scores.has(r.owner))scores.set(r.owner,{name:r.name,me:r.owner===uid,km:0});

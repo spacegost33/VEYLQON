@@ -40,7 +40,7 @@ import admin from './products/admin/routes.js';
 import {paymentCapabilities} from '../web/core/payment-model.js';
 const version = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8')).version;
 const root = fileURLToPath(new URL('../web/', import.meta.url));
-const mime = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.json': 'application/json', '.ico': 'image/x-icon' };
+const mime = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json', '.json': 'application/json', '.ico': 'image/x-icon' };
 const rates = new Map();
 function localRate(key, max, windowMs) { const time = Date.now(), r = rates.get(key); if (!r || r.until < time) {
     rates.set(key, { count: 1, until: time + windowMs });

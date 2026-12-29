@@ -22,6 +22,7 @@ import healthSocial, {healthSocialSchema} from './products/health/social.js';
 import athletes, {athleteSchema} from './products/health/athletes.js';
 import globalEvents,{globalSchema} from './products/health/global.js';
 import healthInbox, {healthInboxSchema} from './products/health/inbox.js';
+import fitvynConsumer from './products/health/fitvyn-consumer.js';
 import fitvynRoutes from './products/health/fitvyn-membership.js';
 import healthCoach, {healthCoachSchema} from './products/health/coach.js';
 import healthCalendar, {healthCalendarSchema} from './products/health/calendar.js';
@@ -83,7 +84,7 @@ export async function dispatch({db,storage,req,res,send,sendStream,path,url,meth
             await rate('air-cloud:user:'+user.id,managedQuota.perUser,86400000);
             await rate('air-cloud:global',managedQuota.global,86400000);
         }
-        for (const handler of [globalEvents, healthPrivacy, healthImports, healthSafety, healthCalendar, fitvynRoutes, healthCoach, healthInbox, athletes, healthClubs, healthRoutes, healthSocial, ecosystemRoutes, holidayRoutes, notificationRoutes, airDayPlan, recordsRoutes, cloud, connect, meet, store, developer, ai, account, admin])
+        for (const handler of [globalEvents, fitvynConsumer, healthPrivacy, healthImports, healthSafety, healthCalendar, fitvynRoutes, healthCoach, healthInbox, athletes, healthClubs, healthRoutes, healthSocial, ecosystemRoutes, holidayRoutes, notificationRoutes, airDayPlan, recordsRoutes, cloud, connect, meet, store, developer, ai, account, admin])
             if (await handler(ctx))
                 return;
         throw new HttpError(404, 'Endpoint not found');

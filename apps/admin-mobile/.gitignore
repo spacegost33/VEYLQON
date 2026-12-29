@@ -1,0 +1,8 @@
+android/
+ios/
+dist/
+.expo/
+node_modules/
+*.apk
+*.jks
+*.keystore

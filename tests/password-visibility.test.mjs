@@ -35,7 +35,15 @@ test('native implementations have matching ephemeral control with all authentica
  const apps=['air','health','learn','life-os','shop'];
  const modules=apps.map(app=>fs.readFileSync(new URL('apps/'+app+'-mobile/src/password-input.js',root),'utf8'));
  assert.equal(new Set(modules).size,1);assert.match(modules[0],/visibility.key===visibilityKey/);assert.match(modules[0],/secureTextEntry=\{!shown\}/);assert.match(modules[0],/accessibilityRole="button"/);assert.doesNotMatch(modules[0],/SecureStore|AsyncStorage|console\./);
- for(const app of apps)assert.match(fs.readFileSync(new URL('apps/'+app+'-mobile/App.js',root),'utf8'),/import PasswordInput/);
+ for(const app of apps.filter(app=>app!=='health'))assert.match(fs.readFileSync(new URL('apps/'+app+'-mobile/App.js',root),'utf8'),/import PasswordInput/);
+ // Fitvyn now renders the authentic Stitch HTML instead of the previous React Native form.
+ const core=fs.readFileSync(new URL('scripts/fitvyn-stitch/wiring/core.js',root),'utf8');
+ assert.match(core,/function passwordToggle/);assert.match(core,/f\.type=show\?'text':'password'/);
+ assert.match(core,/passwordToggle\(byLabel\('Toggle new password visibility'\),'#new-password'/);
+ assert.match(core,/passwordToggle\(byLabel\('Toggle confirm password visibility'\),'#confirm-password'/);
+ assert.match(core,/function baseAuth\(\)/);
+ const compiled=fs.readFileSync(new URL('apps/health-mobile/src/stitch-generated/screen-003.js',root),'utf8');
+ assert.match(compiled,/type=\\"password\\"/);
  const health=fs.readFileSync(new URL('apps/health-mobile/src/auth-experience.js',root),'utf8');
  for(const label of ['Password','Password (12+ characters)','Confirm Password','New password (12+ characters)','Confirm new password'])assert.ok(health.includes('label="'+label+'"'));
  assert.equal((health.match(/visibilityKey=\{screen\+/g)||[]).length,5);
