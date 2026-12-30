@@ -5,7 +5,7 @@ import {createHash} from 'node:crypto';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url));
 const versions=[
  ['life-os-mobile','Livtide','com.novax.lifeos',12,'life','1.36.3'],
- ['health-mobile','Fitvyn','com.novax.health',57,'health','1.41.0'],
+ ['health-mobile','Fitvyn','com.novax.health',58,'health','1.42.0'],
  ['air-mobile','AIR','com.veylqon.air',13703,'air','1.37.3'],
  ['learn-mobile','Skilqon','com.veylqon.learn',13603,'learn','1.36.3'],
  ['shop-mobile','Bookvyn','com.veylqon.shop',13309,'store','1.36.3']

@@ -23,3 +23,10 @@ export function completionReceipt(data,{owner,sessionId=null,synced=false,lastQu
  return {owner,sessionId,synced:Boolean(synced),sport:String(data.type||'Workout'),title:String(data.title||'Activity'),distanceKm:num(data.distance),minutes:num(data.minutes),quote:q.quote,quoteIndex:q.index};
 }
 export function syncConfirmed(receipt,pending,owner){if(!receipt||receipt.owner!==owner||!receipt.sessionId||!Array.isArray(pending))return receipt;if(pending.some(row=>row.id===receipt.sessionId))return receipt;return {...receipt,synced:true}}
+
+// Format the server's deterministic record ID from the session hash (first 32 hex digits).
+export function activityIdFromDigest(digest){
+ if(typeof digest!=='string'||!/^[a-f0-9]{64}$/i.test(digest))throw Error('Invalid activity digest');
+ const h=digest.slice(0,32).toLowerCase();
+ return [h.slice(0,8),h.slice(8,12),h.slice(12,16),h.slice(16,20),h.slice(20)].join('-');
+}

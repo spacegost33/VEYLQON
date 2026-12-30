@@ -2,14 +2,14 @@
   "expo": {
     "name": "Fitvyn",
     "slug": "nova-health",
-    "version": "1.41.0",
+    "version": "1.42.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "scheme": "novahealth",
     "android": {
       "package": "com.novax.health",
-      "versionCode": 57,
+      "versionCode": 58,
       "allowBackup": false,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive.png",
@@ -23,7 +23,8 @@
         "android.permission.FOREGROUND_SERVICE",
         "android.permission.FOREGROUND_SERVICE_LOCATION",
         "android.permission.RECEIVE_BOOT_COMPLETED",
-        "android.permission.POST_NOTIFICATIONS"
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.CAMERA"
       ],
       "blockedPermissions": [
         "android.permission.SYSTEM_ALERT_WINDOW",
@@ -70,7 +71,8 @@
         "expo-image-picker",
         {
           "photosPermission": "Choose a photo to share with your Fitvyn community.",
-          "cameraPermission": false
+          "cameraPermission": "Scan a Fitvyn athlete QR code using your camera.",
+          "microphonePermission": false
         }
       ],
       "../shared/android/air-client/with-air-client.cjs"

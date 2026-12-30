@@ -16,8 +16,9 @@ test('Fitvyn authenticated consumer workflow and data isolation via HTTP',async 
  assert.equal((await api('preferences',a.token,'PUT',{revision:0,settings:{units:'imperial'}})).status,409);
  assert.equal((await call('/api/health/privacy',a.token)).data.settings.activity_visibility,'Only Me');
  assert.equal((await api('preferences',b.token)).data.settings.onboarded,false);
- const g=await api('gear',a.token,'POST',{name:'Running shoes',sport:'Run',limitKm:600});assert.equal(g.status,201);const gearId=g.data.item.id;
+ const g=await api('gear',a.token,'POST',{name:'Running shoes',sport:'Run',limitKm:600,isDefault:true});assert.equal(g.status,201);const gearId=g.data.item.id;
  assert.equal((await api('gear/'+gearId,b.token,'PATCH',{revision:0,retired:true})).status,404);
+ const replacement=await api('gear',a.token,'POST',{name:'Second shoes',sport:'Run',isDefault:true});assert.equal(replacement.status,201);const gearRows=(await api('gear',a.token)).data.items;assert.equal(gearRows.filter(x=>x.isDefault).length,1);assert.equal(gearRows.find(x=>x.isDefault).id,replacement.data.item.id);
  const goal=await api('goals',a.token,'POST',{title:'10 km',sport:'Run',metric:'distance',target:10,period:'week'});assert.equal(goal.status,201);
  const session=randomUUID(),stamp=Date.now()-10000,date=new Date(stamp).toISOString().slice(0,10),data={title:'Morning run',type:'Run',date,distance:0,minutes:2,source:'GPS',gearId,visibility:'Only Me',mapHidden:true,maskStartEndMeters:100,route:JSON.stringify([{lat:12.1,lon:77.1,time:stamp},{lat:12.1001,lon:77.1001,time:stamp+10000}])};
  const record=await call('/api/health/activity-session',a.token,'POST',{sessionId:session,data});assert.equal(record.status,200,JSON.stringify(record));const rid=record.data.id;
@@ -26,13 +27,25 @@ test('Fitvyn authenticated consumer workflow and data isolation via HTTP',async 
  const details=await api('activities/'+rid,a.token);assert.equal(details.status,200);assert.equal(details.data.activity.points.length,2);assert.equal(details.data.activity.visibility,'Only Me');
  const list=await api('activities',a.token);assert.equal(list.data.items.length,1);assert.equal(Object.hasOwn(list.data.items[0],'route'),false);
  const stats=await api('summary?period=week&date='+date,a.token);assert.equal(stats.data.totals.activities,1);
- assert.ok((await api('gear',a.token)).data.items[0].distanceKm>0);
+ assert.ok((await api('gear',a.token)).data.items.find(x=>x.id===gearId).distanceKm>0);
  const update=await api('activities/'+rid,a.token,'PATCH',{revision:0,title:'Updated title',notes:'Felt good'});assert.equal(update.status,200);assert.equal(update.data.activity.route,data.route);
  assert.equal((await api('activities/'+rid,a.token,'PATCH',{revision:1,distance:100})).status,400);
+ await call('/api/health/athletes/me',a.token,'PUT',{bio:'',city:'',visibility:'Public',show_level:true});
+ const audience=await api('activities/'+rid,a.token,'PATCH',{revision:1,visibility:'Public'});assert.equal(audience.status,200);
+ assert.equal((await db.query('SELECT visibility FROM nh_social_posts WHERE activity_id=?',[rid])).rows[0].visibility,'Only Me');
+ assert.equal((await call('/api/health/social/posts/'+rid,b.token)).status,404);
+
  assert.equal((await api('export?section=activities',b.token)).data.items.length,0);
- assert.equal((await api('activities/'+rid,a.token,'DELETE',{revision:1})).status,200);
+ assert.equal((await api('activities/'+rid,a.token,'DELETE',{revision:2})).status,200);
  assert.equal((await api('activities/'+rid,a.token)).status,404);
  assert.equal((await db.query('SELECT deleted FROM nx2_records WHERE id=?',[rid])).rows[0].deleted,1);
+ const gps=await call('/api/health/activity-session',a.token,'POST',{sessionId:randomUUID(),data:Object.fromEntries(Object.entries(data).filter(([key])=>key!=='gearId'))});assert.equal(gps.status,200);assert.equal(gps.data.gearId,replacement.data.item.id);
+ const manual={title:'Manual run',type:'Run',date,distance:2,minutes:20,source:'Manual'};
+ const run=await call('/api/records',a.token,'POST',{kind:'nh.activities',data:manual});assert.equal(run.status,201);assert.equal(run.data.gearId,replacement.data.item.id);
+ const none=await call('/api/records',a.token,'POST',{kind:'nh.activities',data:{...manual,gearId:''}});assert.equal(none.status,201);assert.equal(none.data.gearId,'');
+ assert.equal((await api('gear/'+replacement.data.item.id,a.token,'PATCH',{revision:0,retired:true})).data.item.isDefault,false);
+ const after=await call('/api/records',a.token,'POST',{kind:'nh.activities',data:manual});assert.equal(after.data.gearId,'');
+
 });
 test('Pinned conversations and client message replay do not disclose other accounts',async t=>{
  const app=await start(0);t.after(()=>app.close());const db=app.db,base='http://127.0.0.1:'+app.port;
@@ -51,4 +64,9 @@ test('Pinned conversations and client message replay do not disclose other accou
  assert.equal((await request('/api/health/inbox/pins/'+b.id,a.token,'PUT',{pinned:true})).status,200);
  const conv=await request('/api/health/inbox/conversations',a.token);assert.equal(conv.data.items.length,2);assert.equal(conv.data.items[0].peer,b.id);assert.equal(conv.data.items[0].pinned,true);
  assert.equal((await request('/api/health/inbox/pins/'+b.id,c.token,'PUT',{pinned:true})).status,404);
+ const bExport=await apiExport(b.token),cExport=await apiExport(c.token);assert.equal(bExport.filter(x=>x.body==='hello').length,1);assert.equal(cExport.some(x=>x.body==='hello'),false);
+ await request('/api/health/inbox/messages/'+sent.data.id+'/unsend',a.token,'POST',{});
+ assert.equal((await apiExport(b.token)).some(x=>x.id===sent.data.id),false);
+ async function apiExport(token){return (await request('/api/health/fitvyn/export?section=messages',token)).data.items;}
+
 });

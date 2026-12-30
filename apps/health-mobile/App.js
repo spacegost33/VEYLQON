@@ -2,6 +2,7 @@ import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {Alert,AppState,Appearance,BackHandler,Linking,PermissionsAndroid,Platform,Share,StatusBar,Text,Pressable,View} from 'react-native';
 import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context';
 import {WebView} from 'react-native-webview';
+import {activateKeepAwakeAsync,deactivateKeepAwake} from 'expo-keep-awake';
 import * as SecureStore from 'expo-secure-store';
 import * as SQLite from 'expo-sqlite';
 import * as Crypto from 'expo-crypto';
@@ -9,13 +10,14 @@ import * as Location from 'expo-location';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as ImagePicker from 'expo-image-picker';
+import {profileQr,scanProfileJpeg,decodeQrPhotoBase64} from './src/fitvyn-qr.mjs';
 import * as ImageManipulator from 'expo-image-manipulator';
 import {request,origin} from './src/api';
 import * as recorder from './src/recorder';
 import * as local from './src/local';
 import {day,elapsed,payload as activityPayload} from './src/recorder-model';
 import {routeStats,paceText} from './src/activity-model';
-import {completionReceipt} from './src/fitvyn-completion-model.mjs';
+import {completionReceipt,activityIdFromDigest} from './src/fitvyn-completion-model.mjs';
 import {healthAirReviewSpec} from './src/air-health-review.mjs';
 import {openAIR} from '../shared/air-client';
 import {apiDetails,healthRecords,healthSchemas,validRecordScope,safeUser,validScreen,initialScreen,jsonScript,setSafeState,safeParams,visibilityValue,bridgeMessage,boundText,htmlWithBootstrap,allowedNavigation} from './src/stitch-host-model.mjs';
@@ -27,7 +29,7 @@ const empty=()=>({user:null,token:'',onboarded:false,verification:null});
 const LOCAL='https://fitvyn.local/';
 const privacyData=(p={})=>{
  const out={visibility:visibilityValue(p.visibility)};
- if(typeof p.gearId==='string'&&/^[a-f0-9-]{36}$/i.test(p.gearId))out.gearId=p.gearId;
+ if(typeof p.gearId==='string'&&(p.gearId===''||/^[a-f0-9-]{36}$/i.test(p.gearId)))out.gearId=p.gearId;
  if(typeof p.mapHidden==='boolean')out.mapHidden=p.mapHidden;
  if(Number.isInteger(p.maskStartEndMeters)&&p.maskStartEndMeters>=0&&p.maskStartEndMeters<=5000)out.maskStartEndMeters=p.maskStartEndMeters;
  return out;
@@ -55,6 +57,7 @@ async function saveSession(s){await SecureStore.setItemAsync(KEY,JSON.stringify(
 async function onboardingDone(id){try{return !!(await SecureStore.getItemAsync(onboardingKey(id)))}catch{return false}}
 function FitvynHost(){
  const auth=useRef(empty()),state=useRef({}),history=useRef([]),epoch=useRef(0),booting=useRef(true),web=useRef(null),mounted=useRef(true),operation=useRef(false),apiInFlight=useRef(0),lastReceipt=useRef(null),recovery=useRef(null),pendingLink=useRef(null);
+ const [keepAwake,setKeepAwake]=useState(false);
  const [themePref,setThemePref]=useState(readTheme),themeRef=useRef(themePref);
  const [appAppearance,setAppAppearance]=useState(Appearance.getColorScheme()||'light');
  const resolveTheme=(v=themeRef.current)=>v==='system'?(Appearance.getColorScheme()==='dark'?'dark':'light'):v==='dark'?'dark':'light';
@@ -104,14 +107,14 @@ function FitvynHost(){
   }
   if(remote&&s.token)try{await request('/api/logout',s.token,'POST',{})}catch{}
   await SecureStore.deleteItemAsync(KEY);
-  auth.current=empty();state.current={};history.current=[];lastReceipt.current=null;recovery.current=null;
+  setKeepAwake(false);auth.current=empty();state.current={};history.current=[];lastReceipt.current=null;recovery.current=null;
  };
  const installSession=async(r)=>{
   if(typeof r.token!=='string'||!r.token||!safeUser(r.user))throw Error('Sign-in was not confirmed.');
   if(auth.current.user&&auth.current.user.id!==r.user.id)throw Error('Sign out before using another account.');
   const s={user:safeUser(r.user),token:r.token,onboarded:await onboardingDone(r.user.id),verification:r.verification||null};
   await saveSession(s);
-  auth.current=s;state.current={};history.current=[];lastReceipt.current=null;recovery.current=null;
+  auth.current=s;setKeepAwake((await SecureStore.getItemAsync('fitvyn.awake.'+s.user.id).catch(()=>null))==='true');state.current={};history.current=[];lastReceipt.current=null;recovery.current=null;
   if(isVerified(s))try{await recorder.recover(s.user.id)}catch{}
   return {...sessionResult(),verificationSent:r.verificationSent};
  };
@@ -122,7 +125,7 @@ function FitvynHost(){
     const cached=await readSession();
     if(cached?.origin===origin&&typeof cached.token==='string'&&cached.token&&safeUser(cached.user)){
      const s={...cached,user:safeUser(cached.user),onboarded:await onboardingDone(cached.user.id),verification:null};
-     auth.current=s;
+     auth.current=s;setKeepAwake((await SecureStore.getItemAsync('fitvyn.awake.'+s.user.id).catch(()=>null))==='true');
      if(isVerified(s)){
       try{await recorder.recover(s.user.id)}catch{}
       // Don't block startup or lose draft if the user is offline.
@@ -147,6 +150,12 @@ function FitvynHost(){
   const app=AppState.addEventListener('change',next=>{if(next==='active')tick()});
   return()=>{mounted.current=false;appearance.remove();subscription.remove();app.remove();clearInterval(interval)};
  },[]);
+ useEffect(()=>{
+  const tag='fitvyn-recording-'+page.revision;let closed=false;
+  const release=()=>{Promise.resolve().then(()=>deactivateKeepAwake(tag)).catch(()=>{})};
+  const update=()=>{if(!closed&&keepAwake&&page.screen===40&&AppState.currentState==='active'){activateKeepAwakeAsync(tag).then(()=>{if(closed||AppState.currentState!=='active')release()}).catch(()=>{})}else release()};
+  update();const listener=AppState.addEventListener('change',update);return()=>{closed=true;listener.remove();release()};
+ },[keepAwake,page.revision]);
  useEffect(()=>{
   if(booting.current||themeRef.current!=='system')return;
   openPage(current.current.screen,current.current.params,true);
@@ -292,6 +301,11 @@ function FitvynHost(){
   }
   const verified=requireVerified();
   const owner=verified.user.id;
+  if(action==='recorder.keepAwake'){
+   const key='fitvyn.awake.'+owner;
+   if(typeof payload.enabled==='boolean'){await SecureStore.setItemAsync(key,String(payload.enabled));if(!sameAccount(verified))throw Error('Account changed.');setKeepAwake(payload.enabled);return {enabled:payload.enabled};}
+   return {enabled:(await SecureStore.getItemAsync(key))==='true'};
+  }
   if(action==='location.current'){
    const status=await locationStatus();if(!status.servicesEnabled||!status.foreground.granted)throw Error('Enable location and grant permission first.');
    const p=await Location.getCurrentPositionAsync({accuracy:Location.Accuracy.High});
@@ -334,9 +348,11 @@ function FitvynHost(){
    Object.assign(body.data,privateFields);body.privateOnly=privateFields.visibility==='Only Me';
    // A persisted outbox entry is the local commit point. No draft removal
    // precedes it. Replay is server-idempotent via the immutable native session id.
+   const activityId=activityIdFromDigest(await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256,'nova-activity-v1:'+owner+':'+body.sessionId.toLowerCase()));
+   if(!sameAccount(verified))throw Error('Account changed before saving. Your draft was preserved.');
    local.enqueue(owner,body);recorder.remove(owner);
    const previous=lastReceipt.current?.quoteIndex??-1;
-   const receipt=completionReceipt(body.data,{owner,sessionId:body.sessionId,synced:false,lastQuote:previous});lastReceipt.current=receipt;
+   const receipt={...completionReceipt(body.data,{owner,sessionId:body.sessionId,synced:false,lastQuote:previous}),activityId};lastReceipt.current=receipt;
    flush(verified).catch(()=>{});
    return {receipt,pendingCount:local.pending(owner).length};
   }
@@ -347,7 +363,7 @@ function FitvynHost(){
    await recorder.stop(owner);recorder.remove(owner);return {discarded:true,...snapshot()};
   }
   if(action==='recorder.sync'){
-   const syncedCount=await flush(verified);return {syncedCount,pendingCount:local.pending(owner).length};
+   const syncedCount=await flush(verified);if(!sameAccount(verified))throw Error('Account changed during sync.');const pending=local.pending(owner);let activityId=null;if(typeof payload.sessionId==='string'&&/^[a-f0-9-]{36}$/i.test(payload.sessionId)&&!pending.some(x=>x.id===payload.sessionId)){const id=activityIdFromDigest(await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256,'nova-activity-v1:'+owner+':'+payload.sessionId.toLowerCase()));try{const result=await request('/api/health/fitvyn/activities/'+id,verified.token);if(result?.activity?.id===id&&sameAccount(verified))activityId=id}catch{}}return {syncedCount,pendingCount:pending.length,activityId};
   }
   if(action==='share.text'){
    const message=boundText(payload.message,300000);
@@ -369,6 +385,30 @@ function FitvynHost(){
    if(json.length>200000)throw Error('Export individual data sections on this device.');
    const result=await Share.share({message:json,title:'Fitvyn data export'});return {shared:result.action===Share.sharedAction};
   }
+  if(action==='media.profileQr')return profileQr(owner);
+  if(action==='media.scanProfileQr'){
+   const permission=await ImagePicker.requestCameraPermissionsAsync();if(!permission.granted)throw Error('Camera permission is required to scan a QR code.');
+   const pick=await ImagePicker.launchCameraAsync({mediaTypes:['images'],quality:.8,allowsEditing:false});if(pick.canceled)return {cancelled:true};
+   const photo=pick.assets?.[0];if(!photo?.uri)throw Error('No QR photo selected.');
+   let resized=null;
+   try{const width=Math.min(1024,photo.width||1024),height=Math.min(1024,photo.height||1024);const scale=1024/Math.max(photo.width||1024,photo.height||1024);
+    const options=scale<1?{resize:photo.width>=photo.height?{width}:{height}}:{resize:{width:photo.width||width}};
+    resized=await ImageManipulator.manipulateAsync(photo.uri,[options],{compress:.95,format:ImageManipulator.SaveFormat.JPEG,base64:true});
+    if(!resized.base64||resized.base64.length>2666668)throw Error('QR photo too large.');
+    const bytes=decodeQrPhotoBase64(resized.base64);const id=scanProfileJpeg(bytes);
+    if(!sameAccount(verified))throw Error('Account changed while scanning.');
+    const profile=await request('/api/health/athletes/'+id,verified.token);if(!sameAccount(verified))throw Error('Account changed while scanning.');
+    return {id:profile.profile.id,name:profile.profile.name};
+   }finally{if(resized?.uri&&resized.uri!==photo.uri)await FileSystem.deleteAsync(resized.uri,{idempotent:true}).catch(()=>{});await FileSystem.deleteAsync(photo.uri,{idempotent:true}).catch(()=>{})}
+  }
+  if(action==='media.saveProfileQr'){
+   if(Platform.OS!=='android')throw Error('Save QR card is available on Android.');
+   const png=boundText(payload.base64,150000);if(!/^iVBORw0KGgo[A-Za-z0-9+/]*={0,2}$/.test(png))throw Error('Invalid QR image.');
+   const saf=FileSystem.StorageAccessFramework,permission=await saf.requestDirectoryPermissionsAsync();if(!permission.granted)return {cancelled:true};
+   if(!sameAccount(verified))throw Error('Account changed before saving.');
+   const name='Fitvyn-profile-QR-'+new Date().toISOString().slice(0,10);const uri=await saf.createFileAsync(permission.directoryUri,name,'image/png');
+   await FileSystem.writeAsStringAsync(uri,png,{encoding:FileSystem.EncodingType.Base64});return {saved:true,name:name+'.png'};
+  }
   if(action==='media.pickAvatar'||action==='media.pickActivityPhoto'){
    const pick=await ImagePicker.launchImageLibraryAsync({mediaTypes:['images'],allowsEditing:action==='media.pickAvatar',aspect:[1,1],quality:.8});
    if(pick.canceled)return {cancelled:true};
@@ -380,9 +420,10 @@ function FitvynHost(){
   if(action==='file.pickTrack'){
    const selection=await DocumentPicker.getDocumentAsync({type:['application/gpx+xml','application/xml','text/xml','application/octet-stream'],copyToCacheDirectory:true,multiple:false});
    if(selection.canceled)return {cancelled:true};
-   const asset=selection.assets?.[0];if(!asset?.uri||!/^.+\.(gpx|tcx)$/i.test(asset.name||'')||asset.size>1500000)throw Error('Choose a GPX or TCX text file under 1.5 MB.');
+   const asset=selection.assets?.[0];if(!asset?.uri||!/^.+\.(gpx|tcx|fit)$/i.test(asset.name||'')||asset.size>1500000)throw Error('Choose a GPX, TCX or FIT file under 1.5 MB.');
    try{const info=await FileSystem.getInfoAsync(asset.uri);if(!info.exists||info.size>1500000)throw Error('Track exceeds the supported size.');
-    const xml=await FileSystem.readAsStringAsync(asset.uri,{encoding:FileSystem.EncodingType.UTF8});if(xml.length>1500000||!/^\s*(?:<\?xml[^>]*>\s*)?<(?:gpx|TrainingCenterDatabase)\b/i.test(xml))throw Error('Choose a valid GPX or TCX file. FIT binary is not supported.');
+    if(/\.fit$/i.test(asset.name)){const fitBase64=await FileSystem.readAsStringAsync(asset.uri,{encoding:FileSystem.EncodingType.Base64});if(fitBase64.length>2000000)throw Error('FIT file exceeds the supported size.');return {name:asset.name,fitBase64};}
+    const xml=await FileSystem.readAsStringAsync(asset.uri,{encoding:FileSystem.EncodingType.UTF8});if(xml.length>1500000||!/^\s*(?:<\?xml[^>]*>\s*)?<(?:gpx|TrainingCenterDatabase)\b/i.test(xml))throw Error('Choose a valid GPX or TCX file.');
     return {name:asset.name,xml};
    }finally{await FileSystem.deleteAsync(asset.uri,{idempotent:true}).catch(()=>{})}
   }
