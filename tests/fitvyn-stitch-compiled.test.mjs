@@ -32,3 +32,11 @@ test('136 authentic screen identities and bundled images; admin files isolated f
 });
 
 test('embedded consumer behavior matches maintained Stitch wiring',()=>{const common=read(new URL('common.js',gen)).split('\n');for(const k of ['core','advanced']){const line=common.find(l=>l.startsWith('export const '+k+'='));assert.equal(JSON.parse(line.slice(line.indexOf('=')+1,-1)),read(new URL('scripts/fitvyn-stitch/wiring/'+k+'.js',root)))}});
+
+test('consumer runtime bundles motion with the maintained bridge, admin uses bridge only',()=>{
+ const common=read(new URL('common.js',gen)).split('\n');
+ const runtime=common.find(l=>l.startsWith('export const runtime='));
+ const base=read(new URL('scripts/fitvyn-stitch/runtime.js',root));
+ assert.equal(JSON.parse(runtime.slice(runtime.indexOf('=')+1,-1)),read(new URL('scripts/fitvyn-stitch/motion.js',root))+'\n'+base);
+ assert.equal(read(new URL('web/fitvyn-admin/runtime.js',root)),base);
+});

@@ -1,0 +1,26 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {start} from '../server/index.js';
+import {completeFitvynOnboarding} from '../apps/health-mobile/src/fitvyn-account-model.mjs';
+import {validScreen} from '../apps/health-mobile/src/stitch-host-model.mjs';
+test('fresh Fitvyn onboarding, own password change and recoverable deletion request via real HTTP',async t=>{
+ const app=await start(0);t.after(()=>app.close());const base='http://127.0.0.1:'+app.port;
+ const request=async(path,token,method='GET',data)=>{const r=await fetch(base+path,{method,headers:{...(token?{Authorization:'Bearer '+token}:{}),...(data!==undefined?{'Content-Type':'application/json'}:{})},...(data!==undefined?{body:JSON.stringify(data)}:{})});const result=await r.json();if(!r.ok)throw Object.assign(Error(result.error||String(r.status)),{status:r.status});return result};
+ const password='Fresh-Fitvyn-Pass-123',replacement='Improved-Password-987',email='fresh-fitvyn@example.test';
+ const register=await request('/api/mobile/register',null,'POST',{name:'Fresh Runner',email,username:'freshfitvyn',phone:'+919999993932',dob:'2000-01-01',gender:'Prefer not to say',password,confirmPassword:password,timezone:'Asia/Kolkata'});
+ await app.db.query('UPDATE nx2_users SET email_verified=1 WHERE id=?',[register.user.id]);const user=(await request('/api/session',register.token)).user;
+ let onboarded=false,local=null;assert.equal(validScreen(10,{user,onboarded}),true);assert.equal(validScreen(11,{user,onboarded}),false);
+ const input={payload:{sports:['Running','Cycling'],goal:'Train for an event',weeklyTarget:30,privacy:'Followers',maskStartEnd:true},user,token:register.token,request,checkAccount:()=>true,saveLocal:async info=>{local=info}};
+ await completeFitvynOnboarding(input);onboarded=!!local;assert.equal(validScreen(11,{user,onboarded}),true);
+ const prefs=await request('/api/health/fitvyn/preferences',register.token);assert.equal(prefs.settings.onboarded,true);assert.deepEqual(prefs.settings.sports,['Run','Cycle']);assert.equal(prefs.settings.goal,'Train for an event');
+ const privacy=await request('/api/health/privacy',register.token);assert.equal(privacy.settings.activity_visibility,'Followers');assert.equal(privacy.settings.gps_visibility,'Only Me');
+ const goals=await request('/api/health/fitvyn/goals',register.token);assert.equal(goals.items.length,1);assert.equal(goals.items[0].target,30);
+ await completeFitvynOnboarding(input);assert.equal((await request('/api/health/fitvyn/goals',register.token)).items.length,1);
+ await assert.rejects(request('/api/account/password',register.token,'POST',{current:'wrong-current-password',password:replacement}),err=>err.status===403);assert.ok((await request('/api/session',register.token)).user.id);
+ await request('/api/account/password',register.token,'POST',{current:password,password:replacement});assert.equal((await request('/api/session',register.token)).user,null);await assert.rejects(request('/api/health/fitvyn/goals',register.token),err=>err.status===401);
+ const login=await request('/api/mobile/login',null,'POST',{identifier:email,password:replacement,remember:false});
+ const token=login.token;assert.equal(login.user.id,user.id);assert.equal((await request('/api/health/fitvyn/goals',token)).items[0].target,30);
+ await assert.rejects(request('/api/health/privacy/deletion',token,'POST',{confirm:'DELETE VEYLQON HEALTH',password:'wrong'}),err=>err.status===403);assert.equal((await request('/api/health/privacy/deletion',token)).deletion,null);
+ const pending=await request('/api/health/privacy/deletion',token,'POST',{confirm:'DELETE VEYLQON HEALTH',password:replacement});assert.ok(Date.parse(pending.expires_at)>Date.now());assert.equal((await request('/api/health/privacy/deletion',token)).deletion.status,'pending');assert.equal((await request('/api/health/fitvyn/goals',token)).items.length,1);
+ await request('/api/health/privacy/deletion/cancel',token,'POST',{});assert.equal((await request('/api/health/privacy/deletion',token)).deletion,null);assert.equal((await request('/api/health/fitvyn/goals',token)).items.length,1);
+});

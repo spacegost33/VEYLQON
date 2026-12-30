@@ -10,7 +10,8 @@ const rows=source.map(p=>({folder:p,id:idOf(p),html:read(path.join(input,p,'code
 if(rows.length!==136||rows.filter(r=>r.id<200).some((r,i)=>r.id!==i+1)||rows.filter(r=>r.id>=200).some((r,i)=>r.id!==201+i))throw Error('Expected 118 customer and 18 admin screens');
 const configText=rows[0].html.match(/globalThis\.tailwind\.config\s*=\s*(\{[\s\S]*?\n\});/)[1];
 const config=JSON5.parse(configText);
-const runtime=read(path.join(toolRoot,'runtime.js'));
+const baseRuntime=read(path.join(toolRoot,'runtime.js'));
+const runtime=read(path.join(toolRoot,'motion.js'))+'\n'+baseRuntime;
 const wiring={};
 for(const k of ['core','advanced','admin']){const p=path.join(wires,k+'.js');wiring[k]=fs.existsSync(p)?read(p):'';if(!wiring[k]&&!process.env.FV_PARTIAL)throw Error('Missing wiring '+k)}
 const classes=new Set(),assetMap=Object.create(null);
@@ -73,13 +74,13 @@ function escapeScript(t){return t.replace(/<\/script/gi,'<\\/script')}
  for(const r of rows.filter(x=>x.id<200)){
   const fname='screen-'+String(r.id).padStart(3,'0')+'.js';
   write(path.join(output,fname),'// Original Stitch HTML, sanitized and packed with its visual assets.\nexport default '+jsStr(r.template)+';\n');
-  map.push('Object.defineProperty(screens,'+r.id+',{get(){return assemble(require("./'+fname+'").default,'+(r.id<=55?'core':'advanced')+');},enumerable:true});');
+  map.push('Object.defineProperty(screens,'+r.id+',{get(){return assemble(require("./'+fname+'").default,'+(r.id<=55?'core':'advanced')+','+r.id+');},enumerable:true});');
  }
  write(path.join(output,'assets.js'),'// Deduplicated losslessly optimized Stitch images.\nexport default '+jsStr(assetMap)+';\n');
- write(path.join(output,'screens.js'),'import assets from "./assets";\nimport {css,runtime,core,advanced} from "./common";\nconst screens=Object.create(null);\nconst esc=v=>v.replace(/<\\/script/gi,"<\\\\/script");\nfunction assemble(html,wire){return html.replace(/__FV_ASSET_([a-f0-9]{64})__/g,(_,k)=>assets[k]||"").replace("<!--FV-COMMON-STYLE-->",()=>"<style>"+css+"</style>").replace("<!--FV-RUNTIME-->",()=>"<script>"+esc(runtime)+"</script><script>"+esc(wire)+"</script>")}\n'+map.join('\n')+'\nexport default screens;\n');
+ write(path.join(output,'screens.js'),'import assets from "./assets";\nimport {css,runtime,core,advanced} from "./common";\nimport {geographicScreen} from "../fitvyn-map-policy.mjs";\nconst screens=Object.create(null);\nconst esc=v=>v.replace(/<\\/script/gi,"<\\\\/script");\nfunction assemble(html,wire,id){const map=geographicScreen(id)?require("./map"):null;return html.replace(/__FV_ASSET_([a-f0-9]{64})__/g,(_,k)=>assets[k]||"").replace("<!--FV-COMMON-STYLE-->",()=>"<style>"+css+(map?"\\n"+map.mapCss:"")+"</style>").replace("<!--FV-RUNTIME-->",()=>"<script>"+esc(runtime)+"</script>"+(map?"<script>"+esc(map.mapVendor)+"</script><script>"+esc(map.mapWire)+"</script>":"")+"<script>"+esc(wire)+"</script>")}\n'+map.join('\n')+'\nexport default screens;\n');
  for(const font of fonts)write(path.join(web,'fonts',font.filename),font.data);
  write(path.join(web,'stitch.css'),fontCss(true)+common);
- write(path.join(web,'runtime.js'),runtime);
+ write(path.join(web,'runtime.js'),baseRuntime);
  write(path.join(web,'admin.js'),wiring.admin);
  for(const r of rows.filter(x=>x.id>=200)){
   let html=r.template.replace('<!--FV-COMMON-STYLE-->','<link rel="stylesheet" href="/fitvyn-admin/stitch.css">').replace('<!--FV-RUNTIME-->','<script src="/fitvyn-admin/runtime.js"></script><script src="/fitvyn-admin/admin.js"></script>');

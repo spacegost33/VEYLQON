@@ -11,13 +11,17 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as ImagePicker from 'expo-image-picker';
 import {profileQr,scanProfileJpeg,decodeQrPhotoBase64} from './src/fitvyn-qr.mjs';
+import {completeFitvynOnboarding,fitvynPublicLink} from './src/fitvyn-account-model.mjs';
 import * as ImageManipulator from 'expo-image-manipulator';
-import {request,origin} from './src/api';
+import {request,origin,subscribeMutations} from './src/api';
+import {createReadCache} from './src/fitvyn-read-cache.mjs';
+import {readCacheStorage} from './src/fitvyn-read-cache-storage';
 import * as recorder from './src/recorder';
 import * as local from './src/local';
 import {day,elapsed,payload as activityPayload} from './src/recorder-model';
 import {routeStats,paceText} from './src/activity-model';
 import {completionReceipt,activityIdFromDigest} from './src/fitvyn-completion-model.mjs';
+import {recordSettings,recentPace} from './src/fitvyn-record-settings.mjs';
 import {healthAirReviewSpec} from './src/air-health-review.mjs';
 import {openAIR} from '../shared/air-client';
 import {apiDetails,healthRecords,healthSchemas,validRecordScope,safeUser,validScreen,initialScreen,jsonScript,setSafeState,safeParams,visibilityValue,bridgeMessage,boundText,htmlWithBootstrap,allowedNavigation} from './src/stitch-host-model.mjs';
@@ -27,6 +31,11 @@ const KEY='nova.health.session.v1';
 const onboardingKey=id=>'nova.health.onboarding.v1.'+id;
 const empty=()=>({user:null,token:'',onboarded:false,verification:null});
 const LOCAL='https://fitvyn.local/';
+const templateCache=new Map();
+function templateFor(n){if(templateCache.has(n)){const value=templateCache.get(n);templateCache.delete(n);templateCache.set(n,value);return value;}const value=screens[n];templateCache.set(n,value);while(templateCache.size>6)templateCache.delete(templateCache.keys().next().value);return value;}
+const motionKey=id=>'fitvyn.reduceMotion.'+id;
+const recordKey=id=>'fitvyn.record-settings.'+id;
+async function readRecordSettings(owner){try{return recordSettings(JSON.parse(await SecureStore.getItemAsync(recordKey(owner))||'{}'))}catch{return recordSettings()}}
 const privacyData=(p={})=>{
  const out={visibility:visibilityValue(p.visibility)};
  if(typeof p.gearId==='string'&&(p.gearId===''||/^[a-f0-9-]{36}$/i.test(p.gearId)))out.gearId=p.gearId;
@@ -46,7 +55,7 @@ function activitySnapshot(d,points=d?.points||[],pendingCount=0){
  const m=d?routeStats(points):{distance:0,gain:0,splits:[],maxSpeed:0};
  const elapsedMs=d?Math.min(86400000,elapsed(d)):0;
  const weak=!!d?.runningSince&&(!!d.error||Date.now()-(d.lastFix||d.runningSince)>15000);
- return {draft:d?{...d,points}:null,points,elapsedMs,distanceKm:m.distance,elevationGainMeters:m.gain,pace:paceText(elapsedMs/60000,m.distance),paceSecondsPerKm:m.distance>0?Math.round(elapsedMs/1000/m.distance):null,speedKmh:elapsedMs>0?m.distance/(elapsedMs/3600000):null,splits:m.splits,lapCount:d?.laps?.length||0,running:!!d?.runningSince,autoPaused:!!d?.autoPausedAt,gpsWeak:weak,pendingCount};
+ return {draft:d?{...d,points}:null,points,elapsedMs,distanceKm:m.distance,elevationGainMeters:m.gain,pace:paceText(elapsedMs/60000,m.distance),currentPace:recentPace(points,Date.now(),{running:!!d?.runningSince,paused:!!d?.autoPausedAt||weak}),paceSecondsPerKm:m.distance>0?Math.round(elapsedMs/1000/m.distance):null,speedKmh:elapsedMs>0?m.distance/(elapsedMs/3600000):null,splits:m.splits,lapCount:d?.laps?.length||0,running:!!d?.runningSince,autoPaused:!!d?.autoPausedAt,gpsWeak:weak,pendingCount};
 }
 async function locationStatus(){
  const [servicesEnabled,foreground,background]=await Promise.all([Location.hasServicesEnabledAsync(),Location.getForegroundPermissionsAsync(),Location.getBackgroundPermissionsAsync()]);
@@ -58,6 +67,10 @@ async function onboardingDone(id){try{return !!(await SecureStore.getItemAsync(o
 function FitvynHost(){
  const auth=useRef(empty()),state=useRef({}),history=useRef([]),epoch=useRef(0),booting=useRef(true),web=useRef(null),mounted=useRef(true),operation=useRef(false),apiInFlight=useRef(0),lastReceipt=useRef(null),recovery=useRef(null),pendingLink=useRef(null);
  const [keepAwake,setKeepAwake]=useState(false);
+ const reducedMotion=useRef(false),cacheRef=useRef(null),forceRead=useRef(-1);
+ if(!cacheRef.current)cacheRef.current=createReadCache({store:readCacheStorage,fetcher:(path,token)=>request(path,token),onChange:({path,data,changed,owner,token})=>{if(auth.current.token===token&&auth.current.user?.id===owner&&mounted.current){if(path==='/api/health/fitvyn/preferences')rememberMotion(owner,data);try{web.current?.injectJavaScript('window.__fitvynFresh&&window.__fitvynFresh('+jsonScript({path,changed,ok:true,...(path.startsWith('/api/health/fitvyn/summary?')||path.startsWith('/api/health/social/profile/'+owner+'?')?{data}:{})})+');true;')}catch{}}},onFailure:({path,error,owner,token})=>{if(auth.current.token!==token||auth.current.user?.id!==owner||!mounted.current)return;if(error?.status===401){clearAccount({remote:false}).then(()=>openPage(2,{},true)).catch(()=>{});return;}try{web.current?.injectJavaScript('window.__fitvynFresh&&window.__fitvynFresh('+jsonScript({path,ok:false,status:error?.status||0})+');true;')}catch{}}});
+ const displayCache=cacheRef.current;
+ const rememberMotion=(owner,value)=>{if(owner!==auth.current.user?.id||typeof value?.settings?.reduceMotion!=='boolean')return;reducedMotion.current=value.settings.reduceMotion;SecureStore.setItemAsync(motionKey(owner),String(reducedMotion.current)).catch(()=>{});};
  const [themePref,setThemePref]=useState(readTheme),themeRef=useRef(themePref);
  const [appAppearance,setAppAppearance]=useState(Appearance.getColorScheme()||'light');
  const resolveTheme=(v=themeRef.current)=>v==='system'?(Appearance.getColorScheme()==='dark'?'dark':'light'):v==='dark'?'dark':'light';
@@ -86,7 +99,7 @@ function FitvynHost(){
   if(!replace&&n!==current.current.screen)history.current=[...history.current.slice(-39),current.current];
   current.current={screen:n,params};
   const revision=++epoch.current;
-  const bootstrap={screen:n,params,theme:resolveTheme(),themePreference:themeRef.current,user:safeUser(auth.current.user),state:{...state.current},booting:booting.current};
+  const bootstrap={screen:n,params,theme:resolveTheme(),themePreference:themeRef.current,reducedMotion:reducedMotion.current,user:safeUser(auth.current.user),state:{...state.current},booting:booting.current};
   if(mounted.current)setPage({screen:n,params,revision,bootstrap});
  };
  const back=()=>{
@@ -99,7 +112,7 @@ function FitvynHost(){
   return local.flush(s.user.id,s.token);
  };
  const clearAccount=async({remote=true}={})=>{
-  const s=auth.current;
+  const s=auth.current;displayCache.logout();reducedMotion.current=false;
   if(s.user?.id){
    await recorder.stop(s.user.id); // preserve the paused draft and queued sessions
    // Keep account-scoped snapshots, coaching data, recordings and queued activities.
@@ -114,7 +127,7 @@ function FitvynHost(){
   if(auth.current.user&&auth.current.user.id!==r.user.id)throw Error('Sign out before using another account.');
   const s={user:safeUser(r.user),token:r.token,onboarded:await onboardingDone(r.user.id),verification:r.verification||null};
   await saveSession(s);
-  auth.current=s;setKeepAwake((await SecureStore.getItemAsync('fitvyn.awake.'+s.user.id).catch(()=>null))==='true');state.current={};history.current=[];lastReceipt.current=null;recovery.current=null;
+  auth.current=s;displayCache.activate(s.user.id,s.token,origin);reducedMotion.current=(await SecureStore.getItemAsync(motionKey(s.user.id)).catch(()=>null))==='true';setKeepAwake((await SecureStore.getItemAsync('fitvyn.awake.'+s.user.id).catch(()=>null))==='true');state.current={};history.current=[];lastReceipt.current=null;recovery.current=null;
   if(isVerified(s))try{await recorder.recover(s.user.id)}catch{}
   return {...sessionResult(),verificationSent:r.verificationSent};
  };
@@ -125,7 +138,7 @@ function FitvynHost(){
     const cached=await readSession();
     if(cached?.origin===origin&&typeof cached.token==='string'&&cached.token&&safeUser(cached.user)){
      const s={...cached,user:safeUser(cached.user),onboarded:await onboardingDone(cached.user.id),verification:null};
-     auth.current=s;setKeepAwake((await SecureStore.getItemAsync('fitvyn.awake.'+s.user.id).catch(()=>null))==='true');
+     auth.current=s;displayCache.activate(s.user.id,s.token,origin);reducedMotion.current=(await SecureStore.getItemAsync(motionKey(s.user.id)).catch(()=>null))==='true';setKeepAwake((await SecureStore.getItemAsync('fitvyn.awake.'+s.user.id).catch(()=>null))==='true');
      if(isVerified(s)){
       try{await recorder.recover(s.user.id)}catch{}
       // Don't block startup or lose draft if the user is offline.
@@ -139,6 +152,7 @@ function FitvynHost(){
    booting.current=false;openPage(sessionResult().initialScreen,{},true);
    if(pendingLink.current){const url=pendingLink.current;pendingLink.current=null;processLink(url);}
   };
+  const unsubscribe=subscribeMutations(token=>{if(token&&auth.current.token===token)displayCache.invalidate()});
   boot();
   const appearance=Appearance.addChangeListener(({colorScheme})=>setAppAppearance(colorScheme||'light'));
   const subscription=BackHandler.addEventListener('hardwareBackPress',back);
@@ -148,7 +162,7 @@ function FitvynHost(){
   };
   const interval=setInterval(tick,15000);
   const app=AppState.addEventListener('change',next=>{if(next==='active')tick()});
-  return()=>{mounted.current=false;appearance.remove();subscription.remove();app.remove();clearInterval(interval)};
+  return()=>{mounted.current=false;unsubscribe();displayCache.activate(null,'','');appearance.remove();subscription.remove();app.remove();clearInterval(interval)};
  },[]);
  useEffect(()=>{
   const tag='fitvyn-recording-'+page.revision;let closed=false;
@@ -198,7 +212,7 @@ function FitvynHost(){
  // Calls intentionally request only this user's Fitvyn and account profile APIs.
  async function callApi(m){
   const s=requireVerified(),details=apiDetails(m.path,m.method||'GET'),body=m.body;
-  if(details.bare==='/api/session')return {user:safeUser((await refreshSession(s)).user)};
+  if(details.bare==='/api/session')return {data:{user:safeUser((await refreshSession(s)).user)},cache:null};
   if(details.method==='GET'&&body!==undefined&&body!==null)throw Error('GET cannot include a body.');
   if(body!=null&&(typeof body!=='object'||Array.isArray(body)))throw Error('Invalid API request body.');
   if(details.bare.startsWith('/api/records/'))validRecordScope(details,body,healthRecords(await request('/api/records',s.token)));
@@ -208,13 +222,15 @@ function FitvynHost(){
    if(!body||Object.keys(body).some(k=>!fields.includes(k)))throw Error('Only account profile fields can be changed here.');
   }
   if(!sameAccount(s))throw Error('Your account changed.');
-  const result=await request(details.path,s.token,details.method,details.method==='GET'?undefined:body).catch(e=>{e.fitvynToken=s.token;throw e});
+  const answer=await (details.method==='GET'?displayCache.read(details.path,{force:forceRead.current===epoch.current}):request(details.path,s.token,details.method,body).then(data=>({data,cache:null}))).catch(e=>{e.fitvynToken=s.token;throw e});
   if(!sameAccount(s))throw Error('Your account changed.');
-  if(details.bare==='/api/records'&&details.method==='GET')return healthRecords(result);
-  if(details.bare==='/api/schemas')return healthSchemas(result);
-  if(details.bare==='/api/account/profile'&&details.method==='PATCH')await refreshSession(s);
+  const result=answer.data;
+  if(details.bare==='/api/health/fitvyn/preferences')rememberMotion(s.user.id,result);
+  if(details.bare==='/api/records'&&details.method==='GET')return {data:healthRecords(result),cache:null};
+  if(details.bare==='/api/schemas')return {data:healthSchemas(result),cache:null};
+  if((details.bare==='/api/account/profile'&&details.method==='PATCH')||(details.bare==='/api/health/social/identity'&&details.method==='PUT'))await refreshSession(s).catch(()=>{});
   if(details.bare==='/api/account/password'&&result?.ok){await clearAccount({remote:false});history.current=[];}
-  return result;
+  return {data:result,cache:answer.cache};
  }
  async function nativeAction(action,payload={}){
   const s=auth.current;
@@ -224,7 +240,12 @@ function FitvynHost(){
    writeTheme(value);themeRef.current=value;setThemePref(value);return {theme:resolveTheme(),preference:value};
   }
   if(action==='navigation.back')return {back:true};
+  if(action==='cache.refresh'){requireVerified();return {refresh:true};}
   if(booting.current)throw Error('Fitvyn is starting. Please wait.');
+  if(action==='public.open'){
+   const url=fitvynPublicLink(payload.kind);
+   await Linking.openURL(url);return {opened:true};
+  }
   if(action==='auth.login'){
    if(s.user)throw Error('Sign out before using another account.');
    const data={identifier:boundText(payload.identifier,254),password:boundText(payload.password,128),remember:true};
@@ -271,19 +292,9 @@ function FitvynHost(){
   }
   if(action==='auth.signout'){await clearAccount();return {...sessionResult(),ok:true}}
   if(action==='auth.onboardingComplete'){
-   if(!isVerified(s)||!s.token)throw Error('Sign in and verify your account first.');
-   const info=pickFields(payload,['sport','sports','goal','level','locationConsent','reminderConsent','units','privacy']);
-   // Persist this explicit onboarding action to the Fitvyn service; first
-   // onboarding initializes missing profile/privacy data as private in SQL.
-   const aliases={Run:'Run',Running:'Run',Runner:'Run',Walk:'Walk',Walking:'Walk',Cycle:'Cycle',Cycling:'Cycle',Cyclist:'Cycle',Hike:'Hike',Hiking:'Hike',Hiker:'Hike',Swim:'Swim',Swimming:'Swim',Indoor:'Workout','Indoor Workout':'Workout',Workout:'Workout',Mobility:'Workout','General Fitness':'Workout'};
-   const inputSports=Array.isArray(info.sports)?info.sports:[info.sport].filter(Boolean);
-   const sports=[...new Set(inputSports.map(x=>aliases[x]).filter(Boolean))];
-   const before=await request('/api/health/fitvyn/preferences',s.token);
-   const settings={onboarded:true,sports,timezone:s.user.timezone||'UTC',...(typeof info.goal==='string'&&info.goal.trim()?{goal:info.goal.slice(0,100)}:{}),...(typeof info.reminderConsent==='boolean'?{notifications:info.reminderConsent}:{}),...(['metric','imperial'].includes(info.units)?{units:info.units}:{})};
-   if(!Number.isSafeInteger(before?.revision))throw Error('Fitvyn preference service did not confirm a revision.');
-   await request('/api/health/fitvyn/preferences',s.token,'PUT',{settings,revision:before.revision});
-   if(typeof info.privacy==='string')await request('/api/health/privacy',s.token,'PUT',{activity_visibility:visibilityValue(info.privacy),futureOnly:true});
-   await SecureStore.setItemAsync(onboardingKey(s.user.id),JSON.stringify({...info,completedAt:new Date().toISOString()}));
+   const info=await completeFitvynOnboarding({payload,user:s.user,token:s.token,request,checkAccount:()=>sameAccount(s),saveLocal:async(info)=>SecureStore.setItemAsync(onboardingKey(s.user.id),JSON.stringify({...info,completedAt:new Date().toISOString()}))});
+   if(!sameAccount(s))throw Error('Account changed while onboarding.');
+   state.current={...state.current,reviewMask:info.maskStartEnd,reviewVisibility:info.privacy};
    auth.current={...s,onboarded:true};return {...sessionResult(),ok:true};
   }
   if(action==='permissions.openSettings'){await Linking.openSettings();return {opened:true}}
@@ -301,6 +312,17 @@ function FitvynHost(){
   }
   const verified=requireVerified();
   const owner=verified.user.id;
+  if(action==='map.attribution'){const urls={osm:'https://www.openstreetmap.org/copyright',omt:'https://www.openmaptiles.org/',ofm:'https://openfreemap.org/'};if(!Object.hasOwn(urls,payload.source))throw Error('Unknown map attribution.');await Linking.openURL(urls[payload.source]);return {opened:true};}
+  if(action==='recorder.settings'){
+   const before=await readRecordSettings(owner);
+   if(payload.settings!==undefined){const next=recordSettings(payload.settings,before);if(!sameAccount(verified))throw Error('Account changed.');await SecureStore.setItemAsync(recordKey(owner),JSON.stringify(next));if(!sameAccount(verified))throw Error('Account changed.');return next;}
+   return before;
+  }
+  if(action==='recorder.reviewDefaults'){
+   let mask=true;try{const x=JSON.parse(await SecureStore.getItemAsync(onboardingKey(owner))||'{}');if(typeof x?.maskStartEnd==='boolean')mask=x.maskStartEnd}catch{}
+   let visibility='Only Me';let timer;try{const p=await Promise.race([request('/api/health/privacy',verified.token),new Promise(resolve=>{timer=setTimeout(()=>resolve(null),1800)})]);visibility=visibilityValue(p?.settings?.activity_visibility)}catch{}finally{clearTimeout(timer)}
+   if(!sameAccount(verified))throw Error('Account changed.');return {visibility,mask};
+  }
   if(action==='recorder.keepAwake'){
    const key='fitvyn.awake.'+owner;
    if(typeof payload.enabled==='boolean'){await SecureStore.setItemAsync(key,String(payload.enabled));if(!sameAccount(verified))throw Error('Account changed.');setKeepAwake(payload.enabled);return {enabled:payload.enabled};}
@@ -327,7 +349,11 @@ function FitvynHost(){
    const existing=recorder.draft(owner),sport=existing?.type||payload.sport;
    if(!['Run','Walk','Cycle','Hike'].includes(sport))throw Error('GPS recording supports Run, Walk, Cycle and Hike. Use manual activity entry for indoor sessions.');
    if(action==='recorder.resume'&&!existing)throw Error('There is no saved recording to resume.');
-   await recorder.start(owner,sport,day(verified.user.timezone),{autoPause:!!payload.autoPause,sportLabel:typeof payload.sportLabel==='string'?payload.sportLabel.slice(0,60):undefined});
+   const settings=await readRecordSettings(owner);
+   let route=null;
+   if(action==='recorder.start'&&!existing&&payload.routeId!==undefined&&payload.routeId!==null){if(typeof payload.routeId!=='string'||!/^([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$/i.test(payload.routeId))throw Error('Select a saved route.');const selected=(await request('/api/health/routes/'+payload.routeId,verified.token)).route;if(!selected||selected.id!==payload.routeId||selected.sport!==sport)throw Error('Saved route is unavailable for this sport.');route=selected;}
+   if(!sameAccount(verified))throw Error('Account changed.');
+   await recorder.start(owner,sport,day(verified.user.timezone),{autoPause:settings.autoPause,route,sportLabel:typeof payload.sportLabel==='string'?payload.sportLabel.slice(0,60):undefined});
    return snapshot();
   }
   if(action==='recorder.pause'){await recorder.stop(owner);return snapshot()}
@@ -350,7 +376,7 @@ function FitvynHost(){
    // precedes it. Replay is server-idempotent via the immutable native session id.
    const activityId=activityIdFromDigest(await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256,'nova-activity-v1:'+owner+':'+body.sessionId.toLowerCase()));
    if(!sameAccount(verified))throw Error('Account changed before saving. Your draft was preserved.');
-   local.enqueue(owner,body);recorder.remove(owner);
+   local.enqueue(owner,body);recorder.remove(owner);displayCache.invalidate();
    const previous=lastReceipt.current?.quoteIndex??-1;
    const receipt={...completionReceipt(body.data,{owner,sessionId:body.sessionId,synced:false,lastQuote:previous}),activityId};lastReceipt.current=receipt;
    flush(verified).catch(()=>{});
@@ -429,9 +455,9 @@ function FitvynHost(){
   }
   throw Error('This native feature is not available in this Fitvyn build.');
  }
- const reply=(id,ok,data,error,revision,status)=>{
+ const reply=(id,ok,data,error,revision,status,cache)=>{
   if(revision!==epoch.current||!mounted.current)return;
-  const result={id,ok,...(ok?{data:data??null}:{error,status:Number(status)||undefined})};
+  const result={id,ok,...(ok?{data:data??null,...(cache?{cache}:{})}:{error,status:Number(status)||undefined})};
   try{web.current?.injectJavaScript('window.__fitvynReceive&&window.__fitvynReceive('+jsonScript(result)+');true;')}catch{}
  };
  async function receive(event){
@@ -462,7 +488,8 @@ function FitvynHost(){
   if(mutation)operation.current=true;if(m.kind==='api')apiInFlight.current++;
   try{
    const result=m.kind==='api'?await callApi(m):await nativeAction(m.action,m.payload||{});
-   reply(m.id,true,result,null,revision);
+   reply(m.id,true,m.kind==='api'?result.data:result,null,revision,undefined,m.kind==='api'?result.cache:null);
+   if(m.action==='cache.refresh'&&revision===epoch.current)setTimeout(()=>{if(revision===epoch.current){forceRead.current=epoch.current+1;openPage(current.current.screen,current.current.params,true)}},10);
    if(m.action==='navigation.back'&&revision===epoch.current)setTimeout(()=>{if(revision===epoch.current)back()},10);
    // Shared password change revokes all sessions; no subsequent screen claims
    // access with that revoked token.
@@ -472,7 +499,7 @@ function FitvynHost(){
    if(m.kind==='api'&&e.status===401&&auth.current.user&&e.fitvynToken===auth.current.token){const before=auth.current;clearAccount({remote:false}).then(()=>{if(!auth.current.user||auth.current===before)openPage(2,{},true)}).catch(()=>{})}
   }finally{if(mutation)operation.current=false;if(m.kind==='api')apiInFlight.current--;}
  }
- const visual=useMemo(()=>htmlWithBootstrap(screens[page.screen],page.bootstrap),[page.revision]);
+ const visual=useMemo(()=>htmlWithBootstrap(templateFor(page.screen),page.bootstrap),[page.revision]);
  const dark=resolveTheme(themePref)==='dark';
  const allowedNav=r=>allowedNavigation(r.url);
  const failed=()=>Alert.alert('Fitvyn could not load this screen','Your saved recording is unchanged.',[{text:'Retry',onPress:()=>{try{openPage(current.current.screen,current.current.params,true)}catch{}}}]);

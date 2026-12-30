@@ -1,3 +1,4 @@
+import {geographicScreen,mapProvider} from "./fitvyn-map-policy.mjs";
 // Host-side validation. Origin checks are useful, but only this explicit method/path
 // table defines the operations which the JavaScript screen content may request.
 const id='[a-fA-F0-9-]{1,64}';
@@ -141,9 +142,11 @@ export function boundText(value,max){
 
 export function htmlWithBootstrap(html,boot){
  if(typeof html!=='string'||!html.length)throw Error('The requested Stitch screen is missing from this build.');
- // This policy forbids remote scripts/resources and browser network requests.
- // Trusted build-time CSS/fonts/images are embedded data or inline, not fetched.
- const csp='<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\' data:; img-src data: blob:; font-src data:; connect-src \'none\'; media-src data: blob:; object-src \'none\'; base-uri \'none\'; form-action \'none\'; frame-src \'none\'">';
+ // All scripts are bundled and remote navigation remains forbidden.
+ // Explicit map screens may fetch only the keyless OpenFreeMap vector tiles,
+ // style, glyphs and sprite assets. No arbitrary external WebView requests.
+ const geographic=geographicScreen(boot?.screen);
+ const csp=`<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' data:; img-src data: blob:${geographic?' '+mapProvider:''}; font-src data:; connect-src ${geographic?mapProvider:"'none'"}; worker-src ${geographic?'blob:':"'none'"}; child-src ${geographic?'blob:':"'none'"}; media-src data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">`;
  const inject=csp+'<script>window.__FV_BOOT='+jsonScript(boot)+';<\/script>';
  if(/<head\b[^>]*>/i.test(html))return html.replace(/<head\b[^>]*>/i,m=>m+inject);
  return inject+html;
