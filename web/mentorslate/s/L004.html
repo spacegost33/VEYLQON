@@ -1,0 +1,107 @@
+<!DOCTYPE html><html lang="en" data-sq-screen="L004"><head><meta name="sq-screen" content="L004"><link rel="stylesheet" href="/mentorslate/stitch.css"><script defer="" src="/mentorslate/runtime.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>L004 — Login · MentorSlate</title>
+  
+  
+  
+  
+  
+  
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+    }
+  </style>
+<link rel="icon" type="image/svg+xml" href="/mentorslate/brand/favicon.svg"><link rel="manifest" href="/mentorslate/app.webmanifest"><meta name="theme-color" content="#08090B"></head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased" data-sq-role="L" data-sq-pending="true">
+
+  <div class="min-h-screen flex flex-col justify-between px-page-margin md:px-page-margin-desktop py-gutter-lg max-w-3xl mx-auto" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Contextual Header -->
+    <header class="flex items-center justify-between gap-gutter-sm">
+      <div class="flex items-center gap-gutter-sm">
+        <a href="/mentorslate/s/L003.html" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" aria-label="Back to account choice" class="inline-flex items-center justify-center w-12 h-12 rounded-full text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container dark:hover:bg-dark-surface-container transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary dark:focus-visible:ring-dark-secondary" data-sq-control="L004-001" data-sq-route="L003">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">arrow_back</span>
+        </a>
+        <span data-component-id="badge-status" data-component-type="badge" data-component-variant="status" class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant font-mono text-mono-md">
+          <span data-design-text-token="mono-md">L004</span>
+        </span>
+      </div>
+
+      <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Toggle dark mode" class="inline-flex items-center justify-center w-12 h-12 rounded-full text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container dark:hover:bg-dark-surface-container transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary dark:focus-visible:ring-dark-secondary" data-sq-control="L004-002" data-sq-action="toggleTheme()">
+        <span id="theme-icon" class="material-symbols-outlined text-title-lg" aria-hidden="true">dark_mode</span>
+      </button>
+    </header>
+
+    <!-- Main Form -->
+    <main class="flex-1 flex items-center justify-center py-gutter-xl">
+      <div class="w-full max-w-md rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg md:p-gutter-xl flex flex-col gap-gutter-lg">
+
+        <div class="flex flex-col gap-gutter-xs">
+          <h1 data-component-id="typography-display" data-component-type="typography" data-component-variant="display" data-design-text-token="headline-lg" class="font-headline text-headline-lg-mobile md:text-headline-lg text-light-on-surface dark:text-dark-on-surface text-balance">Sign in to MentorSlate</h1>
+          <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant text-pretty">
+            Enter your VEYLQON email and password to resume your learning.
+          </p>
+        </div>
+
+        <!-- Inline Error Banner (hidden by default; shown on invalid submit) -->
+        <div id="login-error" hidden="" role="alert" class="rounded bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container p-gutter-md flex items-start gap-gutter-sm">
+          <span class="material-symbols-outlined text-title-lg shrink-0" aria-hidden="true">error</span>
+          <span id="login-error-text" data-design-text-token="body-md" class="font-body text-body-md">Please enter both a valid email address and your password.</span>
+        </div>
+
+        <form class="flex flex-col gap-gutter-md" novalidate="" data-sq-control="L004-003">
+          <!-- Email Field -->
+          <label data-component-id="input-field-icon" data-component-type="input-field" data-component-variant="with-icon" class="w-full flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Email address</span>
+            <div class="relative flex items-center">
+              <span aria-hidden="true" class="material-symbols-outlined absolute left-gutter-md text-light-on-surface-variant dark:text-dark-on-surface-variant pointer-events-none">mail</span>
+              <input id="login-email" type="email" autocomplete="email" inputmode="email" placeholder="ananya.rao@example.edu" required="" class="w-full min-h-12 pl-12 pr-gutter-md py-gutter-sm rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface font-body text-body-lg placeholder:text-light-on-surface-variant dark:placeholder:text-dark-on-surface-variant focus:border-light-secondary dark:focus:border-dark-secondary focus:ring-2 focus:ring-light-secondary dark:focus:ring-dark-secondary focus:outline-none" data-sq-control="L004-004">
+            </div>
+          </label>
+
+          <!-- Password Field with Show/Hide Eye -->
+          <div data-component-id="input-field-password" data-component-type="input-field" data-component-variant="password" class="w-full flex flex-col gap-gutter-xs">
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <label for="login-password" data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Password</label>
+              <a href="/mentorslate/s/L008.html" data-design-text-token="label-sm" class="font-label text-label-sm text-light-secondary dark:text-dark-secondary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary dark:focus-visible:ring-dark-secondary rounded px-gutter-xs" data-sq-control="L004-005" data-sq-route="L008">Forgot password?</a>
+            </div>
+            <div class="relative flex items-center">
+              <span aria-hidden="true" class="material-symbols-outlined absolute left-gutter-md text-light-on-surface-variant dark:text-dark-on-surface-variant pointer-events-none">lock</span>
+              <input id="login-password" type="password" autocomplete="current-password" placeholder="Enter your password" required="" class="w-full min-h-12 pl-12 pr-12 py-gutter-sm rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface font-body text-body-lg placeholder:text-light-on-surface-variant dark:placeholder:text-dark-on-surface-variant focus:border-light-secondary dark:focus:border-dark-secondary focus:ring-2 focus:ring-light-secondary dark:focus:ring-dark-secondary focus:outline-none" data-sq-control="L004-006">
+              <button type="button" id="toggle-login-password" aria-label="Show password" aria-pressed="false" class="absolute right-0 w-12 h-12 inline-flex items-center justify-center rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary dark:focus-visible:ring-dark-secondary" data-sq-control="L004-007" data-sq-action="togglePasswordVisibility('login-password', 'toggle-login-password', 'eye-login-password')">
+                <span id="eye-login-password" class="material-symbols-outlined text-title-lg" aria-hidden="true">visibility</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Primary Action -->
+          <button type="submit" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="w-full inline-flex items-center justify-center gap-gutter-sm min-h-12 px-gutter-lg py-gutter-sm rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg transition-colors duration-state-change ease-state-change hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary dark:focus-visible:ring-dark-secondary" data-sq-control="L004-008">
+            <span data-design-text-token="label-lg">Sign in</span>
+          </button>
+        </form>
+
+        <!-- Secondary Link -->
+        <div class="pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-center gap-gutter-xs">
+          <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">New to MentorSlate?</span>
+          <a href="/mentorslate/s/L005.html" data-design-text-token="label-lg" class="font-label text-label-lg text-light-secondary dark:text-dark-secondary hover:underline px-gutter-xs py-gutter-xs" data-sq-control="L004-009" data-sq-route="L005">Create account</a>
+        </div>
+
+      </div>
+    </main>
+
+    <footer class="flex items-center justify-center pt-gutter-md">
+      <p data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+        Protected by VEYLQON session security
+      </p>
+    </footer>
+
+  </div>
+
+  
+
+
+</body></html>

@@ -1,0 +1,31 @@
+import React,{useEffect,useRef,useState} from 'react';
+import {ActivityIndicator,Alert,AppState,Pressable,ScrollView,StyleSheet,Text,TextInput,View} from 'react-native';
+import * as Files from 'expo-file-system/legacy';
+import * as Crypto from 'expo-crypto';
+import {envelope,passphrase} from '../../../web/mentorslate/offline-format.mjs';
+import {pbkdf2Async} from '@noble/hashes/pbkdf2';
+import {sha256} from '@noble/hashes/sha256';
+import {gcm} from '@noble/ciphers/aes';
+import {nativeVaultCipher} from './offline-native.mjs';
+const {decryptNativeVault,encryptNativeVault}=nativeVaultCipher({pbkdf2Async,sha256,gcm});
+const pathFor=role=>{if(!['L','T'].includes(role)||!Files.documentDirectory)throw Error('Device archive unavailable.');return Files.documentDirectory+'skilqon-offline-'+role+'-v1.json'};
+async function loadPath(path){try{const info=await Files.getInfoAsync(path);if(!info.exists)return null;return envelope(await Files.readAsStringAsync(path))}catch{return null}}
+export const offlineStore={
+ async load(role){const path=pathFor(role);return await loadPath(path)||await loadPath(path+'.bak')},
+ async save(role,value){const v=envelope(value),path=pathFor(role),temp=path+'.tmp',backup=path+'.bak';await Files.writeAsStringAsync(temp,JSON.stringify(v));if(!await loadPath(temp))throw Error('Device archive write did not verify.');const old=await loadPath(path);if(old)await Files.writeAsStringAsync(backup,JSON.stringify(old));try{await Files.deleteAsync(path,{idempotent:true});await Files.moveAsync({from:temp,to:path});if(!await loadPath(path))throw Error('Device archive write did not verify.');await Files.deleteAsync(backup,{idempotent:true});return true}catch(e){await Files.deleteAsync(temp,{idempotent:true}).catch(()=>{});throw e}},
+ async clear(role){const path=pathFor(role);for(const p of [path,path+'.tmp',path+'.bak'])await Files.deleteAsync(p,{idempotent:true});return true}
+};
+const Button=({label,onPress,disabled})=><Pressable disabled={disabled} accessibilityRole="button" onPress={onPress} style={[styles.button,disabled&&styles.disabled]}><Text style={styles.buttonText}>{label}</Text></Pressable>;
+export default function OfflineReader({role,onClose}){
+ const [archive,setArchive]=useState(null),[snapshot,setSnapshot]=useState(null),[password,setPassword]=useState(''),[busy,setBusy]=useState(false),[message,setMessage]=useState('Loading encrypted device archive…');
+ const epoch=useRef(0);const lock=()=>{epoch.current++;setSnapshot(null);setPassword('')};
+ useEffect(()=>{let live=true;offlineStore.load(role).then(v=>{if(live){setArchive(v);setMessage(v?'Enter the separate offline passphrase.':'No offline archive. Save selected notes or draft lessons while signed in.')}}).catch(e=>{if(live)setMessage(e.message)});const sub=AppState.addEventListener('change',state=>{if(state!=='active'){lock();setMessage('Archive locked when the app left the foreground.')}});return()=>{live=false;sub.remove()}},[role]);
+ const run=async(f)=>{if(busy)return;setBusy(true);try{await f()}catch(e){setMessage(e.message||'Archive operation failed')}finally{setBusy(false)}};
+ const edit=(i,key,v)=>setSnapshot(s=>({...s,items:s.items.map((x,n)=>n===i?{...x,[key]:v,changed:true}:x)}));
+ return <ScrollView contentContainerStyle={styles.root} keyboardShouldPersistTaps="handled"><Text style={styles.title}>{role==='L'?'Offline learning library':'Offline draft workspace'}</Text><Text style={styles.detail}>Only explicitly selected text notes or lesson drafts are saved. No account credentials, payments, files or live sessions are cached.</Text><Text accessibilityLiveRegion="polite" style={styles.detail}>{message}</Text>{busy&&<ActivityIndicator color="#F2F22E"/>}
+ {!snapshot&&archive&&<><TextInput secureTextEntry autoCapitalize="none" autoCorrect={false} textContentType="none" accessibilityLabel="Offline passphrase" value={password} onChangeText={setPassword} style={styles.input} placeholder="Offline passphrase" placeholderTextColor="#B9C3E7"/><Button disabled={busy} label="Unlock archive" onPress={()=>run(async()=>{passphrase(password);const gen=epoch.current,d=await decryptNativeVault(archive,password,role);if(gen!==epoch.current)return;setSnapshot(d);setMessage('Unlocked on this device. Nothing has been synced to the server.')})}/></>}
+ {snapshot&&<>{snapshot.items.map((x,i)=><View key={x.id} style={styles.card}><Text style={styles.detail}>{x.changed?'Edited offline · pending review':'Saved server snapshot'}</Text><TextInput style={styles.input} value={x.title} accessibilityLabel="Title" maxLength={role==='L'?200:180} onChangeText={v=>edit(i,'title',v)}/><TextInput style={[styles.input,styles.body]} value={x.body} accessibilityLabel="Text" multiline maxLength={30000} onChangeText={v=>edit(i,'body',v)}/></View>)}<Button label="Save encrypted changes" disabled={busy} onPress={()=>run(async()=>{const v=await encryptNativeVault(snapshot,password,Crypto.getRandomBytesAsync);await offlineStore.save(role,v);setArchive(v);setMessage('Encrypted changes saved. Reconnect and review before syncing.')})}/><Button label="Lock archive" onPress={()=>{lock();setMessage('Archive locked. Unsaved edits have not been stored.')}}/></>}
+ {archive&&<Button label="Remove encrypted device archive" disabled={busy} onPress={()=>Alert.alert('Remove offline copy?','This removes only the device archive. Unsynced edits will be lost.',[{text:'Cancel',style:'cancel'},{text:'Remove',style:'destructive',onPress:()=>run(async()=>{await offlineStore.clear(role);setArchive(null);lock();setMessage('Offline copy removed. Server data is unchanged.')})}])}/>}
+ <Button label="Back to online workspace" disabled={busy} onPress={()=>{lock();onClose()}}/></ScrollView>
+}
+const styles=StyleSheet.create({root:{flexGrow:1,padding:20,backgroundColor:'#08090B',gap:16},title:{fontSize:24,fontWeight:'700',color:'#E9EDF0'},detail:{color:'#C3C8D0',fontSize:15,lineHeight:22},card:{padding:14,gap:10,borderColor:'#333B45',borderWidth:1,borderRadius:12,backgroundColor:'#171A1E'},input:{color:'#E9EDF0',backgroundColor:'#0C1538',borderColor:'#333B45',borderWidth:1,borderRadius:8,padding:12,minHeight:48},body:{minHeight:160,textAlignVertical:'top'},button:{backgroundColor:'#F2F22E',padding:13,borderRadius:8},buttonText:{color:'#08090B',fontWeight:'600',textAlign:'center'},disabled:{opacity:.5}});

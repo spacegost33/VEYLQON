@@ -1,0 +1,113 @@
+<!DOCTYPE html><html lang="en" data-sq-screen="L038"><head><meta name="sq-screen" content="L038"><link rel="stylesheet" href="/mentorslate/stitch.css"><script defer="" src="/mentorslate/runtime.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>L038 — PDF / Document / Media Viewer · MentorSlate</title>
+  
+  
+  
+  
+  
+  
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+    }
+  </style>
+<link rel="icon" type="image/svg+xml" href="/mentorslate/brand/favicon.svg"><link rel="manifest" href="/mentorslate/app.webmanifest"><meta name="theme-color" content="#08090B"></head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased min-h-screen flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen" data-sq-role="L" data-sq-pending="true">
+
+  <!-- Viewer Toolbar -->
+  <header class="sticky top-0 z-20 bg-light-surface dark:bg-dark-surface-container-low border-b border-light-outline-variant dark:border-dark-outline-variant px-page-margin md:px-page-margin-desktop py-gutter-sm flex items-center justify-between gap-gutter-sm">
+    <div class="flex items-center gap-gutter-sm min-w-0">
+      <a href="/mentorslate/s/L037.html" aria-label="Close viewer" class="inline-flex items-center justify-center w-11 h-11 rounded-full hover:bg-light-surface-container dark:hover:bg-dark-surface-container shrink-0" data-sq-control="L038-001" data-sq-route="L037">
+        <span class="material-symbols-outlined text-title-lg" aria-hidden="true">close</span>
+      </a>
+      <span class="font-mono text-mono-md px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container dark:bg-dark-surface-container shrink-0">L038</span>
+      <span class="font-title text-title-md truncate">AVL_Rotation_Proofs.pdf</span>
+    </div>
+
+    <div class="flex items-center gap-gutter-xs shrink-0">
+      <button type="button" aria-label="Zoom out" class="hidden sm:inline-flex items-center justify-center w-10 h-10 rounded-full hover:bg-light-surface-container dark:hover:bg-dark-surface-container" data-sq-control="L038-002" data-sq-action="changeZoom(-10)">
+        <span class="material-symbols-outlined text-title-md" aria-hidden="true">zoom_out</span>
+      </button>
+      <span id="zoom-label" class="hidden sm:inline font-mono text-mono-md px-gutter-xs tabular-nums">100%</span>
+      <button type="button" aria-label="Zoom in" class="hidden sm:inline-flex items-center justify-center w-10 h-10 rounded-full hover:bg-light-surface-container dark:hover:bg-dark-surface-container" data-sq-control="L038-003" data-sq-action="changeZoom(10)">
+        <span class="material-symbols-outlined text-title-md" aria-hidden="true">zoom_in</span>
+      </button>
+      <button type="button" id="bookmark-btn" aria-label="Bookmark page" class="inline-flex items-center justify-center w-10 h-10 rounded-full hover:bg-light-surface-container dark:hover:bg-dark-surface-container" data-sq-control="L038-004" data-sq-action="toggleBookmark()">
+        <span id="bookmark-icon" class="material-symbols-outlined text-title-lg text-portal-accent" aria-hidden="true">bookmark</span>
+      </button>
+      <button type="button" aria-label="Toggle dark mode" class="inline-flex items-center justify-center w-10 h-10 rounded-full hover:bg-light-surface-container dark:hover:bg-dark-surface-container" data-sq-control="L038-005" data-sq-action="toggleTheme()">
+        <span id="theme-icon" class="material-symbols-outlined text-title-lg" aria-hidden="true">dark_mode</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Reader Workspace -->
+  <main class="flex-1 px-page-margin md:px-page-margin-desktop py-gutter-lg max-w-6xl w-full mx-auto grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg">
+
+    <!-- Desktop Page Outline Sidebar -->
+    <aside aria-label="Document outline" class="hidden lg:flex lg:col-span-3 flex-col gap-gutter-sm rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md h-fit">
+      <h2 class="font-title text-title-md">Sections</h2>
+      <nav class="flex flex-col gap-gutter-xs">
+        <button type="button" class="text-left px-gutter-sm py-gutter-xs rounded hover:bg-light-surface-container dark:hover:bg-dark-surface-container-high font-body text-body-sm" data-sq-control="L038-006" data-sq-action="setPage(1)">1. Balance Factor Invariant</button>
+        <button type="button" class="text-left px-gutter-sm py-gutter-xs rounded bg-portal-accent text-on-portal-accent font-label text-label-md font-bold" data-sq-control="L038-007" data-sq-action="setPage(4)">2. LL &amp; RR Single Rotations</button>
+        <button type="button" class="text-left px-gutter-sm py-gutter-xs rounded hover:bg-light-surface-container dark:hover:bg-dark-surface-container-high font-body text-body-sm" data-sq-control="L038-008" data-sq-action="setPage(12)">3. LR &amp; RL Double Rotations</button>
+        <button type="button" class="text-left px-gutter-sm py-gutter-xs rounded hover:bg-light-surface-container dark:hover:bg-dark-surface-container-high font-body text-body-sm" data-sq-control="L038-009" data-sq-action="setPage(21)">4. Amortized Height Bound</button>
+      </nav>
+    </aside>
+
+    <!-- Document Canvas -->
+    <section aria-label="Document page" class="lg:col-span-9 flex flex-col gap-gutter-md">
+      <div class="rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg md:p-gutter-xl flex flex-col gap-gutter-md shadow-sm">
+        <div class="flex items-center justify-between border-b border-light-outline-variant dark:border-dark-outline-variant pb-gutter-sm">
+          <span class="font-mono text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">BCS401 · UNIT 3 HANDOUT</span>
+          <span id="page-indicator" class="font-mono text-label-sm tabular-nums">Page 4 of 28</span>
+        </div>
+
+        <h1 class="font-headline text-headline-md md:text-headline-lg">2. Single Right Rotation (LL Case)</h1>
+        <p class="font-body text-body-md leading-relaxed text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          When a node <code class="font-mono px-1.5 py-0.5 rounded bg-light-surface-container dark:bg-dark-surface-container-high">z</code> becomes unbalanced with balance factor <code class="font-mono px-1.5 py-0.5 rounded bg-light-surface-container dark:bg-dark-surface-container-high">+2</code> and its left child <code class="font-mono px-1.5 py-0.5 rounded bg-light-surface-container dark:bg-dark-surface-container-high">y</code> has balance factor <code class="font-mono px-1.5 py-0.5 rounded bg-light-surface-container dark:bg-dark-surface-container-high">≥ 0</code>, perform a single right rotation around <code class="font-mono px-1.5 py-0.5 rounded bg-light-surface-container dark:bg-dark-surface-container-high">z</code>.
+        </p>
+
+        <!-- Embedded Diagram Block -->
+        <div class="rounded-md bg-light-primary dark:bg-dark-surface-container-low text-light-on-primary dark:text-dark-on-surface p-gutter-md font-mono text-mono-md flex flex-col gap-gutter-xs">
+          <span class="text-portal-accent font-bold">rotateRight(z):</span>
+          <span>  y = z.left</span>
+          <span>  T3 = y.right</span>
+          <span>  y.right = z</span>
+          <span>  z.left = T3</span>
+          <span>  return y  // O(1) pointer updates</span>
+        </div>
+
+        <div class="rounded-md border-l-4 border-portal-accent bg-light-surface-container-low dark:bg-dark-surface-container-high p-gutter-md">
+          <p class="font-label text-label-md font-bold">Exam Tip</p>
+          <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">In-order traversal order <span class="font-mono">T1 &lt; y &lt; T2 &lt; z &lt; T3</span> remains strictly preserved after rotation.</p>
+        </div>
+      </div>
+
+      <!-- Bottom Page Controls -->
+      <div class="flex items-center justify-between gap-gutter-sm rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-gutter-md py-gutter-sm">
+        <button type="button" class="inline-flex items-center gap-gutter-xs min-h-10 px-gutter-md rounded hover:bg-light-surface-container dark:hover:bg-dark-surface-container-high font-label text-label-md" data-sq-control="L038-010" data-sq-action="stepPage(-1)">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">chevron_left</span>
+          <span>Prev</span>
+        </button>
+        <a href="/mentorslate/s/L033.html" class="inline-flex items-center gap-gutter-xs min-h-10 px-gutter-md rounded bg-portal-accent text-on-portal-accent font-label text-label-md font-bold" data-sq-control="L038-011" data-sq-route="L033">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">edit_note</span>
+          <span>Add Note at Page 4</span>
+        </a>
+        <button type="button" class="inline-flex items-center gap-gutter-xs min-h-10 px-gutter-md rounded hover:bg-light-surface-container dark:hover:bg-dark-surface-container-high font-label text-label-md" data-sq-control="L038-012" data-sq-action="stepPage(1)">
+          <span>Next</span>
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">chevron_right</span>
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  
+
+
+</body></html>

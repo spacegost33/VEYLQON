@@ -1,0 +1,82 @@
+<!DOCTYPE html><html lang="en" data-sq-screen="L007"><head><meta name="sq-screen" content="L007"><link rel="stylesheet" href="/mentorslate/stitch.css"><script defer="" src="/mentorslate/runtime.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>L007 — OTP Failure / Expiry · MentorSlate</title>
+  
+  
+  
+  
+  
+  
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+    }
+  </style>
+<link rel="icon" type="image/svg+xml" href="/mentorslate/brand/favicon.svg"><link rel="manifest" href="/mentorslate/app.webmanifest"><meta name="theme-color" content="#08090B"></head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased" data-sq-role="L" data-sq-pending="true">
+
+  <div class="min-h-screen flex flex-col justify-between px-page-margin md:px-page-margin-desktop py-gutter-lg max-w-3xl mx-auto" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Header -->
+    <header class="flex items-center justify-between gap-gutter-sm">
+      <div class="flex items-center gap-gutter-sm">
+        <a href="/mentorslate/s/L006.html" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" aria-label="Back to verification" class="inline-flex items-center justify-center w-12 h-12 rounded-full text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container dark:hover:bg-dark-surface-container transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary dark:focus-visible:ring-dark-secondary" data-sq-control="L007-001" data-sq-route="L006">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">arrow_back</span>
+        </a>
+        <span data-component-id="badge-status" data-component-type="badge" data-component-variant="status" class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant font-mono text-mono-md">
+          <span data-design-text-token="mono-md">L007</span>
+        </span>
+      </div>
+
+      <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Toggle dark mode" class="inline-flex items-center justify-center w-12 h-12 rounded-full text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container dark:hover:bg-dark-surface-container transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary dark:focus-visible:ring-dark-secondary" data-sq-control="L007-002" data-sq-action="toggleTheme()">
+        <span id="theme-icon" class="material-symbols-outlined text-title-lg" aria-hidden="true">dark_mode</span>
+      </button>
+    </header>
+
+    <!-- Main Error Card -->
+    <main class="flex-1 flex items-center justify-center py-gutter-xl">
+      <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="w-full max-w-md rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg md:p-gutter-xl flex flex-col gap-gutter-lg">
+        <div class="w-12 h-12 rounded-full bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container flex items-center justify-center">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">timer_off</span>
+        </div>
+
+        <header class="flex flex-col gap-gutter-xs">
+          <h1 data-component-id="typography-display" data-component-type="typography" data-component-variant="display" data-design-text-token="headline-lg" class="font-headline text-headline-lg-mobile md:text-headline-lg text-light-on-surface dark:text-dark-on-surface text-balance">Verification code expired</h1>
+          <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant text-pretty">
+            This 6-digit code is no longer valid or was entered incorrectly too many times. For your account security, email verification is required before continuing.
+          </p>
+        </header>
+
+        <div class="rounded bg-light-surface-container-low dark:bg-dark-surface-container-low p-gutter-md flex items-center justify-between gap-gutter-sm">
+          <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface">Email</span>
+          <span data-design-text-token="mono-md" class="font-mono text-mono-md text-light-on-surface-variant dark:text-dark-on-surface-variant">ananya.rao@example.edu</span>
+        </div>
+
+        <footer class="flex flex-col gap-gutter-sm">
+          <a href="/mentorslate/s/L006.html" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="w-full inline-flex items-center justify-center gap-gutter-sm min-h-12 px-gutter-lg py-gutter-sm rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg transition-colors duration-state-change ease-state-change hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary dark:focus-visible:ring-dark-secondary" data-sq-control="L007-003" data-sq-route="L006">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">send</span>
+            <span data-design-text-token="label-lg">Send new code</span>
+          </a>
+
+          <a href="/mentorslate/s/L005.html" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="w-full inline-flex items-center justify-center gap-gutter-sm min-h-12 px-gutter-lg py-gutter-sm rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container text-light-primary dark:text-dark-primary font-label text-label-lg transition-colors duration-state-change ease-state-change hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary dark:focus-visible:ring-dark-secondary" data-sq-control="L007-004" data-sq-route="L005">
+            <span data-design-text-token="label-lg">Edit email address</span>
+          </a>
+        </footer>
+      </article>
+    </main>
+
+    <footer class="flex items-center justify-center pt-gutter-md">
+      <a href="/mentorslate/s/L097.html" data-component-id="button-tertiary" data-component-type="button" data-component-variant="tertiary" class="inline-flex items-center justify-center min-h-12 px-gutter-md rounded text-light-secondary dark:text-dark-secondary font-label text-label-sm hover:bg-light-secondary-container dark:hover:bg-dark-secondary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary dark:focus-visible:ring-dark-secondary" data-sq-control="L007-005" data-sq-route="L097">
+        <span data-design-text-token="label-sm">Need help verifying? Contact support</span>
+      </a>
+    </footer>
+
+  </div>
+
+  
+
+
+</body></html>

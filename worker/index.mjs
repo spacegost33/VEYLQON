@@ -1,10 +1,11 @@
-import {deploymentSetting,defaultPagesOrigin} from '../cloudflare/origins.js';
+import {deploymentSetting,defaultPagesOrigin,trustedPagesRequestOrigin} from '../cloudflare/origins.js';
 import {dispatch} from '../server/api.js';
 import {pagesClientIP,configuredPagesOrigin} from '../server/core/pages-bridge.js';
 import {finishHolidays} from '../server/core/holidays.js';
 import {dispatchReminders} from '../server/core/notifications.js';
 import {runScheduledWorkflows} from '../server/products/ai/air-workflows.js';
 import {expireUnqualifiedClubs} from '../server/products/health/clubs.js';
+import {reapUnfinishedVideos} from '../server/products/learn/skilqon-video.js';
 import {mailReady,validMailbox} from '../server/core/gmail.js';
 import {isIP} from 'node:net';
 import {withDatabase,limiter} from './db.mjs';
@@ -23,7 +24,7 @@ function incoming(request,url,ip){
 }
 
 // Preserve session cookies, status and binary downloads from the shared Node handlers.
-export async function handle(request,db,ip,rate=limiter(db),airPython=null){
+export async function handle(request,db,ip,rate=limiter(db),airPython=null,media=null){
   const url=new URL(request.url),path=decodeURIComponent(url.pathname),method=request.method;
   const req=incoming(request,url,ip);
   const headers=new Headers(baseHeaders);
@@ -41,7 +42,8 @@ export async function handle(request,db,ip,rate=limiter(db),airPython=null){
     res.writeHead(200,{'Content-Type':'application/x-ndjson; charset=utf-8','Cache-Control':'no-store, no-transform','X-Accel-Buffering':'no'});
     res.end(body);return true;
   };
-  await dispatch({db,storage:null,req,res,send,sendStream,path,url,method,rate,clientIP:ip,airPython});
+  const sendMedia=(body,status,fields)=>{const h=new Headers(baseHeaders);for(const [k,v] of Object.entries(fields))h.set(k,v);response=new Response(method==='HEAD'?null:body,{headers:h,status});return true};
+  await dispatch({db,storage:null,req,res,send,sendStream,path,url,method,rate,clientIP:ip,airPython,media,sendMedia});
   return response||json({error:'Endpoint not found'},404);
 }
 
@@ -62,7 +64,7 @@ export async function serve(request,env,open=withDatabase){
     // The runtime binding and process.env must select the same trusted site.
     if(configuredPagesOrigin(deploymentSetting(env,'PAGES_ORIGIN',defaultPagesOrigin))!==configuredPagesOrigin())
       return json({error:'Check production configuration'},503);
-    if(proxy && request.headers.has('origin') && request.headers.get('origin')!==configuredPagesOrigin())
+    if(proxy && request.headers.has('origin') && !trustedPagesRequestOrigin(request.headers.get('origin'),configuredPagesOrigin(),path))
       return json({error:'Cross-origin request rejected'},403);
     if(path==='/health'||path==='/ready'){
       return await open(env,async db=>{
@@ -96,7 +98,7 @@ export async function serve(request,env,open=withDatabase){
       });
     }
     if(deploymentSetting(env,'API_ENABLED')!=='true'||!mailReady()||!/^[a-f0-9]{64}$/.test(deploymentSetting(process.env,'PROXY_SECRET')||''))return json({error:'API not enabled'},503);
-    return await open(env,db=>handle(request,db,proxy||ip,limiter(db),env.AIR_PYTHON));
+    return await open(env,db=>handle(request,db,proxy||ip,limiter(db),env.AIR_PYTHON,env.VEYLQON_SKILQON_VIDEO_ENABLED==='true'?env.SKILQON_MEDIA:null));
   }catch(e){
     if(e.status>=400&&e.status<=499)return json({error:e.message},e.status);
     console.error('VEYLQON API failure',/^[0-9A-Z_]{3,24}$/.test(e.code||'')?e.code:'internal');
@@ -109,6 +111,7 @@ export default {
     if(deploymentSetting(env,'API_ENABLED')!=='true')return;
     await withDatabase(env,async db=>{
       await db.query('DELETE FROM nova_edge.limits WHERE until_at < now()');
+      if(env.VEYLQON_SKILQON_VIDEO_ENABLED==='true'&&env.SKILQON_MEDIA)await reapUnfinishedVideos(db,env.SKILQON_MEDIA);
       if(env.VEYLQON_AIR_WORKFLOW_JOBS_ENABLED==='true')await runScheduledWorkflows(db,{env});
       if(deploymentSetting(env,'JOBS')!=='on')return;
       await finishHolidays(db);

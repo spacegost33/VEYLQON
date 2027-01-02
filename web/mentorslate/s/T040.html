@@ -1,0 +1,149 @@
+<!DOCTYPE html><html lang="en" data-sq-screen="T040"><head><meta name="sq-screen" content="T040"><link rel="stylesheet" href="/mentorslate/stitch.css"><script defer="" src="/mentorslate/runtime.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>T040 — Online Coaching Dashboard · MentorSlate Trainers</title>
+  
+  
+  
+  
+  
+  
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+    }
+  </style>
+<link rel="icon" type="image/svg+xml" href="/mentorslate/brand/favicon.svg"><link rel="manifest" href="/mentorslate/app.webmanifest"><meta name="theme-color" content="#08090B"></head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased min-h-screen flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen" data-sq-role="T" data-sq-pending="true">
+
+  <header class="sticky top-0 z-20 bg-light-surface dark:bg-dark-surface border-b border-light-outline-variant dark:border-dark-outline-variant px-page-margin md:px-page-margin-desktop py-gutter-sm flex items-center justify-between gap-gutter-sm">
+    <div class="flex items-center gap-gutter-sm min-w-0">
+      <a href="/mentorslate/s/T023.html" aria-label="Back to Dashboard" class="inline-flex items-center justify-center w-11 h-11 rounded-full hover:bg-light-surface-container dark:hover:bg-dark-surface-container shrink-0" data-sq-control="T040-001" data-sq-route="T023">
+        <span class="material-symbols-outlined text-title-lg" aria-hidden="true">arrow_back</span>
+      </a>
+      <span class="font-mono text-mono-md px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container dark:bg-dark-surface-container">T040</span>
+      <h1 class="font-title text-title-md md:text-title-lg truncate">Online Coaching</h1>
+    </div>
+    <a href="/mentorslate/s/T041.html" class="inline-flex items-center gap-gutter-xs px-gutter-md min-h-[44px] rounded-full bg-portal-accent text-on-portal-accent font-label text-label-md font-bold shrink-0" data-sq-control="T040-002" data-sq-route="T041">
+      <span class="material-symbols-outlined text-title-md" aria-hidden="true">add</span>
+      <span>New Offer</span>
+    </a>
+  </header>
+
+  <main class="flex-1 px-page-margin md:px-page-margin-desktop py-gutter-lg max-w-5xl w-full mx-auto flex flex-col gap-gutter-lg">
+
+    <!-- Coaching KPI Bento -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-gutter-md">
+      <article class="rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex flex-col gap-gutter-xs">
+        <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">1-to-1 Revenue (30d)</span>
+        <strong class="font-display text-headline-md font-bold tabular-nums">₹38,400</strong>
+        <span class="inline-flex items-center gap-1 px-gutter-sm py-0.5 rounded bg-success text-on-success font-label text-label-sm font-bold w-fit">+18.4%</span>
+      </article>
+      <article class="rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex flex-col gap-gutter-xs">
+        <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Upcoming Sessions</span>
+        <strong class="font-display text-headline-md font-bold tabular-nums">9</strong>
+        <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Next in 2h 15m</span>
+      </article>
+      <article class="rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex flex-col gap-gutter-xs">
+        <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Active Offers</span>
+        <strong class="font-display text-headline-md font-bold tabular-nums">3</strong>
+        <span class="font-mono text-mono-sm text-light-primary dark:text-dark-primary">24 slots open</span>
+      </article>
+      <article class="rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex flex-col gap-gutter-xs">
+        <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Attendance Rate</span>
+        <strong class="font-display text-headline-md font-bold tabular-nums">98.5%</strong>
+        <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">4.9 ★ (64 reviews)</span>
+      </article>
+    </section>
+
+    <!-- Meeting Provider Banner -->
+    <section class="rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
+      <div class="flex items-start gap-gutter-md">
+        <div class="w-11 h-11 rounded-md bg-light-primary text-light-on-primary flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">videocam</span>
+        </div>
+        <div class="flex flex-col gap-1">
+          <div class="flex items-center gap-gutter-xs flex-wrap">
+            <h2 class="font-title text-title-md">MentorSlate Secure Meet Connected</h2>
+            <span class="px-gutter-sm py-0.5 rounded bg-success text-on-success font-label text-label-sm font-bold">Verified</span>
+          </div>
+          <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Auto-generated encrypted room links are sent 15 minutes before each 1-to-1 session.</p>
+        </div>
+      </div>
+      <a href="/mentorslate/s/T049.html" class="inline-flex items-center justify-center px-gutter-md min-h-[44px] rounded-full border border-light-outline dark:border-dark-outline font-label text-label-md font-bold shrink-0" data-sq-control="T040-003" data-sq-route="T049">Provider Settings</a>
+    </section>
+
+    <!-- Quick Actions Grid -->
+    <section class="flex flex-col gap-gutter-sm">
+      <h2 class="font-title text-title-md">Coaching Tools</h2>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-md">
+        <a href="/mentorslate/s/T043.html" class="rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex items-center gap-gutter-md hover:border-light-primary transition-colors" data-sq-control="T040-004" data-sq-route="T043">
+          <span class="material-symbols-outlined text-title-lg text-light-primary dark:text-dark-primary" aria-hidden="true">sell</span>
+          <div>
+            <div class="font-title text-title-sm">Manage Offers</div>
+            <div class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">3 live · 1 paused</div>
+          </div>
+        </a>
+        <a href="/mentorslate/s/T044.html" class="rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex items-center gap-gutter-md hover:border-light-primary transition-colors" data-sq-control="T040-005" data-sq-route="T044">
+          <span class="material-symbols-outlined text-title-lg text-light-primary dark:text-dark-primary" aria-hidden="true">calendar_month</span>
+          <div>
+            <div class="font-title text-title-sm">Schedule Calendar</div>
+            <div class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">9 sessions this week</div>
+          </div>
+        </a>
+        <a href="/mentorslate/s/T045.html" class="rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex items-center gap-gutter-md hover:border-light-primary transition-colors" data-sq-control="T040-006" data-sq-route="T045">
+          <span class="material-symbols-outlined text-title-lg text-light-primary dark:text-dark-primary" aria-hidden="true">schedule</span>
+          <div>
+            <div class="font-title text-title-sm">Weekly Availability</div>
+            <div class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">IST (UTC+05:30)</div>
+          </div>
+        </a>
+        <a href="/mentorslate/s/T046.html" class="rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex items-center gap-gutter-md hover:border-light-primary transition-colors" data-sq-control="T040-007" data-sq-route="T046">
+          <span class="material-symbols-outlined text-title-lg text-light-primary dark:text-dark-primary" aria-hidden="true">event_busy</span>
+          <div>
+            <div class="font-title text-title-sm">Blocks &amp; Exceptions</div>
+            <div class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">2 upcoming holidays</div>
+          </div>
+        </a>
+      </div>
+    </section>
+
+    <!-- Next Sessions -->
+    <section class="flex flex-col gap-gutter-sm">
+      <div class="flex items-center justify-between">
+        <h2 class="font-title text-title-md">Today’s Confirmed 1-to-1 Sessions</h2>
+        <a href="/mentorslate/s/T044.html" class="font-label text-label-md font-bold text-light-primary dark:text-dark-primary" data-sq-control="T040-008" data-sq-route="T044">Full Calendar →</a>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
+        <article class="rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg flex flex-col gap-gutter-sm">
+          <div class="flex items-center justify-between">
+            <span class="font-mono text-mono-sm px-gutter-sm py-0.5 rounded bg-portal-accent text-on-portal-accent font-bold">18:30 – 19:30 IST</span>
+            <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">₹1,199.20 net</span>
+          </div>
+          <h3 class="font-title text-title-md">Endgame Mastery · Aarav Mehta</h3>
+          <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Goal: Rook + pawn endgames and opposition drills · FIDE 1540</p>
+          <div class="flex items-center gap-gutter-sm pt-gutter-xs">
+            <a href="/mentorslate/s/T049.html" class="flex-1 inline-flex items-center justify-center min-h-[44px] rounded-full bg-light-primary text-light-on-primary font-label text-label-md font-bold" data-sq-control="T040-009" data-sq-route="T049">Join Room</a>
+            <a href="/mentorslate/s/T048.html" class="inline-flex items-center justify-center px-gutter-md min-h-[44px] rounded-full border border-light-outline dark:border-dark-outline font-label text-label-md font-bold" data-sq-control="T040-010" data-sq-route="T048">Details</a>
+          </div>
+        </article>
+        <article class="rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg flex flex-col gap-gutter-sm">
+          <div class="flex items-center justify-between">
+            <span class="font-mono text-mono-sm px-gutter-sm py-0.5 rounded bg-light-surface-container dark:bg-dark-surface-container-high font-bold">20:00 – 20:45 IST</span>
+            <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">₹799.20 net</span>
+          </div>
+          <h3 class="font-title text-title-md">Game Analysis · Diya Nair</h3>
+          <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Goal: Review 3 classical tournament games (PGN uploaded)</p>
+          <div class="flex items-center gap-gutter-sm pt-gutter-xs">
+            <a href="/mentorslate/s/T049.html" class="flex-1 inline-flex items-center justify-center min-h-[44px] rounded-full border border-light-outline dark:border-dark-outline font-label text-label-md font-bold" data-sq-control="T040-011" data-sq-route="T049">Room Ready 15m Prior</a>
+          </div>
+        </article>
+      </div>
+    </section>
+
+  </main>
+
+
+</body></html>

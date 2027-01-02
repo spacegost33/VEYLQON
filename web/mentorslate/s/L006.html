@@ -1,0 +1,87 @@
+<!DOCTYPE html><html lang="en" data-sq-screen="L006"><head><meta name="sq-screen" content="L006"><link rel="stylesheet" href="/mentorslate/stitch.css"><script defer="" src="/mentorslate/runtime.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>L006 — Email OTP &amp; Resend · MentorSlate</title>
+  
+  
+  
+  
+  
+  
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+    }
+  </style>
+<link rel="icon" type="image/svg+xml" href="/mentorslate/brand/favicon.svg"><link rel="manifest" href="/mentorslate/app.webmanifest"><meta name="theme-color" content="#08090B"></head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased" data-sq-role="L" data-sq-pending="true">
+
+  <div class="min-h-screen flex flex-col justify-between px-page-margin md:px-page-margin-desktop py-gutter-lg max-w-3xl mx-auto" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Header -->
+    <header class="flex items-center justify-between gap-gutter-sm">
+      <div class="flex items-center gap-gutter-sm">
+        <a href="/mentorslate/s/L005.html" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" aria-label="Back to edit email" class="inline-flex items-center justify-center w-12 h-12 rounded-full text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container dark:hover:bg-dark-surface-container transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary dark:focus-visible:ring-dark-secondary" data-sq-control="L006-001" data-sq-route="L005">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">arrow_back</span>
+        </a>
+        <span data-component-id="badge-status" data-component-type="badge" data-component-variant="status" class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant font-mono text-mono-md">
+          <span data-design-text-token="mono-md">L006</span>
+        </span>
+      </div>
+
+      <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Toggle dark mode" class="inline-flex items-center justify-center w-12 h-12 rounded-full text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container dark:hover:bg-dark-surface-container transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary dark:focus-visible:ring-dark-secondary" data-sq-control="L006-002" data-sq-action="toggleTheme()">
+        <span id="theme-icon" class="material-symbols-outlined text-title-lg" aria-hidden="true">dark_mode</span>
+      </button>
+    </header>
+
+    <!-- Main OTP Card -->
+    <main class="flex-1 flex items-center justify-center py-gutter-xl">
+      <div class="w-full max-w-md rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg md:p-gutter-xl flex flex-col gap-gutter-lg">
+
+        <div class="w-12 h-12 rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container flex items-center justify-center">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">mark_email_read</span>
+        </div>
+
+        <div class="flex flex-col gap-gutter-xs">
+          <h1 data-component-id="typography-display" data-component-type="typography" data-component-variant="display" data-design-text-token="headline-lg" class="font-headline text-headline-lg-mobile md:text-headline-lg text-light-on-surface dark:text-dark-on-surface text-balance">Verify your email</h1>
+          <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant text-pretty">
+            We sent a 6-digit verification code to <span class="font-bold text-light-on-surface dark:text-dark-on-surface">ananya.rao@example.edu</span>.
+          </p>
+        </div>
+
+        <form class="flex flex-col gap-gutter-md" data-sq-control="L006-003" novalidate="">
+          <label data-component-id="input-field-text" data-component-type="input-field" data-component-variant="text" class="w-full flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Verification code</span>
+            <input type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="000000" class="w-full min-h-12 px-gutter-md py-gutter-sm rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface font-mono text-title-lg tracking-widest text-center tabular-nums placeholder:text-light-on-surface-variant dark:placeholder:text-dark-on-surface-variant focus:border-light-secondary dark:focus:border-dark-secondary focus:ring-2 focus:ring-light-secondary dark:focus:ring-dark-secondary focus:outline-none" data-sq-control="L006-004">
+            <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Code expires in <span class="font-mono tabular-nums">09:42</span></span>
+          </label>
+
+          <a href="/mentorslate/s/L009.html" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="w-full inline-flex items-center justify-center gap-gutter-sm min-h-12 px-gutter-lg py-gutter-sm rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg transition-colors duration-state-change ease-state-change hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary dark:focus-visible:ring-dark-secondary" data-sq-control="L006-005" data-sq-route="L009">
+            <span data-design-text-token="label-lg">Verify &amp; continue</span>
+          </a>
+        </form>
+
+        <!-- Resend & Edit Email -->
+        <div class="flex flex-col gap-gutter-sm pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant">
+          <div class="flex items-center justify-between gap-gutter-sm">
+            <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Did not receive it?</span>
+            <button type="button" disabled="" class="min-h-12 px-gutter-md rounded text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-lg opacity-60 cursor-not-allowed tabular-nums" data-sq-control="L006-006">
+              <span data-design-text-token="label-lg">Resend in 00:45</span>
+            </button>
+          </div>
+          <a href="/mentorslate/s/L005.html" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="w-full inline-flex items-center justify-center gap-gutter-sm min-h-12 px-gutter-md py-gutter-sm rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container text-light-primary dark:text-dark-primary font-label text-label-lg transition-colors duration-state-change ease-state-change hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary dark:focus-visible:ring-dark-secondary" data-sq-control="L006-007" data-sq-route="L005">
+            <span data-design-text-token="label-lg">Edit email address</span>
+          </a>
+        </div>
+
+      </div>
+    </main>
+
+  </div>
+
+  
+
+
+</body></html>

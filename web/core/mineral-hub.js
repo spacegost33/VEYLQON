@@ -45,7 +45,7 @@ function releaseLabel(state,id){
 function appTile(c,a,state,featured=false){
  return el('article',{class:'mineral-app-card'+(featured?' featured':'')},
  icon(a,featured),el('div',{class:'mineral-app-copy'},el('small',{class:'mineral-category'},featured?'FEATURED · '+a.category:a.category),h2(a.name),el('p',{},a.description),el('small',{class:'mineral-release'},releaseLabel(state,a.id))),
- a.availability==='released'?btn('View app',()=>c.go('catalog',a.id),featured?'primary':'small'):el('span',{class:'badge'},'Coming soon'));
+ a.id==='learn'?el('a',{class:'btn primary',href:'https://mentorslate.veylqon.pages.dev/'},'Open MentorSlate web'):a.availability==='released'?btn('View app',()=>c.go('catalog',a.id),featured?'primary':'small'):el('span',{class:'badge'},'Coming soon'));
 }
 export function serviceCatalog(c){
  let selected='All',state=marketplaceCatalog();const query=el('input',{type:'search',placeholder:'Search apps, services and categories','aria-label':'Search services'});
@@ -78,7 +78,7 @@ export function catalogDetail(c,id){
  c.cleanup?.(stop);
  const detail=c.overview?.services?.[id];
  return el('section',{class:'mineral-market'},btn('← All services',()=>c.go('home','services'),'small'),
- el('article',{class:'mineral-detail-hero'},icon(a,true),el('div',{class:'mineral-app-copy'},el('div',{class:'eyebrow'},a.category),el('h1',{},a.name),muted('by VEYLQON'),el('p',{},a.description),row(btn('Open web workspace',()=>c.go(id),'primary'),id==='health'?btn('Open GPS recorder',()=>c.go('health','gps')):null),release)),
+ el('article',{class:'mineral-detail-hero'},icon(a,true),el('div',{class:'mineral-app-copy'},el('div',{class:'eyebrow'},a.category),el('h1',{},a.name),muted('by VEYLQON'),el('p',{},a.description),row(id==='learn'?el('a',{class:'btn primary',href:'https://mentorslate.veylqon.pages.dev/'},'Open MentorSlate web'):btn('Open web workspace',()=>c.go(id),'primary'),id==='health'?btn('Open GPS recorder',()=>c.go('health','gps')):null),release)),
  el('div',{class:'mineral-detail-grid'},card(h2('About this app'),el('p',{},a.description+'. Use your existing VEYLQON account.'),muted(id==='health'?'The web workspace includes GPS activity recording. For screen-off tracking, use the Android app.':id==='ai'?'The web workspace includes Life OS drafts; global AIR remains a separate assistant.':'The web workspace is an overview of your saved data. Specialized actions belong to the standalone app.')),card(h2('Platforms & availability'),muted('Web workspace · Android APK when listed'),note),card(h2('Your account'),muted(detail?.connected?'Connected to your account':detail?.hasData?'Saved account data exists; mobile connection is not established.':'No confirmed mobile connection.'),btn('View account workspace',()=>c.go(id)))));
 }
 export function airLanding(c){

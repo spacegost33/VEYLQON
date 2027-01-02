@@ -29,3 +29,11 @@ export function bridgeOrigins(env = {}) {
   const api = trustedHttpsOrigin(deploymentSetting(env, 'API_ORIGIN', defaultApiOrigin));
   return site && api && site !== api ? {site, api} : null;
 }
+
+// The MentorSlate branch alias is exact and only enabled for the branded project.
+// Arbitrary preview hashes, wildcard subdomains and unrelated service APIs
+// are never trusted, even when their names resemble the configured project.
+export const skilqonPagesOrigin='https://mentorslate.veylqon.pages.dev';
+const skilqonAuthPaths=new Set(['/api/session','/api/login','/api/register','/api/logout','/api/auth/recovery-code','/api/auth/reset-code','/api/auth/verify-code','/api/auth/send-verification-code','/api/auth/forgot','/api/auth/reset','/api/auth/verify-email','/api/auth/send-verification']);
+export function skilqonAliasPath(path){return path==='/health'||skilqonAuthPaths.has(path)||path.startsWith('/api/skilqon/')||path.startsWith('/api/learn/');}
+export function trustedPagesRequestOrigin(origin,site,path){return origin===site||(site==='https://veylqon.pages.dev'&&origin===skilqonPagesOrigin&&skilqonAliasPath(path));}

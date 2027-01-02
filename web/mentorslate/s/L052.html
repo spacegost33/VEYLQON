@@ -1,0 +1,76 @@
+<!DOCTYPE html><html lang="en" data-sq-screen="L052"><head><meta name="sq-screen" content="L052"><link rel="stylesheet" href="/mentorslate/stitch.css"><script defer="" src="/mentorslate/runtime.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>L052 — Study Plan Creation / Editing · MentorSlate</title>
+  
+  
+  
+  
+  
+  
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+    }
+  </style>
+<link rel="icon" type="image/svg+xml" href="/mentorslate/brand/favicon.svg"><link rel="manifest" href="/mentorslate/app.webmanifest"><meta name="theme-color" content="#08090B"></head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased min-h-screen flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen" data-sq-role="L" data-sq-pending="true">
+
+  <header class="sticky top-0 z-20 bg-light-surface dark:bg-dark-surface border-b border-light-outline-variant dark:border-dark-outline-variant px-page-margin md:px-page-margin-desktop py-gutter-sm flex items-center justify-between gap-gutter-sm">
+    <div class="flex items-center gap-gutter-sm min-w-0">
+      <a href="/mentorslate/s/L051.html" aria-label="Back to study plan" class="inline-flex items-center justify-center w-11 h-11 rounded-full hover:bg-light-surface-container dark:hover:bg-dark-surface-container shrink-0" data-sq-control="L052-001" data-sq-route="L051">
+        <span class="material-symbols-outlined text-title-lg" aria-hidden="true">arrow_back</span>
+      </a>
+      <span class="font-mono text-mono-md px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container dark:bg-dark-surface-container">L052</span>
+      <h1 class="font-title text-title-md md:text-title-lg truncate">Edit Study Plan</h1>
+    </div>
+  </header>
+
+  <main class="flex-1 px-page-margin md:px-page-margin-desktop py-gutter-lg max-w-3xl w-full mx-auto flex flex-col gap-gutter-lg">
+
+    <form class="rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg flex flex-col gap-gutter-md" data-sq-control="L052-002" novalidate="">
+      <div class="flex flex-col gap-gutter-xs">
+        <label for="plan-title" class="font-label text-label-md font-bold">Plan Name</label>
+        <input id="plan-title" type="text" class="min-h-12 rounded bg-light-surface dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant font-body text-body-md" data-sq-control="L052-003">
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+        <div class="flex flex-col gap-gutter-xs">
+          <label for="target-date" class="font-label text-label-md font-bold">Target Exam Date</label>
+          <input id="target-date" type="date" class="min-h-12 rounded bg-light-surface dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant font-mono text-body-md" data-sq-control="L052-004">
+        </div>
+        <div class="flex flex-col gap-gutter-xs">
+          <label for="daily-mins" class="font-label text-label-md font-bold">Daily Study Budget</label>
+          <select id="daily-mins" class="min-h-12 rounded bg-light-surface dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant font-body text-body-md" data-sq-control="L052-005">
+            <option>30 mins / day</option>
+            <option selected="">45 mins / day</option>
+            <option>90 mins / day</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-gutter-xs">
+        <span class="font-label text-label-md font-bold">Active Study Days</span>
+        <div class="flex flex-wrap gap-gutter-xs">
+          <span class="px-3 py-2 rounded-full bg-portal-accent text-on-portal-accent font-label text-label-sm font-bold">Mon</span>
+          <span class="px-3 py-2 rounded-full bg-portal-accent text-on-portal-accent font-label text-label-sm font-bold">Tue</span>
+          <span class="px-3 py-2 rounded-full bg-portal-accent text-on-portal-accent font-label text-label-sm font-bold">Wed</span>
+          <span class="px-3 py-2 rounded-full bg-portal-accent text-on-portal-accent font-label text-label-sm font-bold">Thu</span>
+          <span class="px-3 py-2 rounded-full bg-portal-accent text-on-portal-accent font-label text-label-sm font-bold">Fri</span>
+          <span class="px-3 py-2 rounded-full bg-light-surface-container dark:bg-dark-surface-container-high font-label text-label-sm">Sat</span>
+          <span class="px-3 py-2 rounded-full bg-light-surface-container dark:bg-dark-surface-container-high font-label text-label-sm">Sun</span>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-gutter-sm pt-gutter-sm">
+        <a href="/mentorslate/s/L051.html" class="inline-flex items-center justify-center min-h-12 px-gutter-lg rounded border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-md font-bold" data-sq-control="L052-006" data-sq-route="L051">Cancel</a>
+        <a href="/mentorslate/s/L051.html" class="inline-flex items-center justify-center min-h-12 px-gutter-xl rounded bg-portal-accent text-on-portal-accent font-label text-label-lg font-bold" data-sq-control="L052-007" data-sq-route="L051">Save Plan</a>
+      </div>
+    </form>
+
+  </main>
+
+
+</body></html>

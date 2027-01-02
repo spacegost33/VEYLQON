@@ -1,0 +1,96 @@
+<!DOCTYPE html><html lang="en" data-sq-screen="T046"><head><meta name="sq-screen" content="T046"><link rel="stylesheet" href="/mentorslate/stitch.css"><script defer="" src="/mentorslate/runtime.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>T046 — Availability Blocks &amp; Exceptions · MentorSlate Trainers</title>
+  
+  
+  
+  
+  
+  
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+    }
+  </style>
+<link rel="icon" type="image/svg+xml" href="/mentorslate/brand/favicon.svg"><link rel="manifest" href="/mentorslate/app.webmanifest"><meta name="theme-color" content="#08090B"></head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased min-h-screen flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen" data-sq-role="T" data-sq-pending="true">
+
+  <header class="sticky top-0 z-20 bg-light-surface dark:bg-dark-surface border-b border-light-outline-variant dark:border-dark-outline-variant px-page-margin md:px-page-margin-desktop py-gutter-sm flex items-center justify-between gap-gutter-sm">
+    <div class="flex items-center gap-gutter-sm min-w-0">
+      <a href="/mentorslate/s/T045.html" aria-label="Back to Weekly Availability" class="inline-flex items-center justify-center w-11 h-11 rounded-full hover:bg-light-surface-container dark:hover:bg-dark-surface-container shrink-0" data-sq-control="T046-001" data-sq-route="T045">
+        <span class="material-symbols-outlined text-title-lg" aria-hidden="true">arrow_back</span>
+      </a>
+      <span class="font-mono text-mono-md px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container dark:bg-dark-surface-container">T046</span>
+      <h1 class="font-title text-title-md md:text-title-lg truncate">Blocks &amp; Exceptions</h1>
+    </div>
+    <button type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md min-h-[44px] rounded-full bg-light-primary text-light-on-primary font-label text-label-md font-bold shrink-0" data-sq-control="T046-002">
+      <span class="material-symbols-outlined text-title-md" aria-hidden="true">add</span>
+      <span>Add Block</span>
+    </button>
+  </header>
+
+  <main class="flex-1 px-page-margin md:px-page-margin-desktop py-gutter-lg max-w-3xl w-full mx-auto flex flex-col gap-gutter-lg">
+
+    <!-- Quick Add Exception -->
+    <section class="rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
+      <h2 class="font-title text-title-md">Block Off Dates or Override Hours</h2>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+        <label class="flex flex-col gap-gutter-xs">
+          <span class="font-label text-label-md font-bold">Date</span>
+          <input type="date" class="w-full min-h-[44px] rounded-md border border-light-outline dark:border-dark-outline bg-light-surface dark:bg-dark-surface-high px-gutter-md font-mono text-mono-md" data-sq-control="T046-003">
+        </label>
+        <label class="flex flex-col gap-gutter-xs">
+          <span class="font-label text-label-md font-bold">Block Type</span>
+          <select class="w-full min-h-[44px] rounded-md border border-light-outline dark:border-dark-outline bg-light-surface dark:bg-dark-surface-high px-gutter-md font-body text-body-md" data-sq-control="T046-004">
+            <option selected="">Full Day Unavailable</option>
+            <option>Custom Hours Only</option>
+            <option>Tournament Travel Window</option>
+          </select>
+        </label>
+      </div>
+      <label class="flex flex-col gap-gutter-xs">
+        <span class="font-label text-label-md font-bold">Internal Note (Private)</span>
+        <input type="text" placeholder="e.g., National Rapid Championship" class="w-full min-h-[44px] rounded-md border border-light-outline dark:border-dark-outline bg-light-surface dark:bg-dark-surface-high px-gutter-md font-body text-body-md" data-sq-control="T046-005">
+      </label>
+    </section>
+
+    <!-- Existing Exceptions -->
+    <section class="flex flex-col gap-gutter-sm">
+      <h2 class="font-title text-title-md">Scheduled Exceptions</h2>
+
+      <article class="rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg flex items-center justify-between gap-gutter-md">
+        <div class="flex flex-col gap-1">
+          <div class="flex items-center gap-gutter-xs">
+            <span class="font-mono text-mono-sm font-bold">Jan 14 – Jan 15, 2027</span>
+            <span class="px-gutter-sm py-0.5 rounded bg-error text-on-error font-label text-label-sm font-bold">Blocked</span>
+          </div>
+          <h3 class="font-title text-title-sm">All-Day Unavailable · FIDE Open</h3>
+          <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">0 existing bookings affected · Hidden from learner search</p>
+        </div>
+        <button type="button" aria-label="Remove exception" class="w-11 h-11 rounded-full hover:bg-light-surface-container dark:hover:bg-dark-surface-high inline-flex items-center justify-center shrink-0" data-sq-control="T046-006">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">delete</span>
+        </button>
+      </article>
+
+      <article class="rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg flex items-center justify-between gap-gutter-md">
+        <div class="flex flex-col gap-1">
+          <div class="flex items-center gap-gutter-xs">
+            <span class="font-mono text-mono-sm font-bold">Jan 26, 2027</span>
+            <span class="px-gutter-sm py-0.5 rounded bg-portal-accent text-on-portal-accent font-label text-label-sm font-bold">Custom Hours</span>
+          </div>
+          <h3 class="font-title text-title-sm">Morning Only · 09:00 – 12:00 IST</h3>
+          <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Republic Day schedule override</p>
+        </div>
+        <button type="button" aria-label="Remove exception" class="w-11 h-11 rounded-full hover:bg-light-surface-container dark:hover:bg-dark-surface-high inline-flex items-center justify-center shrink-0" data-sq-control="T046-007">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">delete</span>
+        </button>
+      </article>
+    </section>
+
+  </main>
+
+
+</body></html>

@@ -1,0 +1,18 @@
+{
+  "name": "MentorSlate by VEYLQON",
+  "short_name": "MentorSlate",
+  "id": "/mentorslate/",
+  "start_url": "/mentorslate/index.html",
+  "scope": "/mentorslate/",
+  "display": "standalone",
+  "theme_color": "#08090B",
+  "background_color": "#08090B",
+  "icons": [
+    {
+      "src": "/mentorslate/brand/app.png",
+      "sizes": "1024x1024",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

@@ -1,0 +1,85 @@
+<!DOCTYPE html><html lang="en" data-sq-screen="T048"><head><meta name="sq-screen" content="T048"><link rel="stylesheet" href="/mentorslate/stitch.css"><script defer="" src="/mentorslate/runtime.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>T048 — Slot Conflict &amp; Reservation Warning · MentorSlate Trainers</title>
+  
+  
+  
+  
+  
+  
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+    }
+  </style>
+<link rel="icon" type="image/svg+xml" href="/mentorslate/brand/favicon.svg"><link rel="manifest" href="/mentorslate/app.webmanifest"><meta name="theme-color" content="#08090B"></head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased min-h-screen flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen" data-sq-role="T" data-sq-pending="true">
+
+  <header class="sticky top-0 z-20 bg-light-surface dark:bg-dark-surface border-b border-light-outline-variant dark:border-dark-outline-variant px-page-margin md:px-page-margin-desktop py-gutter-sm flex items-center justify-between gap-gutter-sm">
+    <div class="flex items-center gap-gutter-sm min-w-0">
+      <a href="/mentorslate/s/T044.html" aria-label="Back to Calendar" class="inline-flex items-center justify-center w-11 h-11 rounded-full hover:bg-light-surface-container dark:hover:bg-dark-surface-container shrink-0" data-sq-control="T048-001" data-sq-route="T044">
+        <span class="material-symbols-outlined text-title-lg" aria-hidden="true">arrow_back</span>
+      </a>
+      <span class="font-mono text-mono-md px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container dark:bg-dark-surface-container">T048</span>
+      <h1 class="font-title text-title-md md:text-title-lg truncate">Slot Conflict &amp; Warning</h1>
+    </div>
+  </header>
+
+  <main class="flex-1 px-page-margin md:px-page-margin-desktop py-gutter-lg max-w-3xl w-full mx-auto flex flex-col gap-gutter-lg">
+
+    <!-- Conflict Alert Banner -->
+    <section class="rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border-l-4 border-l-error border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg flex items-start gap-gutter-md">
+      <span class="material-symbols-outlined text-headline-sm text-error shrink-0" aria-hidden="true">warning</span>
+      <div class="flex flex-col gap-1">
+        <div class="flex items-center gap-gutter-xs flex-wrap">
+          <span class="px-gutter-sm py-0.5 rounded bg-error text-on-error font-label text-label-sm font-bold">Schedule Overlap</span>
+          <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Sat, Jan 2 · 19:30–20:00 IST</span>
+        </div>
+        <h2 class="font-title text-title-md">15-Minute Buffer Conflicts with External Event</h2>
+        <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Your Google Calendar event "Club Blitz Stream" (19:30–20:15 IST) overlaps with Aarav Mehta’s post-session buffer and Diya Nair’s 20:00 booking.</p>
+      </div>
+    </section>
+
+    <!-- Active Reservation Hold Notice -->
+    <section class="rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg flex flex-col gap-gutter-sm">
+      <div class="flex items-center justify-between">
+        <h3 class="font-title text-title-md">Pending Checkout Reservation Hold</h3>
+        <span class="px-gutter-sm py-0.5 rounded bg-portal-accent text-on-portal-accent font-mono text-mono-sm font-bold">08:42 left</span>
+      </div>
+      <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Learner Rohan Verma currently has the <strong>Mon, Jan 4 · 18:15 IST</strong> slot locked in checkout. Modifying Monday’s availability will wait until the 10-minute payment hold expires.</p>
+    </section>
+
+    <!-- Resolution Options -->
+    <section class="flex flex-col gap-gutter-sm">
+      <h2 class="font-title text-title-md">Choose Resolution</h2>
+      <div class="flex flex-col gap-gutter-sm">
+        <button type="button" class="w-full text-left rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border-2 border-light-primary p-gutter-lg flex items-center justify-between gap-gutter-md min-h-[64px]" data-sq-control="T048-002">
+          <div>
+            <div class="font-title text-title-sm">Keep Both MentorSlate Bookings &amp; Skip External Block</div>
+            <div class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Confirmed learner sessions stay untouched; reduce buffer to 0 min for 19:30–20:00.</div>
+          </div>
+          <span class="material-symbols-outlined text-title-lg text-light-primary dark:text-dark-primary shrink-0" aria-hidden="true">check_circle</span>
+        </button>
+
+        <button type="button" class="w-full text-left rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg flex items-center justify-between gap-gutter-md min-h-[64px]" data-sq-control="T048-003">
+          <div>
+            <div class="font-title text-title-sm">Propose Reschedule to Diya Nair (20:30 IST)</div>
+            <div class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Sends a 1-tap reschedule request without penalty.</div>
+          </div>
+          <span class="material-symbols-outlined text-title-lg text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0" aria-hidden="true">schedule_send</span>
+        </button>
+      </div>
+    </section>
+
+    <div class="flex items-center justify-end gap-gutter-sm">
+      <a href="/mentorslate/s/T044.html" class="inline-flex items-center justify-center px-gutter-lg min-h-[44px] rounded-full border border-light-outline dark:border-dark-outline font-label text-label-md font-bold" data-sq-control="T048-004" data-sq-route="T044">Cancel</a>
+      <a href="/mentorslate/s/T044.html" class="inline-flex items-center justify-center px-gutter-xl min-h-[44px] rounded-full bg-light-primary text-light-on-primary font-label text-label-md font-bold" data-sq-control="T048-005" data-sq-route="T044">Apply Resolution</a>
+    </div>
+
+  </main>
+
+
+</body></html>

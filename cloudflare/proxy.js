@@ -1,4 +1,4 @@
-import {bridgeOrigins,deploymentSetting} from './origins.js';
+import {bridgeOrigins,deploymentSetting,trustedPagesRequestOrigin} from './origins.js';
 const hexSecret = /^[a-f0-9]{64}$/;
 const reply = (status, error) => Response.json({error}, {
   status, headers: {'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'}
@@ -9,16 +9,16 @@ export async function forward({request, env}, call = fetch) {
   if (!configured) return reply(503, 'API bridge origin is not configured');
   const {site: SITE,api: BACKEND} = configured;
   const url = new URL(request.url);
-  if (url.origin !== SITE) return reply(403, 'Use the production VEYLQON website');
+  if (!trustedPagesRequestOrigin(url.origin,SITE,url.pathname)) return reply(403, 'Use the production VEYLQON website');
   if (!(url.pathname.startsWith('/api/') || url.pathname === '/health'))
     return reply(404, 'Endpoint not found');
   const method = request.method;
   if (!['GET','HEAD','POST','PUT','PATCH','DELETE'].includes(method))
     return reply(405, 'Method not allowed');
   const origin = request.headers.get('Origin');
-  if ((origin && origin !== SITE) ||
+  if ((origin && origin !== url.origin) ||
       request.headers.get('Sec-Fetch-Site') === 'cross-site' ||
-      (!['GET','HEAD'].includes(method) && origin !== SITE))
+      (!['GET','HEAD'].includes(method) && origin !== url.origin))
     return reply(403, 'Cross-origin request rejected');
   const secret = deploymentSetting(env, 'PROXY_SECRET');
   const ip = request.headers.get('CF-Connecting-IP');

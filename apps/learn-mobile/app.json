@@ -1,22 +1,20 @@
 {
   "expo": {
-    "name": "Skilqon",
+    "name": "MentorSlate",
     "slug": "veylqon-learn",
-    "version": "1.36.3",
+    "version": "1.37.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "veylqonlearn",
     "android": {
       "package": "com.veylqon.learn",
-      "versionCode": 13603,
+      "versionCode": 13700,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive.png",
-        "backgroundColor": "#20313D"
+        "backgroundColor": "#08090B"
       },
       "blockedPermissions": [
-        "android.permission.RECORD_AUDIO",
         "android.permission.READ_CONTACTS",
-        "android.permission.CAMERA",
         "android.permission.ACCESS_FINE_LOCATION",
         "android.permission.ACCESS_COARSE_LOCATION",
         "android.permission.REQUEST_INSTALL_PACKAGES",
@@ -28,7 +26,12 @@
         "android.permission.READ_MEDIA_AUDIO",
         "android.permission.VIBRATE"
       ],
-      "allowBackup": false
+      "allowBackup": false,
+      "permissions": [
+        "android.permission.INTERNET",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.CAMERA"
+      ]
     },
     "plugins": [
       "expo-secure-store",
@@ -44,6 +47,7 @@
           }
         }
       ],
+      "./with-portal-security.cjs",
       "../shared/android/air-client/with-air-client.cjs"
     ]
   }

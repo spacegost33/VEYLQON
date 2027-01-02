@@ -1,0 +1,155 @@
+<!DOCTYPE html><html lang="en" data-sq-screen="L014"><head><meta name="sq-screen" content="L014"><link rel="stylesheet" href="/mentorslate/stitch.css"><script defer="" src="/mentorslate/runtime.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>L014 — Academic Institution &amp; Syllabus Setup · MentorSlate</title>
+  
+  
+  
+  
+  
+  
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+    }
+  </style>
+<link rel="icon" type="image/svg+xml" href="/mentorslate/brand/favicon.svg"><link rel="manifest" href="/mentorslate/app.webmanifest"><meta name="theme-color" content="#08090B"></head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased" data-sq-role="L" data-sq-pending="true">
+
+  <div class="min-h-screen flex flex-col justify-between px-page-margin md:px-page-margin-desktop py-gutter-lg max-w-4xl mx-auto" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Header -->
+    <header class="flex items-center justify-between gap-gutter-sm">
+      <div class="flex items-center gap-gutter-sm">
+        <a href="/mentorslate/s/L012.html" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" aria-label="Back" class="inline-flex items-center justify-center w-12 h-12 rounded-full text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container dark:hover:bg-dark-surface-container transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary dark:focus-visible:ring-dark-secondary" data-sq-control="L014-001" data-sq-route="L012">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">arrow_back</span>
+        </a>
+        <span data-component-id="badge-status" data-component-type="badge" data-component-variant="status" class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant font-mono text-mono-md">
+          <span data-design-text-token="mono-md">L014</span>
+        </span>
+      </div>
+
+      <div class="flex items-center gap-gutter-xs">
+        <a href="/mentorslate/s/L015.html" data-component-id="button-tertiary" data-component-type="button" data-component-variant="tertiary" class="inline-flex items-center justify-center min-h-12 px-gutter-md rounded text-light-secondary dark:text-dark-secondary font-label text-label-lg hover:bg-light-secondary-container dark:hover:bg-dark-secondary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary dark:focus-visible:ring-dark-secondary" data-sq-control="L014-002" data-sq-route="L015">
+          <span data-design-text-token="label-lg">Skip for now</span>
+        </a>
+        <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Toggle dark mode" class="inline-flex items-center justify-center w-12 h-12 rounded-full text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container dark:hover:bg-dark-surface-container transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary dark:focus-visible:ring-dark-secondary" data-sq-control="L014-003" data-sq-action="toggleTheme()">
+          <span id="theme-icon" class="material-symbols-outlined text-title-lg" aria-hidden="true">dark_mode</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Academic Setup -->
+    <main class="flex-1 py-gutter-lg flex flex-col gap-gutter-lg">
+      <div class="flex flex-col gap-gutter-xs">
+        <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-secondary dark:text-dark-secondary tabular-nums">Step 2 of 4 · Academic context</span>
+        <h1 data-component-id="typography-display" data-component-type="typography" data-component-variant="display" data-design-text-token="headline-lg" class="font-headline text-headline-lg-mobile md:text-headline-lg text-light-on-surface dark:text-dark-on-surface text-balance">Match your university or board syllabus</h1>
+        <p data-component-id="typography-body" data-component-type="typography" data-component-variant="body" data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface text-pretty max-w-prose">
+          Select your institution, degree program, and semester so MentorSlate aligns notes and past papers to your official syllabus.
+        </p>
+      </div>
+
+      <form class="grid grid-cols-1 md:grid-cols-2 gap-gutter-md" data-sq-control="L014-004" novalidate="">
+        <!-- Institution / University -->
+        <label class="flex flex-col gap-gutter-xs">
+          <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">University or board</span>
+          <select class="w-full min-h-12 px-gutter-md py-gutter-sm rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface font-body text-body-lg focus:border-light-secondary dark:focus:border-dark-secondary focus:ring-2 focus:ring-light-secondary dark:focus:ring-dark-secondary focus:outline-none" data-sq-control="L014-005">
+            <option selected="">Visvesvaraya Technological University (VTU)</option>
+            <option>Anna University</option>
+            <option>University of Mumbai</option>
+            <option>CBSE Class 11–12</option>
+            <option>Independent / Other Institution</option>
+          </select>
+        </label>
+
+        <!-- Program / Branch -->
+        <label class="flex flex-col gap-gutter-xs">
+          <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Program or stream</span>
+          <select class="w-full min-h-12 px-gutter-md py-gutter-sm rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface font-body text-body-lg focus:border-light-secondary dark:focus:border-dark-secondary focus:ring-2 focus:ring-light-secondary dark:focus:ring-dark-secondary focus:outline-none" data-sq-control="L014-006">
+            <option selected="">B.Tech · Computer Science &amp; Engineering</option>
+            <option>B.Tech · Electronics &amp; Communication</option>
+            <option>B.Sc · Data Science</option>
+            <option>B.Com · Accounting &amp; Finance</option>
+          </select>
+        </label>
+
+        <!-- Semester / Year Chips -->
+        <div class="md:col-span-2 flex flex-col gap-gutter-xs">
+          <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Current semester</span>
+          <div class="flex flex-wrap gap-gutter-sm" role="radiogroup" aria-label="Current semester">
+            <label class="cursor-pointer inline-flex items-center min-h-12 px-gutter-md rounded-full border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface font-label text-label-lg">
+              <input type="radio" name="semester" value="1" class="sr-only" data-sq-control="L014-007">
+              <span>Sem 1</span>
+            </label>
+            <label class="cursor-pointer inline-flex items-center min-h-12 px-gutter-md rounded-full border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface font-label text-label-lg">
+              <input type="radio" name="semester" value="2" class="sr-only" data-sq-control="L014-008">
+              <span>Sem 2</span>
+            </label>
+            <label class="cursor-pointer inline-flex items-center min-h-12 px-gutter-md rounded-full border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface font-label text-label-lg">
+              <input type="radio" name="semester" value="3" class="sr-only" data-sq-control="L014-009">
+              <span>Sem 3</span>
+            </label>
+            <label class="cursor-pointer inline-flex items-center min-h-12 px-gutter-md rounded-full border-2 border-light-secondary dark:border-dark-secondary bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container font-label text-label-lg">
+              <input type="radio" name="semester" value="4" checked="" class="sr-only" data-sq-control="L014-010">
+              <span>Sem 4</span>
+            </label>
+            <label class="cursor-pointer inline-flex items-center min-h-12 px-gutter-md rounded-full border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface font-label text-label-lg">
+              <input type="radio" name="semester" value="5" class="sr-only" data-sq-control="L014-011">
+              <span>Sem 5</span>
+            </label>
+            <label class="cursor-pointer inline-flex items-center min-h-12 px-gutter-md rounded-full border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface font-label text-label-lg">
+              <input type="radio" name="semester" value="6" class="sr-only" data-sq-control="L014-012">
+              <span>Sem 6</span>
+            </label>
+          </div>
+        </div>
+      </form>
+
+      <!-- Matched Syllabus Preview -->
+      <section aria-label="Matched syllabus subjects" class="rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
+        <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
+          <div class="flex items-center gap-gutter-xs">
+            <span class="material-symbols-outlined text-title-lg text-success" aria-hidden="true">verified</span>
+            <h2 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Matched syllabus · 2022 Scheme</h2>
+          </div>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">4 core subjects</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
+          <div class="rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low p-gutter-sm border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between gap-gutter-sm">
+            <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface truncate">Data Structures &amp; Algorithms</span>
+            <span data-design-text-token="mono-md" class="font-mono text-mono-md text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0">BCS401</span>
+          </div>
+          <div class="rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low p-gutter-sm border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between gap-gutter-sm">
+            <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface truncate">Operating Systems</span>
+            <span data-design-text-token="mono-md" class="font-mono text-mono-md text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0">BCS402</span>
+          </div>
+          <div class="rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low p-gutter-sm border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between gap-gutter-sm">
+            <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface truncate">Database Management Systems</span>
+            <span data-design-text-token="mono-md" class="font-mono text-mono-md text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0">BCS403</span>
+          </div>
+          <div class="rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low p-gutter-sm border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between gap-gutter-sm">
+            <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface truncate">Discrete Mathematics</span>
+            <span data-design-text-token="mono-md" class="font-mono text-mono-md text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0">BCS405</span>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Footer Action -->
+    <footer class="pt-gutter-md flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant">
+      <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">You can add or switch institutions later in Goals.</span>
+      <a href="/mentorslate/s/L015.html" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="inline-flex items-center justify-center gap-gutter-sm min-h-12 px-gutter-xl py-gutter-sm rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary dark:focus-visible:ring-dark-secondary" data-sq-control="L014-013" data-sq-route="L015">
+        <span data-design-text-token="label-lg">Save syllabus &amp; continue</span>
+        <span class="material-symbols-outlined text-title-lg" aria-hidden="true">arrow_forward</span>
+      </a>
+    </footer>
+
+  </div>
+
+  
+
+
+</body></html>

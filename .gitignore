@@ -34,3 +34,7 @@ dist-web/
 *.npz
 *.gguf
 *.safetensors
+
+dist-web-skilqon/
+apps/skilqon-trainer-mobile/android/
+apps/skilqon-trainer-mobile/ios/

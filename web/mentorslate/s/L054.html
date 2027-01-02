@@ -1,0 +1,84 @@
+<!DOCTYPE html><html lang="en" data-sq-screen="L054"><head><meta name="sq-screen" content="L054"><link rel="stylesheet" href="/mentorslate/stitch.css"><script defer="" src="/mentorslate/runtime.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>L054 — Attachment Picker &amp; Upload Progress · MentorSlate</title>
+  
+  
+  
+  
+  
+  
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+    }
+  </style>
+<link rel="icon" type="image/svg+xml" href="/mentorslate/brand/favicon.svg"><link rel="manifest" href="/mentorslate/app.webmanifest"><meta name="theme-color" content="#08090B"></head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased min-h-screen flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen" data-sq-role="L" data-sq-pending="true">
+
+  <header class="sticky top-0 z-20 bg-light-surface dark:bg-dark-surface border-b border-light-outline-variant dark:border-dark-outline-variant px-page-margin md:px-page-margin-desktop py-gutter-sm flex items-center justify-between gap-gutter-sm">
+    <div class="flex items-center gap-gutter-sm min-w-0">
+      <a href="/mentorslate/s/L045.html" aria-label="Back to assignment" class="inline-flex items-center justify-center w-11 h-11 rounded-full hover:bg-light-surface-container dark:hover:bg-dark-surface-container shrink-0" data-sq-control="L054-001" data-sq-route="L045">
+        <span class="material-symbols-outlined text-title-lg" aria-hidden="true">arrow_back</span>
+      </a>
+      <span class="font-mono text-mono-md px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container dark:bg-dark-surface-container">L054</span>
+      <h1 class="font-title text-title-md md:text-title-lg truncate">Attachment Picker &amp; Upload</h1>
+    </div>
+  </header>
+
+  <main class="flex-1 px-page-margin md:px-page-margin-desktop py-gutter-lg max-w-4xl w-full mx-auto flex flex-col gap-gutter-lg">
+
+    <!-- Dropzone -->
+    <section class="rounded-lg border-2 border-dashed border-light-primary dark:border-dark-primary bg-light-surface-container-low dark:bg-dark-surface-container p-gutter-xl text-center flex flex-col items-center gap-gutter-sm">
+      <div class="w-14 h-14 rounded-full bg-portal-accent text-on-portal-accent flex items-center justify-center">
+        <span class="material-symbols-outlined text-headline-md" aria-hidden="true">cloud_upload</span>
+      </div>
+      <h2 class="font-headline text-headline-md">Select PDF, ZIP, or Code Notebook</h2>
+      <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Maximum 25 MB per file · Encrypted transfer</p>
+      <label class="inline-flex items-center justify-center min-h-11 px-gutter-xl rounded bg-portal-accent text-on-portal-accent font-label text-label-md font-bold cursor-pointer mt-gutter-xs">
+        <span>Browse Device Files</span>
+        <input type="file" class="sr-only" data-sq-control="L054-002">
+      </label>
+    </section>
+
+    <!-- Upload Progress Queue -->
+    <section aria-label="Upload queue" class="flex flex-col gap-gutter-sm">
+      <h3 class="font-title text-title-lg">Attached Files (2)</h3>
+
+      <article class="rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex flex-col gap-gutter-sm">
+        <div class="flex items-center justify-between gap-gutter-sm">
+          <div>
+            <p class="font-title text-title-md">Lab07_MST_Benchmark_Ananya.pdf</p>
+            <span class="font-mono text-label-sm text-success dark:text-emerald-400 font-bold">100% · Virus Scan Passed</span>
+          </div>
+          <span class="font-mono text-label-sm tabular-nums">3.8 MB</span>
+        </div>
+        <div class="w-full h-2 rounded-full bg-light-surface-container dark:bg-dark-surface-container-highest overflow-hidden">
+          <div class="h-full w-full rounded-full bg-success dark:bg-emerald-400"></div>
+        </div>
+      </article>
+
+      <article class="rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex flex-col gap-gutter-sm">
+        <div class="flex items-center justify-between gap-gutter-sm">
+          <div>
+            <p class="font-title text-title-md">kruskal_dijkstra_src.zip</p>
+            <span class="font-mono text-label-sm text-light-primary dark:text-dark-primary font-bold">Uploading · 74%</span>
+          </div>
+          <span class="font-mono text-label-sm tabular-nums">1.2 MB</span>
+        </div>
+        <div class="w-full h-2 rounded-full bg-light-surface-container dark:bg-dark-surface-container-highest overflow-hidden">
+          <div class="h-full w-[74%] rounded-full bg-portal-accent"></div>
+        </div>
+      </article>
+    </section>
+
+    <div class="flex justify-end">
+      <a href="/mentorslate/s/L055.html" class="inline-flex items-center justify-center min-h-12 px-gutter-xl rounded bg-portal-accent text-on-portal-accent font-label text-label-lg font-bold" data-sq-control="L054-003" data-sq-route="L055">Continue to Submit →</a>
+    </div>
+
+  </main>
+
+
+</body></html>

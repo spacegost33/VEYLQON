@@ -1,0 +1,6 @@
+import {ROUNDS,MAX_PLAINTEXT,toHex,fromHex,envelope,passphrase,safeSnapshot} from './offline-format.mjs';
+const enc=new TextEncoder(),dec=new TextDecoder('utf-8',{fatal:true});
+async function key(p,salt){const src=await crypto.subtle.importKey('raw',enc.encode(passphrase(p)),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations:ROUNDS},src,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+export async function encryptVault(snapshot,p){const bytes=enc.encode(JSON.stringify(safeSnapshot(snapshot)));if(bytes.length>MAX_PLAINTEXT)throw Error('Select fewer or shorter notes/lessons (128 KiB encrypted archive limit).');const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),k=await key(p,salt),data=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},k,bytes));return {v:1,rounds:ROUNDS,salt:toHex(salt),iv:toHex(iv),data:toHex(data)}}
+export async function decryptVault(value,p,role){const v=envelope(value),k=await key(p,fromHex(v.salt));let bytes;try{bytes=await crypto.subtle.decrypt({name:'AES-GCM',iv:fromHex(v.iv)},k,fromHex(v.data))}catch{throw Error('Incorrect passphrase or damaged archive.')}return safeSnapshot(JSON.parse(dec.decode(bytes)),role)}
+export const vaultKey=role=>'skilqon.offline.v1.'+role;

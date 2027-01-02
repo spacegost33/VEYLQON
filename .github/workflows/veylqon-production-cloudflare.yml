@@ -6,6 +6,10 @@ on:
         description: Deploy new VEYLQON Worker and Pages (existing NOVA-X stays online)
         type: boolean
         default: false
+      deploy_mentorslate_alias:
+        description: Deploy the MentorSlate preview branch alias (requires verified production bridge and migration)
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency: veylqon-production-deploy
@@ -31,8 +35,8 @@ jobs:
           node-version: '22'
       - run: npm ci --ignore-scripts
       - run: npm run build
-      - run: node --import ./tests/test-env.mjs --test tests/pages-bridge.test.mjs tests/worker-v131.test.mjs tests/gmail.test.mjs tests/veylqon-env.test.mjs tests/air-v22-memory-admin.test.mjs tests/air-research.test.mjs tests/air-workflows.test.mjs tests/fitvyn-membership-admin.test.mjs tests/fitvyn-admin-management.test.mjs tests/fitvyn-consumer.test.mjs
-      - name: Verify additive Fitvyn migrations and restricted Worker on disposable PostgreSQL
+      - run: node --import ./tests/test-env.mjs --test tests/pages-bridge.test.mjs tests/worker-v131.test.mjs tests/gmail.test.mjs tests/veylqon-env.test.mjs tests/air-v22-memory-admin.test.mjs tests/air-research.test.mjs tests/air-workflows.test.mjs tests/fitvyn-membership-admin.test.mjs tests/fitvyn-admin-management.test.mjs tests/fitvyn-consumer.test.mjs tests/skilqon-alias.test.mjs tests/skilqon-backend.test.mjs tests/skilqon-stitch.test.mjs tests/skilqon-runtime.test.mjs tests/skilqon-http-ui.test.mjs tests/skilqon-offline.test.mjs
+      - name: Verify additive Fitvyn and MentorSlate migrations and restricted Worker on disposable PostgreSQL
         run: node --import ./tests/test-env.mjs worker/check-postgres.mjs
       - run: npm run web:stage
       - run: npm install --prefix "$RUNNER_TEMP/tools" --no-audit --no-fund wrangler@4.176.2
@@ -46,6 +50,8 @@ jobs:
           AIR_WORKFLOW_JOBS: ${{ vars.VEYLQON_AIR_WORKFLOW_JOBS_ENABLED }}
           AIR_IMAGE: ${{ vars.VEYLQON_AIR_IMAGE_ENABLED }}
           AIR_IMAGE_EDIT: ${{ vars.VEYLQON_AIR_IMAGE_EDIT_ENABLED }}
+          SKILQON_VIDEO_ENABLED: ${{ vars.VEYLQON_SKILQON_VIDEO_ENABLED }}
+          SKILQON_VIDEO_BUCKET: ${{ vars.VEYLQON_SKILQON_VIDEO_BUCKET }}
         run: |
           node --input-type=module <<'JS'
           import fs from 'node:fs';
@@ -61,6 +67,7 @@ jobs:
           if(['true','false'].includes(process.env.AIR_WORKFLOW_JOBS))p.vars.VEYLQON_AIR_WORKFLOW_JOBS_ENABLED=process.env.AIR_WORKFLOW_JOBS;
           if(['true','false'].includes(process.env.AIR_IMAGE))p.vars.VEYLQON_AIR_IMAGE_ENABLED=process.env.AIR_IMAGE;
           if(['true','false'].includes(process.env.AIR_IMAGE_EDIT))p.vars.VEYLQON_AIR_IMAGE_EDIT_ENABLED=process.env.AIR_IMAGE_EDIT;
+          if(process.env.SKILQON_VIDEO_ENABLED==='true'){if(!/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(process.env.SKILQON_VIDEO_BUCKET||''))throw Error('Configure the approved private MentorSlate R2 video bucket before enabling video');p.r2_buckets=[...(p.r2_buckets||[]),{binding:'SKILQON_MEDIA',bucket_name:process.env.SKILQON_VIDEO_BUCKET}];p.vars.VEYLQON_SKILQON_VIDEO_ENABLED='true'}else p.vars.VEYLQON_SKILQON_VIDEO_ENABLED='false';
           p.triggers={crons:['* * * * *']};
           if(process.env.PYTHON_AGENT_BINDING==='true') p.services=[{binding:'AIR_PYTHON',service:'veylqon-air-python'}];
           p.keep_vars=true;
@@ -80,3 +87,13 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.VEYLQON_CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.VEYLQON_CLOUDFLARE_API_TOKEN }}
         run: '"$RUNNER_TEMP/tools/node_modules/.bin/wrangler" pages deploy dist-web --project-name=veylqon --branch=main --commit-dirty=true'
+
+      - name: Stage standalone MentorSlate landing for branch alias
+        if: inputs.deploy && inputs.deploy_mentorslate_alias
+        run: node scripts/stage-skilqon-alias.mjs
+      - name: Deploy MentorSlate alias without changing main Pages branch
+        if: inputs.deploy && inputs.deploy_mentorslate_alias
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.VEYLQON_CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.VEYLQON_CLOUDFLARE_API_TOKEN }}
+        run: '"$RUNNER_TEMP/tools/node_modules/.bin/wrangler" pages deploy dist-web-skilqon --project-name=veylqon --branch=mentorslate --commit-dirty=true'

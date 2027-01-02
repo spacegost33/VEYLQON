@@ -2,13 +2,14 @@ import React,{useCallback,useRef,useState} from 'react';
 import {ActivityIndicator,BackHandler,Pressable,StyleSheet,Text,View} from 'react-native';
 import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context';
 import {WebView} from 'react-native-webview';
-import {ADMIN_ENTRY,isAdminNavigationAllowed} from './src/security.mjs';
+import {ADMIN_ENTRY,SKILQON_ADMIN_ENTRY,isAdminNavigationAllowed} from './src/security.mjs';
 
-const ADMIN_SOURCE=Object.freeze({uri:ADMIN_ENTRY});
+const SOURCES=Object.freeze({fitvyn:{uri:ADMIN_ENTRY},skilqon:{uri:SKILQON_ADMIN_ENTRY}});
 function AdminBrowser(){
  const web=useRef(null),canBack=useRef(false),started=useRef(false);
  const [failed,setFailed]=useState(false),[generation,restart]=useState(0);
  const [loading,setLoading]=useState(true);
+ const [product,setProduct]=useState("fitvyn");
  const fail=useCallback(()=>{
    // Unmount rather than show an error page supplied by a wrong origin.
    web.current?.stopLoading();setLoading(false);setFailed(true);canBack.current=false;
@@ -23,6 +24,7 @@ function AdminBrowser(){
  function retry(){setFailed(false);setLoading(true);canBack.current=false;started.current=false;restart(n=>n+1)}
  function initialBlank(url){return url==='about:blank'&&!started.current}
  return <SafeAreaView style={styles.root}>
+   <View style={{flexDirection:"row",justifyContent:"space-evenly",padding:8}}>{["fitvyn","skilqon"].map(p=><Pressable accessibilityRole="button" key={p} onPress={()=>{if(p!==product){setProduct(p);retry()}}}><Text style={{color:product===p?"#D9F58C":"#F9FAF5",fontWeight:"700",padding:8}}>{p==="fitvyn"?"Fitvyn":"MentorSlate"}</Text></Pressable>)}</View>
    {failed?<View style={styles.notice}>
      <Text accessibilityRole="header" style={styles.title}>VEYLQON Admin</Text>
      <Text style={styles.body}>The secure admin console could not load. Check your connection and try again.</Text>
@@ -31,7 +33,7 @@ function AdminBrowser(){
     <WebView
       key={generation}
       ref={web}
-      source={ADMIN_SOURCE}
+      source={SOURCES[product]}
       // "*" deliberately prevents WebView's own origin handling from launching
       // unlisted links in external apps. Every navigation is instead denied
       // by the explicit exact HTTPS allowlist.

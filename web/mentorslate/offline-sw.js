@@ -1,0 +1,5 @@
+/* Only public offline reader assets. Never cache API responses or user content. */
+const CACHE='skilqon-offline-reader-v1',PATHS=['/mentorslate/offline.html','/mentorslate/offline-reader.mjs','/mentorslate/offline-crypto.mjs','/mentorslate/offline-format.mjs','/mentorslate/stitch.css'];
+self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(PATHS.map(p=>new Request(p,{credentials:'omit',cache:'reload'})))).then(()=>self.skipWaiting())));
+self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('skilqon-offline-reader-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
+self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==self.location.origin||!u.pathname.startsWith('/mentorslate/'))return;if(PATHS.includes(u.pathname)&&!u.search)e.respondWith(fetch(e.request).catch(()=>caches.match(u.pathname)));else if(e.request.mode==='navigate')e.respondWith(fetch(e.request).catch(()=>caches.match('/mentorslate/offline.html')))});

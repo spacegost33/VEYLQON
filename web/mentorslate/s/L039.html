@@ -1,0 +1,104 @@
+<!DOCTYPE html><html lang="en" data-sq-screen="L039"><head><meta name="sq-screen" content="L039"><link rel="stylesheet" href="/mentorslate/stitch.css"><script defer="" src="/mentorslate/runtime.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>L039 — Download Progress &amp; Permission · MentorSlate</title>
+  
+  
+  
+  
+  
+  
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+    }
+  </style>
+<link rel="icon" type="image/svg+xml" href="/mentorslate/brand/favicon.svg"><link rel="manifest" href="/mentorslate/app.webmanifest"><meta name="theme-color" content="#08090B"></head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased min-h-screen flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen" data-sq-role="L" data-sq-pending="true">
+
+  <header class="sticky top-0 z-20 bg-light-surface dark:bg-dark-surface border-b border-light-outline-variant dark:border-dark-outline-variant px-page-margin md:px-page-margin-desktop py-gutter-sm flex items-center justify-between gap-gutter-sm">
+    <div class="flex items-center gap-gutter-sm min-w-0">
+      <a href="/mentorslate/s/L036.html" aria-label="Back to library" class="inline-flex items-center justify-center w-11 h-11 rounded-full hover:bg-light-surface-container dark:hover:bg-dark-surface-container shrink-0" data-sq-control="L039-001" data-sq-route="L036">
+        <span class="material-symbols-outlined text-title-lg" aria-hidden="true">arrow_back</span>
+      </a>
+      <span class="font-mono text-mono-md px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container dark:bg-dark-surface-container">L039</span>
+      <span class="font-title text-title-md truncate">Download Queue &amp; Permissions</span>
+    </div>
+    <button type="button" aria-label="Toggle dark mode" class="inline-flex items-center justify-center w-11 h-11 rounded-full hover:bg-light-surface-container dark:hover:bg-dark-surface-container" data-sq-control="L039-002" data-sq-action="toggleTheme()">
+      <span id="theme-icon" class="material-symbols-outlined text-title-lg" aria-hidden="true">dark_mode</span>
+    </button>
+  </header>
+
+  <main class="flex-1 px-page-margin md:px-page-margin-desktop py-gutter-lg max-w-5xl w-full mx-auto flex flex-col gap-gutter-lg">
+
+    <!-- Storage Permission Card -->
+    <section class="rounded-lg bg-light-primary dark:bg-dark-surface-container text-light-on-primary dark:text-dark-on-surface border border-light-primary dark:border-dark-outline-variant p-gutter-lg flex flex-col md:flex-row md:items-center justify-between gap-gutter-md">
+      <div class="flex items-start gap-gutter-md">
+        <div class="w-12 h-12 rounded-md bg-portal-accent text-on-portal-accent flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">folder_open</span>
+        </div>
+        <div class="flex flex-col gap-gutter-xs">
+          <h1 class="font-headline text-headline-md">Encrypted Offline Storage Granted</h1>
+          <p class="font-body text-body-md opacity-90">Downloads are saved to MentorSlate's protected app vault and verified automatically.</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-gutter-sm shrink-0">
+        <label class="inline-flex items-center gap-gutter-xs cursor-pointer font-label text-label-md">
+          <input type="checkbox" checked="" class="rounded border-white/40 text-portal-accent focus:ring-portal-accent" data-sq-control="L039-003">
+          <span>Wi-Fi only</span>
+        </label>
+      </div>
+    </section>
+
+    <!-- Active Transfers -->
+    <section aria-label="Active downloads" class="flex flex-col gap-gutter-md">
+      <div class="flex items-center justify-between">
+        <h2 class="font-title text-title-lg">Active Transfers (2)</h2>
+        <a href="/mentorslate/s/L040.html" class="font-label text-label-md font-bold text-light-primary dark:text-dark-primary" data-sq-control="L039-004" data-sq-route="L040">Offline Library →</a>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
+        <!-- Item 1 -->
+        <article class="rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex flex-col gap-gutter-md">
+          <div class="flex items-start justify-between gap-gutter-sm">
+            <div class="flex flex-col gap-0.5">
+              <span class="font-mono text-label-sm text-light-primary dark:text-dark-primary font-bold">DOWNLOADING · 68%</span>
+              <h3 class="font-title text-title-md">Sicilian Najdorf: Endgame Deck</h3>
+              <span class="font-mono text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">12.6 MB / 18.6 MB · 1.8 MB/s</span>
+            </div>
+            <button type="button" id="pause-btn-1" aria-label="Pause download" class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container dark:bg-dark-surface-container-high" data-sq-control="L039-005" data-sq-action="togglePause(1)">
+              <span id="pause-icon-1" class="material-symbols-outlined text-title-md" aria-hidden="true">pause</span>
+            </button>
+          </div>
+          <div class="w-full h-2.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container-highest overflow-hidden">
+            <div class="h-full w-[68%] rounded-full bg-portal-accent"></div>
+          </div>
+        </article>
+
+        <!-- Item 2 -->
+        <article class="rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex flex-col gap-gutter-md">
+          <div class="flex items-start justify-between gap-gutter-sm">
+            <div class="flex flex-col gap-0.5">
+              <span class="font-mono text-label-sm text-success dark:text-emerald-400 font-bold">COMPLETED · VERIFIED</span>
+              <h3 class="font-title text-title-md">Unit 3 Video: AVL Rotations (720p)</h3>
+              <span class="font-mono text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">142.0 MB · Ready offline</span>
+            </div>
+            <a href="/mentorslate/s/L038.html" aria-label="Open file" class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-portal-accent text-on-portal-accent" data-sq-control="L039-006" data-sq-route="L038">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">play_arrow</span>
+            </a>
+          </div>
+          <div class="w-full h-2.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container-highest overflow-hidden">
+            <div class="h-full w-full rounded-full bg-success dark:bg-emerald-400"></div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+  </main>
+
+  
+
+
+</body></html>

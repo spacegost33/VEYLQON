@@ -1,0 +1,129 @@
+<!DOCTYPE html><html lang="en" data-sq-screen="L040"><head><meta name="sq-screen" content="L040"><link rel="stylesheet" href="/mentorslate/stitch.css"><script defer="" src="/mentorslate/runtime.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>L040 — Offline Library &amp; Storage · MentorSlate</title>
+  
+  
+  
+  
+  
+  
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+    }
+  </style>
+<link rel="icon" type="image/svg+xml" href="/mentorslate/brand/favicon.svg"><link rel="manifest" href="/mentorslate/app.webmanifest"><meta name="theme-color" content="#08090B"></head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased min-h-screen flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen" data-sq-role="L" data-sq-pending="true">
+
+  <header class="sticky top-0 z-20 bg-light-surface dark:bg-dark-surface border-b border-light-outline-variant dark:border-dark-outline-variant px-page-margin md:px-page-margin-desktop py-gutter-sm flex items-center justify-between gap-gutter-sm">
+    <div class="flex items-center gap-gutter-sm min-w-0">
+      <a href="/mentorslate/s/L036.html" aria-label="Back to resource library" class="inline-flex items-center justify-center w-11 h-11 rounded-full hover:bg-light-surface-container dark:hover:bg-dark-surface-container shrink-0" data-sq-control="L040-001" data-sq-route="L036">
+        <span class="material-symbols-outlined text-title-lg" aria-hidden="true">arrow_back</span>
+      </a>
+      <span class="font-mono text-mono-md px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container dark:bg-dark-surface-container">L040</span>
+      <span class="font-title text-title-md truncate">Offline Library &amp; Storage</span>
+    </div>
+    <button type="button" aria-label="Toggle dark mode" class="inline-flex items-center justify-center w-11 h-11 rounded-full hover:bg-light-surface-container dark:hover:bg-dark-surface-container" data-sq-control="L040-002" data-sq-action="toggleTheme()">
+      <span id="theme-icon" class="material-symbols-outlined text-title-lg" aria-hidden="true">dark_mode</span>
+    </button>
+  </header>
+
+  <main class="flex-1 px-page-margin md:px-page-margin-desktop py-gutter-lg max-w-6xl w-full mx-auto flex flex-col gap-gutter-lg">
+
+    <!-- Storage Breakdown Hero -->
+    <section class="rounded-lg bg-light-primary dark:bg-dark-surface-container text-light-on-primary dark:text-dark-on-surface border border-light-primary dark:border-dark-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
+      <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
+        <div>
+          <span class="font-label text-label-sm opacity-80">Device Offline Quota</span>
+          <h1 class="font-headline text-headline-md md:text-headline-lg tabular-nums">1.40 GB <span class="text-body-lg opacity-80 font-normal">of 4.00 GB used</span></h1>
+        </div>
+        <button type="button" class="inline-flex items-center gap-gutter-xs min-h-11 px-gutter-lg rounded bg-portal-accent text-on-portal-accent font-label text-label-md font-bold" data-sq-control="L040-003" data-sq-action="clearCache()">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">cleaning_services</span>
+          <span id="cache-btn-label">Clear Temp Cache (180 MB)</span>
+        </button>
+      </div>
+
+      <!-- Segmented Storage Bar -->
+      <div class="w-full h-3 rounded-full bg-white/20 dark:bg-dark-surface-container-highest overflow-hidden flex">
+        <div class="h-full w-[22%] bg-portal-accent" title="Lesson Videos"></div>
+        <div class="h-full w-[8%] bg-emerald-400" title="PDFs &amp; Notes"></div>
+        <div class="h-full w-[5%] bg-sky-400" title="Temp Cache"></div>
+      </div>
+
+      <div class="flex flex-wrap gap-gutter-md font-label text-label-sm">
+        <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-portal-accent"></span>Videos · 880 MB</span>
+        <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>PDFs &amp; Notes · 340 MB</span>
+        <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-sky-400"></span>Temp Cache · 180 MB</span>
+      </div>
+    </section>
+
+    <!-- Downloaded Packs Grid -->
+    <section aria-label="Downloaded packs" class="flex flex-col gap-gutter-md">
+      <div class="flex items-center justify-between">
+        <h2 class="font-title text-title-lg">Saved for Offline Study</h2>
+        <span class="font-mono text-mono-md text-light-on-surface-variant dark:text-dark-on-surface-variant">19 items</span>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-md">
+        <article class="rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex flex-col justify-between gap-gutter-md">
+          <div class="flex items-start justify-between gap-gutter-sm">
+            <div>
+              <span class="font-mono text-label-sm text-success dark:text-emerald-400 font-bold">BCS401 · VERIFIED</span>
+              <h3 class="font-title text-title-md mt-1">Unit 3 Video &amp; Notes Bundle</h3>
+            </div>
+            <span class="font-mono text-label-sm px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container dark:bg-dark-surface-container-high tabular-nums">520 MB</span>
+          </div>
+          <div class="flex items-center justify-between gap-gutter-sm pt-gutter-xs border-t border-light-outline-variant dark:border-dark-outline-variant">
+            <a href="/mentorslate/s/L038.html" class="font-label text-label-md font-bold text-light-primary dark:text-dark-primary" data-sq-control="L040-004" data-sq-route="L038">Open Offline</a>
+            <button type="button" aria-label="Remove offline bundle" class="inline-flex items-center gap-1 text-light-error dark:text-dark-error font-label text-label-sm font-bold" data-sq-control="L040-005" data-sq-action="this.closest('article').remove()">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">delete</span>
+              <span>Remove</span>
+            </button>
+          </div>
+        </article>
+
+        <article class="rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex flex-col justify-between gap-gutter-md">
+          <div class="flex items-start justify-between gap-gutter-sm">
+            <div>
+              <span class="font-mono text-label-sm text-success dark:text-emerald-400 font-bold">CHESS · VERIFIED</span>
+              <h3 class="font-title text-title-md mt-1">Tactical Motifs Puzzle Pack (200)</h3>
+            </div>
+            <span class="font-mono text-label-sm px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container dark:bg-dark-surface-container-high tabular-nums">48 MB</span>
+          </div>
+          <div class="flex items-center justify-between gap-gutter-sm pt-gutter-xs border-t border-light-outline-variant dark:border-dark-outline-variant">
+            <a href="/mentorslate/s/L059.html" class="font-label text-label-md font-bold text-light-primary dark:text-dark-primary" data-sq-control="L040-006" data-sq-route="L059">Practice Offline</a>
+            <button type="button" aria-label="Remove offline bundle" class="inline-flex items-center gap-1 text-light-error dark:text-dark-error font-label text-label-sm font-bold" data-sq-control="L040-007" data-sq-action="this.closest('article').remove()">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">delete</span>
+              <span>Remove</span>
+            </button>
+          </div>
+        </article>
+
+        <article class="rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex flex-col justify-between gap-gutter-md">
+          <div class="flex items-start justify-between gap-gutter-sm">
+            <div>
+              <span class="font-mono text-label-sm text-success dark:text-emerald-400 font-bold">SEM 4 · VERIFIED</span>
+              <h3 class="font-title text-title-md mt-1">Previous Year Question Papers</h3>
+            </div>
+            <span class="font-mono text-label-sm px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container dark:bg-dark-surface-container-high tabular-nums">112 MB</span>
+          </div>
+          <div class="flex items-center justify-between gap-gutter-sm pt-gutter-xs border-t border-light-outline-variant dark:border-dark-outline-variant">
+            <a href="/mentorslate/s/L044.html" class="font-label text-label-md font-bold text-light-primary dark:text-dark-primary" data-sq-control="L040-008" data-sq-route="L044">Open Papers</a>
+            <button type="button" aria-label="Remove offline bundle" class="inline-flex items-center gap-1 text-light-error dark:text-dark-error font-label text-label-sm font-bold" data-sq-control="L040-009" data-sq-action="this.closest('article').remove()">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">delete</span>
+              <span>Remove</span>
+            </button>
+          </div>
+        </article>
+      </div>
+    </section>
+
+  </main>
+
+  
+
+
+</body></html>

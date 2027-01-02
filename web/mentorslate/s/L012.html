@@ -1,0 +1,138 @@
+<!DOCTYPE html><html lang="en" data-sq-screen="L012"><head><meta name="sq-screen" content="L012"><link rel="stylesheet" href="/mentorslate/stitch.css"><script defer="" src="/mentorslate/runtime.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>L012 — Multi-Interest &amp; Goal Onboarding · MentorSlate</title>
+  
+  
+  
+  
+  
+  
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+    }
+  </style>
+<link rel="icon" type="image/svg+xml" href="/mentorslate/brand/favicon.svg"><link rel="manifest" href="/mentorslate/app.webmanifest"><meta name="theme-color" content="#08090B"></head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased" data-sq-role="L" data-sq-pending="true">
+
+  <div class="min-h-screen flex flex-col justify-between px-page-margin md:px-page-margin-desktop py-gutter-lg max-w-4xl mx-auto" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Header -->
+    <header class="flex items-center justify-between gap-gutter-sm">
+      <div class="flex items-center gap-gutter-sm">
+        <a href="/mentorslate/s/L009.html" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" aria-label="Back" class="inline-flex items-center justify-center w-12 h-12 rounded-full text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container dark:hover:bg-dark-surface-container transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary dark:focus-visible:ring-dark-secondary" data-sq-control="L012-001" data-sq-route="L009">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">arrow_back</span>
+        </a>
+        <span data-component-id="badge-status" data-component-type="badge" data-component-variant="status" class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant font-mono text-mono-md">
+          <span data-design-text-token="mono-md">L012</span>
+        </span>
+      </div>
+
+      <div class="flex items-center gap-gutter-xs">
+        <a href="/mentorslate/s/L013.html" data-component-id="button-tertiary" data-component-type="button" data-component-variant="tertiary" class="inline-flex items-center justify-center min-h-12 px-gutter-md rounded text-light-secondary dark:text-dark-secondary font-label text-label-lg hover:bg-light-secondary-container dark:hover:bg-dark-secondary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary dark:focus-visible:ring-dark-secondary" data-sq-control="L012-002" data-sq-route="L013">
+          <span data-design-text-token="label-lg">Skip for now</span>
+        </a>
+        <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Toggle dark mode" class="inline-flex items-center justify-center w-12 h-12 rounded-full text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container dark:hover:bg-dark-surface-container transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary dark:focus-visible:ring-dark-secondary" data-sq-control="L012-003" data-sq-action="toggleTheme()">
+          <span id="theme-icon" class="material-symbols-outlined text-title-lg" aria-hidden="true">dark_mode</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Multi-Interest & Goal Selection -->
+    <main class="flex-1 flex flex-col justify-center py-gutter-lg gap-gutter-xl">
+
+      <div class="flex flex-col gap-gutter-xs max-w-prose">
+        <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-secondary dark:text-dark-secondary">Step 2 of 3 · Personalize</span>
+        <h1 data-component-id="typography-display" data-component-type="typography" data-component-variant="display" data-design-text-token="headline-lg" class="font-headline text-headline-lg-mobile md:text-headline-lg text-light-on-surface dark:text-dark-on-surface text-balance">What would you like to learn?</h1>
+        <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant text-pretty">
+          Pick one or more areas. You can pursue university subjects, technical skills, and chess together from the same account.
+        </p>
+      </div>
+
+      <!-- Multi-Select Interest Cards -->
+      <section aria-label="Learning interests" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-gutter-sm">
+        <label class="rounded-md bg-light-secondary-container dark:bg-dark-secondary-container border border-light-secondary dark:border-dark-secondary p-gutter-md flex items-start gap-gutter-sm cursor-pointer">
+          <input type="checkbox" checked="" class="mt-1 w-5 h-5 rounded text-light-secondary dark:text-dark-secondary focus:ring-light-secondary dark:focus:ring-dark-secondary" data-sq-control="L012-004">
+          <div class="flex flex-col">
+            <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-secondary-container dark:text-dark-on-secondary-container">University &amp; Exam Prep</span>
+            <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-secondary-container dark:text-dark-on-secondary-container opacity-90">VTU syllabi, papers &amp; revision</span>
+          </div>
+        </label>
+
+        <label class="rounded-md bg-light-secondary-container dark:bg-dark-secondary-container border border-light-secondary dark:border-dark-secondary p-gutter-md flex items-start gap-gutter-sm cursor-pointer">
+          <input type="checkbox" checked="" class="mt-1 w-5 h-5 rounded text-light-secondary dark:text-dark-secondary focus:ring-light-secondary dark:focus:ring-dark-secondary" data-sq-control="L012-005">
+          <div class="flex flex-col">
+            <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-secondary-container dark:text-dark-on-secondary-container">Coding &amp; Software</span>
+            <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-secondary-container dark:text-dark-on-secondary-container opacity-90">Python, web, data &amp; projects</span>
+          </div>
+        </label>
+
+        <label class="rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex items-start gap-gutter-sm cursor-pointer hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high">
+          <input type="checkbox" class="mt-1 w-5 h-5 rounded text-light-secondary dark:text-dark-secondary focus:ring-light-secondary dark:focus:ring-dark-secondary" data-sq-control="L012-006">
+          <div class="flex flex-col">
+            <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Chess &amp; Tactics</span>
+            <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Puzzles, openings &amp; engine play</span>
+          </div>
+        </label>
+
+        <label class="rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex items-start gap-gutter-sm cursor-pointer hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high">
+          <input type="checkbox" class="mt-1 w-5 h-5 rounded text-light-secondary dark:text-dark-secondary focus:ring-light-secondary dark:focus:ring-dark-secondary" data-sq-control="L012-007">
+          <div class="flex flex-col">
+            <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Design &amp; Product</span>
+            <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">UI/UX craft &amp; portfolio work</span>
+          </div>
+        </label>
+
+        <label class="rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex items-start gap-gutter-sm cursor-pointer hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high">
+          <input type="checkbox" class="mt-1 w-5 h-5 rounded text-light-secondary dark:text-dark-secondary focus:ring-light-secondary dark:focus:ring-dark-secondary" data-sq-control="L012-008">
+          <div class="flex flex-col">
+            <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Communication</span>
+            <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Speaking, writing &amp; interviews</span>
+          </div>
+        </label>
+
+        <label class="rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex items-start gap-gutter-sm cursor-pointer hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high">
+          <input type="checkbox" class="mt-1 w-5 h-5 rounded text-light-secondary dark:text-dark-secondary focus:ring-light-secondary dark:focus:ring-dark-secondary" data-sq-control="L012-009">
+          <div class="flex flex-col">
+            <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Languages</span>
+            <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Practical reading &amp; fluency</span>
+          </div>
+        </label>
+      </section>
+
+      <!-- Primary Goal -->
+      <section aria-label="Primary study goal" class="flex flex-col gap-gutter-sm">
+        <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Your main goal right now</span>
+        <div class="flex flex-wrap gap-gutter-sm">
+          <button type="button" class="min-h-12 px-gutter-md py-gutter-xs rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg" data-sq-control="L012-010">
+            <span data-design-text-token="label-lg">Pass semester exams</span>
+          </button>
+          <button type="button" class="min-h-12 px-gutter-md py-gutter-xs rounded-full border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface font-label text-label-lg" data-sq-control="L012-011">
+            <span data-design-text-token="label-lg">Build job-ready skills</span>
+          </button>
+          <button type="button" class="min-h-12 px-gutter-md py-gutter-xs rounded-full border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface font-label text-label-lg" data-sq-control="L012-012">
+            <span data-design-text-token="label-lg">Improve chess rating</span>
+          </button>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Bottom Action -->
+    <footer class="pt-gutter-md border-t border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between gap-gutter-md">
+      <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">You can update goals anytime</span>
+      <a href="/mentorslate/s/L014.html" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="inline-flex items-center justify-center gap-gutter-sm min-h-12 px-gutter-xl py-gutter-sm rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg transition-colors duration-state-change ease-state-change hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary dark:focus-visible:ring-dark-secondary" data-sq-control="L012-013" data-sq-route="L014">
+        <span data-design-text-token="label-lg">Continue</span>
+        <span class="material-symbols-outlined text-title-lg" aria-hidden="true">arrow_forward</span>
+      </a>
+    </footer>
+
+  </div>
+
+  
+
+
+</body></html>

@@ -1,4 +1,4 @@
-import {deploymentSetting} from '../cloudflare/origins.js';
+import {deploymentSetting,trustedPagesRequestOrigin} from '../cloudflare/origins.js';
 import {pagesClientIP,configuredPagesOrigin} from './core/pages-bridge.js';
 import {createHash as shieldHash} from 'node:crypto';
 import { HttpError, assert, readJson } from './core/util.js';
@@ -31,19 +31,20 @@ import healthImports, {healthImportsSchema} from './products/health/imports.js';
 import healthPrivacy, {healthPrivacySchema} from './products/health/privacy.js';
 import healthClubs, {healthClubsSchema,expireUnqualifiedClubs} from './products/health/clubs.js';
 import admin from './products/admin/routes.js';
+import skilqon from './products/learn/skilqon.js';
 import {paymentCapabilities} from '../web/core/payment-model.js';
 
-export async function dispatch({db,storage,req,res,send,sendStream,path,url,method,rate,clientIP,airPython}) {
+export async function dispatch({db,storage,req,res,send,sendStream,path,url,method,rate,clientIP,airPython,media,sendMedia}) {
     if (path.startsWith('/api/')) {
         const pagesIP = pagesClientIP(req);
         const ip = pagesIP || clientIP || ((process.env.RENDER === 'true' || deploymentSetting(process.env,'TRUST_LAST_PROXY')==='true') ? (req.headers['x-forwarded-for'] || '').split(',').at(-1).trim() : req.socket.remoteAddress);
         await rate('ip:' + ip, 300, 60000);
         if (!['GET', 'HEAD'].includes(method)) {
             const origin = req.headers.origin;
-            if (clientIP && origin) assert(pagesIP && origin === configuredPagesOrigin(), 'Cross-origin request rejected',403);
+            if (clientIP && origin) assert(pagesIP && trustedPagesRequestOrigin(origin,configuredPagesOrigin(),path), 'Cross-origin request rejected',403);
             if (origin) {
                 const expected = process.env.APP_ORIGIN || `${process.env.NODE_ENV === 'production' ? 'https' : 'http'}://${req.headers.host}`;
-                assert(origin === expected || (pagesIP && origin === configuredPagesOrigin()), 'Cross-origin request rejected', 403);
+                assert(origin === expected || (pagesIP && trustedPagesRequestOrigin(origin,configuredPagesOrigin(),path)), 'Cross-origin request rejected', 403);
             }
             assert(req.headers['sec-fetch-site'] !== 'cross-site', 'Cross-site request rejected', 403);
         }
@@ -52,9 +53,9 @@ export async function dispatch({db,storage,req,res,send,sendStream,path,url,meth
         if (path==='/api/auth/recovery-code') await rate('recovery:'+ip, 12, 900000);
         if (path==='/api/auth/reset-code') await rate('reset-code:'+ip, 20, 900000);
         if(path==='/api/app-releases'&&method==='GET')return send(await getAppReleases());
-        const user = await getUser(db, req), ctx = { db, store:storage, req, res, path, method, url, user, send, sendStream, airPython, rate, body: async () => {
+        const user = await getUser(db, req), ctx = { db, store:storage, req, res, path, method, url, user, send, sendStream, airPython, media, sendMedia, rate, body: async () => {
             const auth=/^\/api\/(auth\/|(?:mobile\/)?(?:register|login)$)/.test(path);
-            const data=await readJson(req,path==='/api/ai/air-workflows'?1600000:auth?65536:['/api/ai/air-agent','/api/ai/air-agent/execute'].includes(path)?32768:['/api/ai/life-draft','/api/ai/air-intent','/api/ai/air-answer-stream','/api/ai/air-agent/plan','/api/ai/air-research','/api/ai/air-memory','/api/ai/air-workflows/plan'].includes(path)?8192:undefined);
+            const data=await readJson(req,(path==='/api/ai/air-workflows'||path==='/api/skilqon/trainer/evidence'||path==='/api/skilqon/trainer/portrait'||path==='/api/skilqon/learner/attachments'||/^\/api\/skilqon\/bookings\/[a-f0-9-]+\/(messages|followup)$/.test(path)||/^\/api\/skilqon\/trainer\/courses\/[a-f0-9-]+\/assets$/.test(path))?1600000:auth?65536:['/api/ai/air-agent','/api/ai/air-agent/execute'].includes(path)?32768:['/api/ai/life-draft','/api/ai/air-intent','/api/ai/air-answer-stream','/api/ai/air-agent/plan','/api/ai/air-research','/api/ai/air-memory','/api/ai/air-workflows/plan'].includes(path)?8192:undefined);
             if(auth){
                 const account=String(data.identifier??data.email??user?.id??'').trim().toLowerCase().replace(/^@/,'');
                 if(account)await rate('identity:'+path+':'+shieldHash('sha256').update(account).digest('hex'),12,900000);
@@ -84,7 +85,7 @@ export async function dispatch({db,storage,req,res,send,sendStream,path,url,meth
             await rate('air-cloud:user:'+user.id,managedQuota.perUser,86400000);
             await rate('air-cloud:global',managedQuota.global,86400000);
         }
-        for (const handler of [globalEvents, fitvynConsumer, healthPrivacy, healthImports, healthSafety, healthCalendar, fitvynRoutes, healthCoach, healthInbox, athletes, healthClubs, healthRoutes, healthSocial, ecosystemRoutes, holidayRoutes, notificationRoutes, airDayPlan, recordsRoutes, cloud, connect, meet, store, developer, ai, account, admin])
+        for (const handler of [globalEvents, fitvynConsumer, healthPrivacy, healthImports, healthSafety, healthCalendar, fitvynRoutes, healthCoach, healthInbox, athletes, healthClubs, healthRoutes, healthSocial, ecosystemRoutes, holidayRoutes, notificationRoutes, airDayPlan, skilqon, recordsRoutes, cloud, connect, meet, store, developer, ai, account, admin])
             if (await handler(ctx))
                 return;
         throw new HttpError(404, 'Endpoint not found');

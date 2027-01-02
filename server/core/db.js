@@ -1,3 +1,4 @@
+import {skilqonSchema} from '../products/learn/skilqon-schema.js';
 import {fitvynConsumerSchema} from '../products/health/fitvyn-consumer-schema.js';
 import {fitvynSchema} from '../products/health/fitvyn-membership.js';
 import {bookvynSchema} from '../products/store/bookvyn.mjs';
@@ -54,6 +55,7 @@ export async function openDb() {
     ];
     for (const s of statements)
         await query(s);
+    for(const s of skilqonSchema) await query(s);
     await query(`CREATE TABLE IF NOT EXISTS nx2_folders(id TEXT PRIMARY KEY,owner TEXT NOT NULL REFERENCES nx2_users(id) ON DELETE CASCADE,parent TEXT NOT NULL DEFAULT '',name TEXT NOT NULL,created TEXT NOT NULL)`);
     await query('CREATE INDEX IF NOT EXISTS nx2_folders_owner ON nx2_folders(owner,parent)');
     // Additive migration; preserve original identities, records and sessions.

@@ -3,7 +3,7 @@
 export const appServices = [
  ['health','Fitvyn','Activities, fitness and training progress'],
  ['ai','AIR','Your standalone voice assistant and conversational AI'],
- ['learn','Skilqon','Courses, study and focus progress'],
+ ['learn','MentorSlate','Courses, study and focus progress'],
  ['finance','VEYLQON Finance','Personal finance overview'],
  ['pay','VEYLQON Pay','Recorded payments and invoices'],
  ['cloud','VEYLQON Cloud','Personal storage overview'],

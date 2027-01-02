@@ -18,3 +18,6 @@ for(const key of ['VEYLQON_AIR_BACKEND','VEYLQON_AIR_CF_ACCOUNT_ID','VEYLQON_AIR
 
 // A test suite must never reuse a live Fitvyn authenticator encryption key.
 delete process.env.VEYLQON_FITVYN_MFA_KEY;
+
+// MentorSlate tests use only disposable evidence, authenticator and relay values.
+for(const key of ['VEYLQON_SKILQON_MFA_KEY','VEYLQON_SKILQON_EVIDENCE_KEY','VEYLQON_SKILQON_MESSAGE_KEY','VEYLQON_SKILQON_LIVE_ENABLED','VEYLQON_SKILQON_TURN_URL','VEYLQON_SKILQON_TURN_SECRET'])delete process.env[key];

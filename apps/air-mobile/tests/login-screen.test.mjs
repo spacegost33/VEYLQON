@@ -210,7 +210,7 @@ test('actual AIR UI asks separate model-draft consent then exact model suggestio
    confirm:title=>title==='Draft a workflow online?'?draftApproval:executeApproval,
    modelDraft:async opts=>{drafts.push(opts);assert.equal(opts.confirmed,true);assert.equal(opts.text,'Plan a workflow to revise');assert.equal(opts.history,undefined);return {kind:'draft',steps:[{kind:'task-create',title:'Revision'},{kind:'launch',app:'veylqon learn'}]}},
    taskCreate:async opts=>{actions.push(opts.title);return {title:opts.title}},
-   phoneExecute:async cmd=>{actions.push(cmd.app);return 'Requested to open Skilqon.'}});
+   phoneExecute:async cmd=>{actions.push(cmd.app);return 'Requested to open MentorSlate.'}});
   try{
    await f.flush();f.nav('Session').onPress();await f.flush();f.btn('Type instead').onPress();await f.flush();
    f.inputs()[0].props.onChangeText('Plan a workflow to revise');await f.flush();f.btn('Send to AIR').onPress();await f.flush();
@@ -218,7 +218,7 @@ test('actual AIR UI asks separate model-draft consent then exact model suggestio
    assert.deepEqual(actions,enabled&&draftApproval&&executeApproval&&allowed?['Revision','veylqon learn']:[]);
    const previews=f.events.filter(e=>e[0]==='confirm');
    if(enabled)assert.equal(previews[0][1],'Draft a workflow online?');
-   if(enabled&&draftApproval&&allowed){assert.equal(previews[1][1],'Review model suggestion · 2 steps');assert.match(previews[1][2],/Revision[\s\S]+Skilqon/)}
+   if(enabled&&draftApproval&&allowed){assert.equal(previews[1][1],'Review model suggestion · 2 steps');assert.match(previews[1][2],/Revision[\s\S]+MentorSlate/)}
    else assert.equal(previews.some(p=>p[1].includes('Review model suggestion')),false);
   }finally{f.close()}
  }

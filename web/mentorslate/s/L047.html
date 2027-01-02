@@ -1,0 +1,88 @@
+<!DOCTYPE html><html lang="en" data-sq-screen="L047"><head><meta name="sq-screen" content="L047"><link rel="stylesheet" href="/mentorslate/stitch.css"><script defer="" src="/mentorslate/runtime.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>L047 — Practice Hub &amp; Configuration · MentorSlate</title>
+  
+  
+  
+  
+  
+  
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+    }
+  </style>
+<link rel="icon" type="image/svg+xml" href="/mentorslate/brand/favicon.svg"><link rel="manifest" href="/mentorslate/app.webmanifest"><meta name="theme-color" content="#08090B"></head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased min-h-screen flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen" data-sq-role="L" data-sq-pending="true">
+
+  <header class="sticky top-0 z-20 bg-light-surface dark:bg-dark-surface border-b border-light-outline-variant dark:border-dark-outline-variant px-page-margin md:px-page-margin-desktop py-gutter-sm flex items-center justify-between gap-gutter-sm">
+    <div class="flex items-center gap-gutter-sm min-w-0">
+      <a href="/mentorslate/s/L041.html" aria-label="Back to academic hub" class="inline-flex items-center justify-center w-11 h-11 rounded-full hover:bg-light-surface-container dark:hover:bg-dark-surface-container shrink-0" data-sq-control="L047-001" data-sq-route="L041">
+        <span class="material-symbols-outlined text-title-lg" aria-hidden="true">arrow_back</span>
+      </a>
+      <span class="font-mono text-mono-md px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container dark:bg-dark-surface-container">L047</span>
+      <h1 class="font-title text-title-md md:text-title-lg truncate">Practice Configuration</h1>
+    </div>
+    <a href="/mentorslate/s/L088.html" class="font-label text-label-md font-bold text-light-primary dark:text-dark-primary shrink-0" data-sq-control="L047-002" data-sq-route="L088">History</a>
+  </header>
+
+  <main class="flex-1 px-page-margin md:px-page-margin-desktop py-gutter-lg max-w-5xl w-full mx-auto grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg">
+
+    <!-- Configuration Form -->
+    <section class="lg:col-span-7 rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
+      <h2 class="font-headline text-headline-md">Configure Custom Session</h2>
+
+      <div class="flex flex-col gap-gutter-xs">
+        <label class="font-label text-label-md font-bold">Practice Mode</label>
+        <div class="grid grid-cols-3 gap-gutter-xs">
+          <button type="button" class="min-h-11 rounded bg-portal-accent text-on-portal-accent font-label text-label-md font-bold" data-sq-control="L047-003">MCQ Drill</button>
+          <a href="/mentorslate/s/L049.html" class="inline-flex items-center justify-center min-h-11 rounded border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-md font-bold" data-sq-control="L047-004" data-sq-route="L049">Written</a>
+          <a href="/mentorslate/s/L050.html" class="inline-flex items-center justify-center min-h-11 rounded border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-md font-bold" data-sq-control="L047-005" data-sq-route="L050">Flashcards</a>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+        <div class="flex flex-col gap-gutter-xs">
+          <label for="prac-subject" class="font-label text-label-md font-bold">Subject</label>
+          <select id="prac-subject" class="min-h-12 rounded bg-light-surface dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant font-body text-body-md" data-sq-control="L047-006">
+            <option>BCS401 · Algorithms</option>
+            <option>BCS403 · DBMS</option>
+            <option>Weak Topics Mix</option>
+          </select>
+        </div>
+        <div class="flex flex-col gap-gutter-xs">
+          <label for="prac-count" class="font-label text-label-md font-bold">Question Count</label>
+          <select id="prac-count" class="min-h-12 rounded bg-light-surface dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant font-body text-body-md" data-sq-control="L047-007">
+            <option>10 Questions (15 min)</option>
+            <option>20 Questions (30 min)</option>
+            <option>Untimed Study</option>
+          </select>
+        </div>
+      </div>
+
+      <a href="/mentorslate/s/L048.html" class="inline-flex items-center justify-center gap-gutter-xs min-h-12 px-gutter-xl rounded bg-portal-accent text-on-portal-accent font-label text-label-lg font-bold mt-gutter-sm" data-sq-control="L047-008" data-sq-route="L048">
+        <span>Begin Practice Session</span>
+        <span class="material-symbols-outlined text-title-lg" aria-hidden="true">play_arrow</span>
+      </a>
+    </section>
+
+    <!-- Readiness Summary -->
+    <aside class="lg:col-span-5 rounded-lg bg-light-primary dark:bg-dark-surface-container text-light-on-primary dark:text-dark-on-surface border border-light-primary dark:border-dark-outline-variant p-gutter-lg flex flex-col justify-between gap-gutter-md">
+      <div>
+        <span class="px-gutter-sm py-gutter-xs rounded-full bg-portal-accent text-on-portal-accent font-label text-label-sm font-bold">Recommended Focus</span>
+        <h3 class="font-headline text-headline-md mt-2">Graph Algorithms &amp; DP</h3>
+        <p class="font-body text-body-md opacity-90 mt-1">Your accuracy in Module 3 &amp; 4 is 64%. A 10-question timed drill will raise exam readiness.</p>
+      </div>
+      <div class="rounded-md bg-white/10 dark:bg-dark-surface-container-high p-gutter-md flex items-center justify-between">
+        <span class="font-label text-label-md">Last Session Score</span>
+        <span class="font-mono text-title-lg font-bold text-portal-accent tabular-nums">8 / 10</span>
+      </div>
+    </aside>
+
+  </main>
+
+
+</body></html>

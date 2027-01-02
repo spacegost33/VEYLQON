@@ -26,6 +26,10 @@ try {
   await admin.query(fitvynAccess.replaceAll('REPLACE_WITH_HYPERDRIVE_ROLE','edge_test'));
   const consumerAccess=await readFile(new URL('./fitvyn-consumer-access.sql',import.meta.url),'utf8');
   await admin.query(consumerAccess.replaceAll('REPLACE_WITH_HYPERDRIVE_ROLE','edge_test'));
+  const sqMigration=await readFile(new URL('./migrations/veylqon-skilqon.sql',import.meta.url),'utf8');
+  await admin.query(sqMigration); await admin.query(sqMigration);
+  const sqAccess=await readFile(new URL('./skilqon-access.sql',import.meta.url),'utf8');
+  await admin.query(sqAccess.replaceAll('REPLACE_WITH_HYPERDRIVE_ROLE','edge_test'));
   const operator='disposable-fitvyn-owner';
   await admin.query('INSERT INTO nx2_users(id,email,password,name,created,email_verified) VALUES($1,$2,$3,$4,$5,1)',[operator,'fitvyn-owner@example.test','not-a-password','Disposable operator',now()]);
   const bootstrap=await readFile(new URL('./migrations/fitvyn-admin-bootstrap.manual.sql',import.meta.url),'utf8');
@@ -45,6 +49,18 @@ await withDatabase(env,async db=>{
   assert.equal(Number((await db.query('SELECT count(*) AS n FROM fv_catalogue')).rows[0].n),0);
   await assert.rejects(db.query('UPDATE fv_admin_bootstrap SET owner=?',[secret()]),{code:'42501'});
   await assert.rejects(db.query('DELETE FROM fv_admin_audit'),{code:'42501'});
+  assert.equal(Number((await db.query('SELECT count(*) AS n FROM sq_profiles')).rows[0].n),0);
+  assert.equal(Number((await db.query('SELECT count(*) AS n FROM sq_content')).rows[0].n),0);
+  await assert.rejects(db.query("INSERT INTO sq_admin(owner,role,enabled,created) VALUES(?,'owner',1,?)",['disposable-fitvyn-owner',now()]),{code:'42501'});
+  await assert.rejects(db.query('DELETE FROM sq_audit'),{code:'42501'});
+  // Verify the new free-launch policy in the restricted Hyperdrive role.
+  assert.equal(Number((await db.query('SELECT count(*) AS n FROM sq_commerce_settings')).rows[0].n),0);
+  const policy=JSON.stringify({planned:{paidCourses:false,paidCoaching:false,subscriptions:false,trainerPayouts:false},active:{paidCourses:false,paidCoaching:false,subscriptions:false,trainerPayouts:false},refund:{windowDays:0,allowUnstartedCourse:false,allowCoachingCancellation:false,allowSubscriptionCancellation:false}});
+  await db.query('INSERT INTO sq_commerce_settings(key,data,revision,updated) VALUES(?,?,0,?)',['launch',policy,now()]);
+  await db.query('UPDATE sq_commerce_settings SET revision=revision+1 WHERE key=?',['launch']);
+  assert.equal(Number((await db.query('SELECT revision FROM sq_commerce_settings WHERE key=?',['launch'])).rows[0].revision),1);
+  await assert.rejects(db.query('DELETE FROM sq_commerce_settings'),{code:'42501'});
+
   const limit=limiter(db);
   await limit('check',1,60000);
   await assert.rejects(limit('check',1,60000),{status:429});

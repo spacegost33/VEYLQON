@@ -43,9 +43,17 @@ export default async function account(ctx) {
     if (path === '/api/account/export' && method === 'GET')
         return send({ profile: user, loginActivity:(await db.query('SELECT device,created FROM nx2_login_activity WHERE owner=? ORDER BY created DESC LIMIT 1000',[user.id])).rows, records: await listRecords(db, user.id), folders:(await db.query('SELECT id,name,parent,created,updated,starred FROM nx2_folders WHERE owner=?',[user.id])).rows, files: (await db.query('SELECT id,name,mime,size,created,updated,folder,starred,archived FROM nx2_files WHERE owner=?', [user.id])).rows, fileAccess:(await db.query('SELECT file_id,accessed FROM nx2_file_access WHERE owner=?',[user.id])).rows, messages: (await db.query('SELECT * FROM nx2_messages WHERE sender=? OR recipient=?', [user.id, user.id])).rows, chatPreferences:(await db.query('SELECT peer,pinned,archived FROM nx2_chat_prefs WHERE owner=?',[user.id])).rows, reactions:(await db.query('SELECT message,reaction FROM nx2_reactions WHERE owner=?',[user.id])).rows, blocks:(await db.query('SELECT blocked FROM nx2_blocks WHERE owner=?',[user.id])).rows, communityPosts:(await db.query('SELECT id,group_id,body,created FROM nx2_posts WHERE author=?',[user.id])).rows, orders: (await db.query('SELECT * FROM nx2_orders WHERE buyer=? OR seller=?', [user.id, user.id])).rows, shopSeller: (await db.query('SELECT shop_name,locality,postal_code,delivery_pins,public_address,status,revision,created,updated,reviewed_at,review_note FROM nx2_shop_sellers WHERE owner=?',[user.id])).rows[0]||null, shopListings:(await db.query('SELECT * FROM nx2_listings WHERE owner=?',[user.id])).rows });
     if (path === '/api/account/delete' && method === 'POST') {
-        const b = await body(), row = (await db.query('SELECT password FROM nx2_users WHERE id=?', [user.id])).rows[0];
-        assert(b.confirm === 'DELETE' && typeof b.password === 'string' && b.password.length <= 128 && await passwordMatches(b.password, row.password), 'Confirmation or password incorrect', 403);
-        await db.query('DELETE FROM nx2_users WHERE id=?', [user.id]);
-        return send({ ok: true });
+        const b = await body();
+        return send(await db.transaction(async tx => {
+            const row=(await tx.query('SELECT password FROM nx2_users WHERE id=?'+(tx.dialect==='postgres'?' FOR UPDATE':''),[user.id])).rows[0];
+            assert(row && b.confirm === 'DELETE' && typeof b.password === 'string' && b.password.length <= 128 && await passwordMatches(b.password,row.password), 'Confirmation or password incorrect',403);
+            // Shared identity deletion must not cascade away another learner's
+            // confirmed session or the trainer's entitled course material.
+            const booking=(await tx.query("SELECT b.id FROM sq_bookings b JOIN sq_slots s ON s.id=b.slot JOIN sq_offers o ON o.id=s.offer WHERE b.status='confirmed' AND (b.learner=? OR o.owner=?) LIMIT 1",[user.id,user.id])).rows[0];
+            const course=(await tx.query("SELECT c.id FROM sq_courses c WHERE c.owner=? AND (c.status IN ('published','submitted') OR EXISTS(SELECT 1 FROM sq_enrollments e WHERE e.course=c.id AND e.owner<>?)) LIMIT 1",[user.id,user.id])).rows[0];
+            const video=(await tx.query('SELECT v.id FROM sq_lesson_videos v JOIN sq_lessons l ON l.id=v.lesson JOIN sq_courses c ON c.id=l.course WHERE c.owner=? LIMIT 1',[user.id])).rows[0];
+            assert(!booking&&!course&&!video,'Resolve MentorSlate bookings, course obligations or stored course media through a privacy review before deleting the shared account',409);
+            await tx.query('DELETE FROM nx2_users WHERE id=?',[user.id]);return {ok:true};
+        }));
     }
 }

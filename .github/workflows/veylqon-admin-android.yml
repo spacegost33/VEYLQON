@@ -14,7 +14,7 @@ jobs:
       run:
         working-directory: apps/admin-mobile
     env:
-      APK_NAME: VEYLQON-Admin-1.0.0.apk
+      APK_NAME: VEYLQON-Admin-1.1.0.apk
 
     steps:
       - name: Checkout repository
@@ -72,7 +72,7 @@ jobs:
           apk=android/app/build/outputs/apk/release/app-release.apk
           tools="$ANDROID_HOME/build-tools/35.0.0"
           "$tools/apksigner" verify --verbose "$apk"
-          "$tools/aapt" dump badging "$apk" | grep -F "package: name='com.veylqon.admin' versionCode='1' versionName='1.0.0'"
+          "$tools/aapt" dump badging "$apk" | grep -F "package: name='com.veylqon.admin' versionCode='2' versionName='1.1.0'"
           "$tools/aapt" dump badging "$apk" | grep -F "application-label:'VEYLQON Admin'"
           "$tools/aapt" dump permissions "$apk" | tee /tmp/admin-apk-permissions.txt
           python3 - <<'PY'

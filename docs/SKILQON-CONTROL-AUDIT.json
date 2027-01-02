@@ -1,0 +1,8231 @@
+{
+  "summary": {
+    "screenCount": 244,
+    "initialized": 221,
+    "gated": 23,
+    "error": 0,
+    "note": "Mocked DOM rendering audit only; not a count of fully working workflows."
+  },
+  "rows": [
+    {
+      "screen": "A001",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 1,
+      "controls": [
+        {
+          "id": "A001-001",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "A001-002",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "A002",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 1,
+      "controls": [
+        {
+          "id": "A002-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "A002-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "A002-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "A002-004",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "A003",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 12,
+      "controls": [
+        {
+          "id": "A003-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "A003-002",
+          "state": "navigation-link"
+        },
+        {
+          "id": "A003-003",
+          "state": "navigation-link"
+        },
+        {
+          "id": "A003-004",
+          "state": "navigation-link"
+        },
+        {
+          "id": "A003-005",
+          "state": "navigation-link"
+        },
+        {
+          "id": "A003-006",
+          "state": "navigation-link"
+        },
+        {
+          "id": "A003-007",
+          "state": "navigation-link"
+        },
+        {
+          "id": "A003-008",
+          "state": "navigation-link"
+        },
+        {
+          "id": "A003-009",
+          "state": "navigation-link"
+        },
+        {
+          "id": "A003-010",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "A003-011",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "A003-012",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "A003-013",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "A003-014",
+          "state": "navigation-link"
+        },
+        {
+          "id": "A003-015",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "A003-016",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "A003-017",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "A003-018",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "A003-019",
+          "state": "navigation-link"
+        },
+        {
+          "id": "A003-020",
+          "state": "navigation-link"
+        },
+        {
+          "id": "A003-021",
+          "state": "navigation-link"
+        },
+        {
+          "id": "A003-022",
+          "state": "navigation-link"
+        },
+        {
+          "id": "A003-023",
+          "state": "navigation-link"
+        }
+      ]
+    },
+    {
+      "screen": "A004",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 4,
+      "controls": [
+        {
+          "id": "A004-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "A004-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "A004-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "A004-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "A004-005",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "A004-006",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "A005",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 6,
+      "controls": [
+        {
+          "id": "A005-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "A005-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "A005-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "A005-004",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "A006",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 1,
+      "controls": [
+        {
+          "id": "A006-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "A006-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "A006-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "A006-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "A006-005",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "A006-006",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "A006-007",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "A006-008",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "A007",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 2,
+      "controls": [
+        {
+          "id": "A007-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "A007-002",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "A008",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 2,
+      "controls": [
+        {
+          "id": "A008-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "A008-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "A008-003",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "A009",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 5,
+      "controls": [
+        {
+          "id": "A009-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "A009-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "A009-003",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "A010",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 2,
+      "controls": [
+        {
+          "id": "A010-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "A010-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "A010-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "A010-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "A010-005",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "A011",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 1,
+      "controls": [
+        {
+          "id": "A011-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "A011-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "A011-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "A011-004",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "A012",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 2,
+      "controls": [
+        {
+          "id": "A012-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "A012-002",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "A013",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 3,
+      "controls": [
+        {
+          "id": "A013-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "A013-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "A013-003",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "A014",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 1,
+      "controls": [
+        {
+          "id": "A014-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "A014-002",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "A015",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 1,
+      "controls": [
+        {
+          "id": "A015-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "A015-002",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "A016",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 3,
+      "controls": [
+        {
+          "id": "A016-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "A016-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "A016-003",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "A017",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 1,
+      "controls": [
+        {
+          "id": "A017-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "A017-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "A017-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "A017-004",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "A018",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 1,
+      "controls": [
+        {
+          "id": "A018-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "A018-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "A018-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "A018-004",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "A019",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 1,
+      "controls": [
+        {
+          "id": "A019-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "A019-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "A019-003",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "A020",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 2,
+      "controls": [
+        {
+          "id": "A020-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "A020-002",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "A021",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 2,
+      "controls": [
+        {
+          "id": "A021-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "A021-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "A021-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "A021-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "A021-005",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "A022",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 1,
+      "controls": [
+        {
+          "id": "A022-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "A022-002",
+          "state": "navigation-link"
+        },
+        {
+          "id": "A022-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "A022-004",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "A023",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 2,
+      "controls": [
+        {
+          "id": "A023-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "A023-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "A023-003",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "A024",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 1,
+      "controls": [
+        {
+          "id": "A024-001",
+          "state": "navigation-link"
+        }
+      ]
+    },
+    {
+      "screen": "A025",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 3,
+      "controls": [
+        {
+          "id": "A025-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "A025-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "A025-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "A025-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "A025-005",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "A026",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 1,
+      "controls": [
+        {
+          "id": "A026-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "A026-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "A026-003",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "A027",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 1,
+      "controls": [
+        {
+          "id": "A027-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "A027-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "A027-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "A027-004",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "A028",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 0,
+      "controls": [
+        {
+          "id": "A028-001",
+          "state": "navigation-link"
+        }
+      ]
+    },
+    {
+      "screen": "A029",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 0,
+      "controls": [
+        {
+          "id": "A029-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "A029-002",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "A030",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 0,
+      "controls": [
+        {
+          "id": "A030-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "A030-002",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "A031",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 0,
+      "controls": [
+        {
+          "id": "A031-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "A031-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "A031-003",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "A032",
+      "fixtureText": [],
+      "render": "unavailable",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 8,
+      "controls": [
+        {
+          "id": "A032-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "A032-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "A032-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "A032-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "A032-005",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "A032-006",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "A032-007",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "A033",
+      "fixtureText": [],
+      "render": "unavailable",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 4,
+      "controls": [
+        {
+          "id": "A033-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "A033-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "A033-003",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "A034",
+      "fixtureText": [],
+      "render": "unavailable",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 4,
+      "controls": [
+        {
+          "id": "A034-001",
+          "state": "navigation-link"
+        }
+      ]
+    },
+    {
+      "screen": "A035",
+      "fixtureText": [],
+      "render": "unavailable",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 4,
+      "controls": [
+        {
+          "id": "A035-001",
+          "state": "navigation-link"
+        }
+      ]
+    },
+    {
+      "screen": "A036",
+      "fixtureText": [],
+      "render": "unavailable",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 4,
+      "controls": [
+        {
+          "id": "A036-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "A036-002",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "A037",
+      "fixtureText": [],
+      "render": "unavailable",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 4,
+      "controls": [
+        {
+          "id": "A037-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "A037-002",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "A038",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 2,
+      "controls": [
+        {
+          "id": "A038-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "A038-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "A038-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "A038-004",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "A039",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 2,
+      "controls": [
+        {
+          "id": "A039-001",
+          "state": "navigation-link"
+        }
+      ]
+    },
+    {
+      "screen": "A040",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 1,
+      "controls": [
+        {
+          "id": "A040-001",
+          "state": "navigation-link"
+        }
+      ]
+    },
+    {
+      "screen": "A041",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 1,
+      "controls": [
+        {
+          "id": "A041-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "A041-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "A041-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "A041-004",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "A042",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 2,
+      "controls": [
+        {
+          "id": "A042-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "A042-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "A042-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "A042-004",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "A043",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 0,
+      "controls": [
+        {
+          "id": "A043-001",
+          "state": "navigation-link"
+        }
+      ]
+    },
+    {
+      "screen": "A044",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 0,
+      "controls": [
+        {
+          "id": "A044-001",
+          "state": "navigation-link"
+        }
+      ]
+    },
+    {
+      "screen": "A045",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 0,
+      "controls": [
+        {
+          "id": "A045-001",
+          "state": "navigation-link"
+        }
+      ]
+    },
+    {
+      "screen": "A046",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 5,
+      "controls": [
+        {
+          "id": "A046-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "A046-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "A046-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "A046-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "A046-005",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "A046-006",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "A047",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 0,
+      "controls": [
+        {
+          "id": "A047-001",
+          "state": "navigation-link"
+        }
+      ]
+    },
+    {
+      "screen": "A048",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 2,
+      "controls": [
+        {
+          "id": "A048-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "A048-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "A048-003",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L001",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 0,
+      "controls": [
+        {
+          "id": "L001-001",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L001-002",
+          "state": "blocked"
+        },
+        {
+          "id": "L001-003",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L001-004",
+          "state": "navigation-link"
+        }
+      ]
+    },
+    {
+      "screen": "L002",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 0,
+      "controls": [
+        {
+          "id": "L002-001",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L002-002",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L002-003",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L002-004",
+          "state": "navigation-link"
+        }
+      ]
+    },
+    {
+      "screen": "L003",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 0,
+      "controls": [
+        {
+          "id": "L003-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L003-002",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L003-003",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L003-004",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L003-005",
+          "state": "navigation-link"
+        }
+      ]
+    },
+    {
+      "screen": "L004",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 0,
+      "controls": [
+        {
+          "id": "L004-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L004-002",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L004-003",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "L004-004",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "L004-005",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L004-006",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "L004-007",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L004-008",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L004-009",
+          "state": "navigation-link"
+        }
+      ]
+    },
+    {
+      "screen": "L005",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 0,
+      "controls": [
+        {
+          "id": "L005-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L005-002",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L005-003",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "L005-004",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "L005-005",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "L005-006",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "L005-007",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L005-008",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "L005-009",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L005-010",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "L005-011",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L005-012",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L005-013",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L005-014",
+          "state": "navigation-link"
+        }
+      ]
+    },
+    {
+      "screen": "L006",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 0,
+      "controls": [
+        {
+          "id": "L006-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L006-002",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L006-003",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "L006-004",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "L006-005",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L006-006",
+          "state": "blocked"
+        },
+        {
+          "id": "L006-007",
+          "state": "navigation-link"
+        }
+      ]
+    },
+    {
+      "screen": "L007",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 0,
+      "controls": [
+        {
+          "id": "L007-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L007-002",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L007-003",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L007-004",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L007-005",
+          "state": "navigation-link"
+        }
+      ]
+    },
+    {
+      "screen": "L008",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 0,
+      "controls": [
+        {
+          "id": "L008-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L008-002",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L008-003",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "L008-004",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "L008-005",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L008-006",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "L008-007",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "L008-008",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L008-009",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "L008-010",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L008-011",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L008-012",
+          "state": "navigation-link"
+        }
+      ]
+    },
+    {
+      "screen": "L009",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 0,
+      "controls": [
+        {
+          "id": "L009-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L009-002",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L009-003",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "L009-004",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "L009-005",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "L009-006",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "L009-007",
+          "state": "handler-attached"
+        }
+      ]
+    },
+    {
+      "screen": "L010",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 1,
+      "controls": [
+        {
+          "id": "L010-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L010-002",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L010-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L010-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L010-005",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L010-006",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L011",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 0,
+      "controls": [
+        {
+          "id": "L011-001",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L011-002",
+          "state": "navigation-link"
+        }
+      ]
+    },
+    {
+      "screen": "L012",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 0,
+      "controls": [
+        {
+          "id": "L012-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L012-002",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L012-003",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L012-004",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "L012-005",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "L012-006",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "L012-007",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "L012-008",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "L012-009",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "L012-010",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L012-011",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L012-012",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L012-013",
+          "state": "handler-attached"
+        }
+      ]
+    },
+    {
+      "screen": "L013",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 7,
+      "controls": [
+        {
+          "id": "L013-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L013-002",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L013-003",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L013-004",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L013-005",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L013-006",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L013-007",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L013-008",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L013-009",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L013-010",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L013-011",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L013-012",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L013-013",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L013-014",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L013-015",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L013-016",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L013-017",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L013-018",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L013-019",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L013-020",
+          "state": "navigation-link"
+        }
+      ]
+    },
+    {
+      "screen": "L014",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 0,
+      "controls": [
+        {
+          "id": "L014-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L014-002",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L014-003",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L014-004",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "L014-005",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "L014-006",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "L014-007",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "L014-008",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "L014-009",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "L014-010",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "L014-011",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "L014-012",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "L014-013",
+          "state": "handler-attached"
+        }
+      ]
+    },
+    {
+      "screen": "L015",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 0,
+      "controls": [
+        {
+          "id": "L015-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L015-002",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L015-003",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L015-004",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "L015-005",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "L015-006",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "L015-007",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "L015-008",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "L015-009",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "L015-010",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "L015-011",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "L015-012",
+          "state": "handler-attached"
+        }
+      ]
+    },
+    {
+      "screen": "L016",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 2,
+      "controls": [
+        {
+          "id": "L016-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L016-002",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L016-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L016-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L016-005",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L016-006",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L016-007",
+          "state": "navigation-link"
+        }
+      ]
+    },
+    {
+      "screen": "L017",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 3,
+      "controls": [
+        {
+          "id": "L017-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L017-002",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L017-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L017-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L017-005",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L017-006",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L017-007",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L017-008",
+          "state": "navigation-link"
+        }
+      ]
+    },
+    {
+      "screen": "L018",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 0,
+      "controls": [
+        {
+          "id": "L018-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L018-002",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L018-003",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L018-004",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L018-005",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L018-006",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L018-007",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L018-008",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L018-009",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L019",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 4,
+      "controls": [
+        {
+          "id": "L019-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L019-002",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L019-003",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L019-004",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L019-005",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L019-006",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L019-007",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L019-008",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L019-009",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L019-010",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L019-011",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L019-012",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L019-013",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L019-014",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L019-015",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L019-016",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L019-017",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L019-018",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L019-019",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L019-020",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L019-021",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L019-022",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L019-023",
+          "state": "navigation-link"
+        }
+      ]
+    },
+    {
+      "screen": "L020",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 2,
+      "controls": [
+        {
+          "id": "L020-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L020-002",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "L020-003",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "L020-004",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L020-005",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L020-006",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L020-007",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L020-008",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L020-009",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L020-010",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L020-011",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L020-012",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L020-013",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L021",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 3,
+      "controls": [
+        {
+          "id": "L021-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L021-002",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L021-003",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L021-004",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L021-005",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L021-006",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L021-007",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L021-008",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L021-009",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L021-010",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L021-011",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L021-012",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L022",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 1,
+      "controls": [
+        {
+          "id": "L022-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L022-002",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L022-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L022-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L022-005",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L022-006",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L022-007",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L023",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 3,
+      "controls": [
+        {
+          "id": "L023-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L023-002",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L023-003",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L023-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L023-005",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L023-006",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L023-007",
+          "state": "navigation-link"
+        }
+      ]
+    },
+    {
+      "screen": "L024",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 2,
+      "controls": [
+        {
+          "id": "L024-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L024-002",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L024-003",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L024-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L024-005",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L024-006",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L024-007",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L024-008",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L024-009",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L024-010",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L024-011",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L024-012",
+          "state": "handler-attached"
+        }
+      ]
+    },
+    {
+      "screen": "L025",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 2,
+      "controls": [
+        {
+          "id": "L025-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L025-002",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L025-003",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L025-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L025-005",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L025-006",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L025-007",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L025-008",
+          "state": "navigation-link"
+        }
+      ]
+    },
+    {
+      "screen": "L026",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 1,
+      "controls": [
+        {
+          "id": "L026-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L026-002",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L026-003",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L027",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 1,
+      "controls": [
+        {
+          "id": "L027-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L027-002",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L027-003",
+          "state": "navigation-link"
+        }
+      ]
+    },
+    {
+      "screen": "L028",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 1,
+      "controls": [
+        {
+          "id": "L028-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L028-002",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L028-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L028-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L028-005",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L028-006",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L028-007",
+          "state": "navigation-link"
+        }
+      ]
+    },
+    {
+      "screen": "L029",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 4,
+      "controls": [
+        {
+          "id": "L029-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L029-002",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L029-003",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L029-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L029-005",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L029-006",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L029-007",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L029-008",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L030",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 1,
+      "controls": [
+        {
+          "id": "L030-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L030-002",
+          "state": "blocked"
+        },
+        {
+          "id": "L030-003",
+          "state": "blocked"
+        },
+        {
+          "id": "L030-004",
+          "state": "blocked"
+        }
+      ]
+    },
+    {
+      "screen": "L031",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 1,
+      "controls": [
+        {
+          "id": "L031-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L031-002",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L031-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L031-004",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L032",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 0,
+      "controls": [
+        {
+          "id": "L032-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L032-002",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L032-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L032-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L032-005",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L033",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 0,
+      "controls": [
+        {
+          "id": "L033-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L033-002",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L033-003",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "L033-004",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "L033-005",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L033-006",
+          "state": "handler-attached"
+        }
+      ]
+    },
+    {
+      "screen": "L034",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 2,
+      "controls": [
+        {
+          "id": "L034-001",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L034-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L034-003",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L035",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 4,
+      "controls": [
+        {
+          "id": "L035-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L035-002",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L035-003",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L035-004",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L035-005",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L035-006",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L035-007",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L035-008",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L035-009",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L035-010",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L035-011",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L035-012",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L035-013",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L035-014",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L035-015",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L035-016",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L035-017",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L035-018",
+          "state": "navigation-link"
+        }
+      ]
+    },
+    {
+      "screen": "L036",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 3,
+      "controls": [
+        {
+          "id": "L036-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L036-002",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L036-003",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L036-004",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L036-005",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L036-006",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L036-007",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L036-008",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L036-009",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "L036-010",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L036-011",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L036-012",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L036-013",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L036-014",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L036-015",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L036-016",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L036-017",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L036-018",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L036-019",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L036-020",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L036-021",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L036-022",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L036-023",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L036-024",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L036-025",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L036-026",
+          "state": "navigation-link"
+        }
+      ]
+    },
+    {
+      "screen": "L037",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 1,
+      "controls": [
+        {
+          "id": "L037-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L037-002",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L037-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L037-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L037-005",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L038",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 1,
+      "controls": [
+        {
+          "id": "L038-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L038-002",
+          "state": "blocked"
+        },
+        {
+          "id": "L038-003",
+          "state": "blocked"
+        },
+        {
+          "id": "L038-004",
+          "state": "blocked"
+        },
+        {
+          "id": "L038-005",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L038-006",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L038-007",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L038-008",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L038-009",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L038-010",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L038-011",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L038-012",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L039",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 1,
+      "controls": [
+        {
+          "id": "L039-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L039-002",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L039-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L039-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L039-005",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L039-006",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L040",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 6,
+      "controls": [
+        {
+          "id": "L040-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L040-002",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L040-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L040-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L040-005",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L040-006",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L040-007",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L040-008",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L040-009",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L041",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 8,
+      "controls": [
+        {
+          "id": "L041-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L041-002",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L041-003",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L041-004",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L041-005",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L041-006",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L041-007",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L041-008",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L041-009",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L041-010",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L041-011",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L041-012",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L041-013",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L041-014",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L041-015",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L041-016",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L041-017",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L041-018",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L041-019",
+          "state": "navigation-link"
+        }
+      ]
+    },
+    {
+      "screen": "L042",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 1,
+      "controls": [
+        {
+          "id": "L042-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L042-002",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "L042-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L042-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L042-005",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L042-006",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L042-007",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L042-008",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L042-009",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L043",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 0,
+      "controls": [
+        {
+          "id": "L043-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L043-002",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L043-003",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L043-004",
+          "state": "navigation-link"
+        }
+      ]
+    },
+    {
+      "screen": "L044",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 1,
+      "controls": [
+        {
+          "id": "L044-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L044-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L044-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L044-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L044-005",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L044-006",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L044-007",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L044-008",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L044-009",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L044-010",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L044-011",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L045",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 1,
+      "controls": [
+        {
+          "id": "L045-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L045-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L045-003",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L046",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 1,
+      "controls": [
+        {
+          "id": "L046-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L046-002",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L046-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L046-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L046-005",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L046-006",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L046-007",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L047",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 4,
+      "controls": [
+        {
+          "id": "L047-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L047-002",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L047-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L047-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L047-005",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L047-006",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L047-007",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L047-008",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L048",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 1,
+      "controls": [
+        {
+          "id": "L048-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L048-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L048-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L048-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L048-005",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L048-006",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L048-007",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L049",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 1,
+      "controls": [
+        {
+          "id": "L049-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L049-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L049-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L049-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L049-005",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L049-006",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L049-007",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L049-008",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L050",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 1,
+      "controls": [
+        {
+          "id": "L050-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L050-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L050-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L050-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L050-005",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L051",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 1,
+      "controls": [
+        {
+          "id": "L051-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L051-002",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L051-003",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L052",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 7,
+      "controls": [
+        {
+          "id": "L052-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L052-002",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "L052-003",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "L052-004",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "L052-005",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "L052-006",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L052-007",
+          "state": "handler-attached"
+        }
+      ]
+    },
+    {
+      "screen": "L053",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 0,
+      "controls": [
+        {
+          "id": "L053-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L053-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L053-003",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L054",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 3,
+      "controls": [
+        {
+          "id": "L054-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L054-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L054-003",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L055",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 1,
+      "controls": [
+        {
+          "id": "L055-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L055-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L055-003",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L056",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 1,
+      "controls": [
+        {
+          "id": "L056-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L056-002",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L056-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L056-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L056-005",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L057",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 5,
+      "controls": [
+        {
+          "id": "L057-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L057-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L057-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L057-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L057-005",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L057-006",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L057-007",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L058",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 69,
+      "controls": [
+        {
+          "id": "L058-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L058-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L058-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L058-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L058-005",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L058-006",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L058-007",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L058-008",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L059",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 68,
+      "controls": [
+        {
+          "id": "L059-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L059-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L059-003",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L060",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 1,
+      "controls": [
+        {
+          "id": "L060-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L060-002",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L060-003",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "L060-004",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L060-005",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L060-006",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L060-007",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L060-008",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L060-009",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L060-010",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L060-011",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L060-012",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L060-013",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L061",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 0,
+      "controls": [
+        {
+          "id": "L061-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L061-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L061-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L061-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L061-005",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L062",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 1,
+      "controls": [
+        {
+          "id": "L062-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L062-002",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L062-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L062-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L062-005",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L062-006",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L062-007",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L062-008",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L062-009",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L062-010",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L062-011",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L062-012",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L062-013",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L062-014",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L062-015",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L063",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 2,
+      "controls": [
+        {
+          "id": "L063-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L063-002",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L064",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 1,
+      "controls": [
+        {
+          "id": "L064-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L064-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L064-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L064-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L064-005",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L064-006",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L064-007",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L064-008",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L064-009",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L064-010",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L064-011",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L064-012",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L064-013",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L065",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 1,
+      "controls": [
+        {
+          "id": "L065-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L065-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L065-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L065-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L065-005",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L065-006",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L065-007",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L065-008",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L065-009",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L066",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 1,
+      "controls": [
+        {
+          "id": "L066-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L066-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L066-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L066-004",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L067",
+      "fixtureText": [],
+      "render": "unavailable",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 4,
+      "controls": [
+        {
+          "id": "L067-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L067-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L067-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L067-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L067-005",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L067-006",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L068",
+      "fixtureText": [],
+      "render": "unavailable",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 4,
+      "controls": [
+        {
+          "id": "L068-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L068-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L068-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L068-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L068-005",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L069",
+      "fixtureText": [],
+      "render": "unavailable",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 4,
+      "controls": [
+        {
+          "id": "L069-001",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L069-002",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L070",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 2,
+      "controls": [
+        {
+          "id": "L070-001",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L070-002",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L071",
+      "fixtureText": [],
+      "render": "unavailable",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 4,
+      "controls": [
+        {
+          "id": "L071-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L071-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L071-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L071-004",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L072",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 1,
+      "controls": [
+        {
+          "id": "L072-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L072-002",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L072-003",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L072-004",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L072-005",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L072-006",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L072-007",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L072-008",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L072-009",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L072-010",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L073",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 5,
+      "controls": [
+        {
+          "id": "L073-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L073-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L073-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L073-004",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L074",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 2,
+      "controls": [
+        {
+          "id": "L074-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L074-002",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L075",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 1,
+      "controls": [
+        {
+          "id": "L075-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L075-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L075-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L075-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L075-005",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L075-006",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L076",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 2,
+      "controls": [
+        {
+          "id": "L076-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L076-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L076-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L076-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L076-005",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L077",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 1,
+      "controls": [
+        {
+          "id": "L077-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L077-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L077-003",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L078",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 2,
+      "controls": [
+        {
+          "id": "L078-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L078-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L078-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L078-004",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L079",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 1,
+      "controls": [
+        {
+          "id": "L079-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L079-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L079-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L079-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L079-005",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L079-006",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L079-007",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L079-008",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L079-009",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L079-010",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L079-011",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L080",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 0,
+      "controls": [
+        {
+          "id": "L080-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L080-002",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L081",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 1,
+      "controls": [
+        {
+          "id": "L081-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L081-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L081-003",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L082",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 2,
+      "controls": [
+        {
+          "id": "L082-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L082-002",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L082-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L082-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L082-005",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L082-006",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L082-007",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L082-008",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L082-009",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L082-010",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L082-011",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L082-012",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L082-013",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L083",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 0,
+      "controls": [
+        {
+          "id": "L083-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L083-002",
+          "state": "blocked"
+        },
+        {
+          "id": "L083-003",
+          "state": "blocked"
+        },
+        {
+          "id": "L083-004",
+          "state": "blocked"
+        },
+        {
+          "id": "L083-005",
+          "state": "navigation-link"
+        }
+      ]
+    },
+    {
+      "screen": "L084",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 1,
+      "controls": [
+        {
+          "id": "L084-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L084-002",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L084-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L084-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L084-005",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L084-006",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L084-007",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L085",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 0,
+      "controls": [
+        {
+          "id": "L085-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L085-002",
+          "state": "blocked"
+        },
+        {
+          "id": "L085-003",
+          "state": "blocked"
+        }
+      ]
+    },
+    {
+      "screen": "L086",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 5,
+      "controls": [
+        {
+          "id": "L086-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L086-002",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L086-003",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L086-004",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L086-005",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L086-006",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L086-007",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L086-008",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L087",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 0,
+      "controls": [
+        {
+          "id": "L087-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L087-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L087-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L087-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L087-005",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L087-006",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L088",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 1,
+      "controls": [
+        {
+          "id": "L088-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L088-002",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L088-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L088-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L088-005",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L089",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 0,
+      "controls": [
+        {
+          "id": "L089-001",
+          "state": "navigation-link"
+        }
+      ]
+    },
+    {
+      "screen": "L090",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 0,
+      "controls": [
+        {
+          "id": "L090-001",
+          "state": "navigation-link"
+        }
+      ]
+    },
+    {
+      "screen": "L091",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 1,
+      "controls": [
+        {
+          "id": "L091-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L091-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L091-003",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L092",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 1,
+      "controls": [
+        {
+          "id": "L092-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L092-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L092-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L092-004",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L093",
+      "fixtureText": [],
+      "render": "unavailable",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 4,
+      "controls": [
+        {
+          "id": "L093-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L093-002",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L093-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L093-004",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L094",
+      "fixtureText": [],
+      "render": "unavailable",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 4,
+      "controls": [
+        {
+          "id": "L094-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L094-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L094-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L094-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L094-005",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L095",
+      "fixtureText": [],
+      "render": "unavailable",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 4,
+      "controls": [
+        {
+          "id": "L095-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L095-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L095-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L095-004",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L096",
+      "fixtureText": [],
+      "render": "unavailable",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 4,
+      "controls": [
+        {
+          "id": "L096-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L096-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L096-003",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L097",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 2,
+      "controls": [
+        {
+          "id": "L097-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L097-002",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L097-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L097-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L097-005",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L097-006",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L097-007",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L097-008",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L098",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 2,
+      "controls": [
+        {
+          "id": "L098-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L098-002",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L098-003",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L099",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 4,
+      "controls": [
+        {
+          "id": "L099-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L099-002",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L099-003",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L099-004",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L099-005",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L099-006",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L099-007",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L099-008",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L099-009",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L099-010",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L099-011",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L099-012",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L099-013",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L099-014",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L099-015",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L099-016",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L099-017",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L099-018",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L099-019",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L099-020",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L099-021",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L099-022",
+          "state": "navigation-link"
+        }
+      ]
+    },
+    {
+      "screen": "L100",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 1,
+      "controls": [
+        {
+          "id": "L100-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L100-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L100-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L100-004",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L101",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 1,
+      "controls": [
+        {
+          "id": "L101-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L101-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L101-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L101-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L101-005",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L102",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 0,
+      "controls": [
+        {
+          "id": "L102-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L102-002",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L102-003",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L102-004",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L102-005",
+          "state": "blocked"
+        },
+        {
+          "id": "L102-006",
+          "state": "handler-attached"
+        }
+      ]
+    },
+    {
+      "screen": "L103",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 1,
+      "controls": [
+        {
+          "id": "L103-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L103-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L103-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L103-004",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L104",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 1,
+      "controls": [
+        {
+          "id": "L104-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L104-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L104-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L104-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L104-005",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L105",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 2,
+      "controls": [
+        {
+          "id": "L105-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L105-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L105-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L105-004",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L106",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 6,
+      "controls": [
+        {
+          "id": "L106-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L106-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L106-003",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L107",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 2,
+      "controls": [
+        {
+          "id": "L107-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L107-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L107-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L107-004",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L108",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 1,
+      "controls": [
+        {
+          "id": "L108-001",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L108-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "L108-003",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "L109",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 2,
+      "controls": [
+        {
+          "id": "L109-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L109-002",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "L109-003",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "L109-004",
+          "state": "blocked"
+        }
+      ]
+    },
+    {
+      "screen": "L110",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 2,
+      "controls": [
+        {
+          "id": "L110-001",
+          "state": "navigation-link"
+        }
+      ]
+    },
+    {
+      "screen": "L111",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 0,
+      "controls": [
+        {
+          "id": "L111-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L111-002",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "L111-003",
+          "state": "handler-attached"
+        },
+        {
+          "id": "L111-004",
+          "state": "navigation-link"
+        }
+      ]
+    },
+    {
+      "screen": "L112",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 2,
+      "controls": [
+        {
+          "id": "L112-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "L112-002",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "T001",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 0,
+      "controls": [
+        {
+          "id": "T001-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T001-002",
+          "state": "navigation-link"
+        }
+      ]
+    },
+    {
+      "screen": "T002",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 0,
+      "controls": [
+        {
+          "id": "T002-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T002-002",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T002-003",
+          "state": "navigation-link"
+        }
+      ]
+    },
+    {
+      "screen": "T003",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 0,
+      "controls": [
+        {
+          "id": "T003-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T003-002",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T003-003",
+          "state": "navigation-link"
+        }
+      ]
+    },
+    {
+      "screen": "T004",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 0,
+      "controls": [
+        {
+          "id": "T004-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T004-002",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "T004-003",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "T004-004",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T004-005",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "T004-006",
+          "state": "handler-attached"
+        },
+        {
+          "id": "T004-007",
+          "state": "handler-attached"
+        },
+        {
+          "id": "T004-008",
+          "state": "navigation-link"
+        }
+      ]
+    },
+    {
+      "screen": "T005",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 0,
+      "controls": [
+        {
+          "id": "T005-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T005-002",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "T005-003",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "T005-004",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "T005-005",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "T005-006",
+          "state": "handler-attached"
+        },
+        {
+          "id": "T005-007",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "T005-008",
+          "state": "handler-attached"
+        }
+      ]
+    },
+    {
+      "screen": "T006",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 0,
+      "controls": [
+        {
+          "id": "T006-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T006-002",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "T006-003",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "T006-004",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "T006-005",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "T006-006",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "T006-007",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "T006-008",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T006-009",
+          "state": "blocked"
+        }
+      ]
+    },
+    {
+      "screen": "T007",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 0,
+      "controls": [
+        {
+          "id": "T007-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T007-002",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "T007-003",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "T007-004",
+          "state": "handler-attached"
+        },
+        {
+          "id": "T007-005",
+          "state": "navigation-link"
+        }
+      ]
+    },
+    {
+      "screen": "T008",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 0,
+      "controls": [
+        {
+          "id": "T008-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T008-002",
+          "state": "navigation-link"
+        }
+      ]
+    },
+    {
+      "screen": "T009",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 1,
+      "controls": [
+        {
+          "id": "T009-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T009-002",
+          "state": "handler-attached"
+        },
+        {
+          "id": "T009-003",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "T009-004",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "T009-005",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "T009-006",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "T009-007",
+          "state": "handler-attached"
+        },
+        {
+          "id": "T009-008",
+          "state": "handler-attached"
+        }
+      ]
+    },
+    {
+      "screen": "T010",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 0,
+      "controls": [
+        {
+          "id": "T010-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T010-002",
+          "state": "handler-attached"
+        },
+        {
+          "id": "T010-003",
+          "state": "handler-attached"
+        },
+        {
+          "id": "T010-004",
+          "state": "handler-attached"
+        },
+        {
+          "id": "T010-005",
+          "state": "handler-attached"
+        },
+        {
+          "id": "T010-006",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "T010-007",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "T010-008",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "T010-009",
+          "state": "handler-attached"
+        },
+        {
+          "id": "T010-010",
+          "state": "handler-attached"
+        }
+      ]
+    },
+    {
+      "screen": "T011",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 0,
+      "controls": [
+        {
+          "id": "T011-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T011-002",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "T011-003",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "T011-004",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "T011-005",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "T011-006",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "T011-007",
+          "state": "handler-attached"
+        }
+      ]
+    },
+    {
+      "screen": "T012",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 1,
+      "controls": [
+        {
+          "id": "T012-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T012-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T012-003",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "T013",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 1,
+      "controls": [
+        {
+          "id": "T013-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T013-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T013-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T013-004",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "T014",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 1,
+      "controls": [
+        {
+          "id": "T014-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T014-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T014-003",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "T015",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 1,
+      "controls": [
+        {
+          "id": "T015-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T015-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T015-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T015-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T015-005",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T015-006",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "T016",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 4,
+      "controls": [
+        {
+          "id": "T016-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T016-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T016-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T016-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T016-005",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T016-006",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "T017",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 2,
+      "controls": [
+        {
+          "id": "T017-001",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T017-002",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "T018",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 2,
+      "controls": [
+        {
+          "id": "T018-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T018-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T018-003",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "T019",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 2,
+      "controls": [
+        {
+          "id": "T019-001",
+          "state": "navigation-link"
+        }
+      ]
+    },
+    {
+      "screen": "T020",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 2,
+      "controls": [
+        {
+          "id": "T020-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T020-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T020-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T020-004",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "T021",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 2,
+      "controls": [
+        {
+          "id": "T021-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T021-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T021-003",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "T022",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 2,
+      "controls": [
+        {
+          "id": "T022-001",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T022-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T022-003",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "T023",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 5,
+      "controls": [
+        {
+          "id": "T023-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T023-002",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T023-003",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T023-004",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T023-005",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T023-006",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T023-007",
+          "state": "handler-attached"
+        },
+        {
+          "id": "T023-008",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T023-009",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T023-010",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T023-011",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T023-012",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T023-013",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T023-014",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T023-015",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T023-016",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T023-017",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T023-018",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T023-019",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T023-020",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T023-021",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T023-022",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T023-023",
+          "state": "navigation-link"
+        }
+      ]
+    },
+    {
+      "screen": "T024",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 0,
+      "controls": [
+        {
+          "id": "T024-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T024-002",
+          "state": "handler-attached"
+        },
+        {
+          "id": "T024-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T024-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T024-005",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "T025",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 3,
+      "controls": [
+        {
+          "id": "T025-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T025-002",
+          "state": "navigation-link"
+        }
+      ]
+    },
+    {
+      "screen": "T026",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 2,
+      "controls": [
+        {
+          "id": "T026-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T026-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T026-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T026-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T026-005",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T026-006",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "T027",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 2,
+      "controls": [
+        {
+          "id": "T027-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T027-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T027-003",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "T028",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 2,
+      "controls": [
+        {
+          "id": "T028-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T028-002",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T028-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T028-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T028-005",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "T029",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 0,
+      "controls": [
+        {
+          "id": "T029-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T029-002",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "T029-003",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "T029-004",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "T029-005",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "T029-006",
+          "state": "handler-attached"
+        }
+      ]
+    },
+    {
+      "screen": "T030",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 1,
+      "controls": [
+        {
+          "id": "T030-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T030-002",
+          "state": "handler-attached"
+        },
+        {
+          "id": "T030-003",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "T030-004",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "T030-005",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "T030-006",
+          "state": "handler-attached"
+        }
+      ]
+    },
+    {
+      "screen": "T031",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 11,
+      "controls": [
+        {
+          "id": "T031-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T031-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T031-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T031-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T031-005",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T031-006",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T031-007",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "T032",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 2,
+      "controls": [
+        {
+          "id": "T032-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T032-002",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "T032-003",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "T032-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T032-005",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "T032-006",
+          "state": "blocked"
+        },
+        {
+          "id": "T032-007",
+          "state": "handler-attached"
+        }
+      ]
+    },
+    {
+      "screen": "T033",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 1,
+      "controls": [
+        {
+          "id": "T033-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T033-002",
+          "state": "handler-attached"
+        }
+      ]
+    },
+    {
+      "screen": "T034",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 1,
+      "controls": [
+        {
+          "id": "T034-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T034-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T034-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T034-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T034-005",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T034-006",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "T035",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 2,
+      "controls": [
+        {
+          "id": "T035-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T035-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T035-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T035-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T035-005",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T035-006",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "T036",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 6,
+      "controls": [
+        {
+          "id": "T036-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T036-002",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T036-003",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T036-004",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T036-005",
+          "state": "navigation-link"
+        }
+      ]
+    },
+    {
+      "screen": "T037",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 0,
+      "controls": [
+        {
+          "id": "T037-001",
+          "state": "navigation-link"
+        }
+      ]
+    },
+    {
+      "screen": "T038",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 1,
+      "controls": [
+        {
+          "id": "T038-001",
+          "state": "navigation-link"
+        }
+      ]
+    },
+    {
+      "screen": "T039",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 2,
+      "controls": [
+        {
+          "id": "T039-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T039-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T039-003",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "T040",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 2,
+      "controls": [
+        {
+          "id": "T040-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T040-002",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T040-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T040-004",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T040-005",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T040-006",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T040-007",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T040-008",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T040-009",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T040-010",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T040-011",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "T041",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 0,
+      "controls": [
+        {
+          "id": "T041-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T041-002",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "T041-003",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "T041-004",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "T041-005",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "T041-006",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "T041-007",
+          "state": "blocked"
+        },
+        {
+          "id": "T041-008",
+          "state": "blocked"
+        },
+        {
+          "id": "T041-009",
+          "state": "blocked"
+        },
+        {
+          "id": "T041-010",
+          "state": "blocked"
+        },
+        {
+          "id": "T041-011",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "T041-012",
+          "state": "handler-attached"
+        },
+        {
+          "id": "T041-013",
+          "state": "handler-attached"
+        }
+      ]
+    },
+    {
+      "screen": "T042",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 4,
+      "controls": [
+        {
+          "id": "T042-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T042-002",
+          "state": "handler-attached"
+        },
+        {
+          "id": "T042-003",
+          "state": "handler-attached"
+        },
+        {
+          "id": "T042-004",
+          "state": "handler-attached"
+        },
+        {
+          "id": "T042-005",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "T042-006",
+          "state": "blocked"
+        },
+        {
+          "id": "T042-007",
+          "state": "blocked"
+        },
+        {
+          "id": "T042-008",
+          "state": "handler-attached"
+        },
+        {
+          "id": "T042-009",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T042-010",
+          "state": "handler-attached"
+        }
+      ]
+    },
+    {
+      "screen": "T043",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 6,
+      "controls": [
+        {
+          "id": "T043-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T043-002",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T043-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T043-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T043-005",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T043-006",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T043-007",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T043-008",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T043-009",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T043-010",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "T044",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 6,
+      "controls": [
+        {
+          "id": "T044-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T044-002",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T044-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T044-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T044-005",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T044-006",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T044-007",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T044-008",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T044-009",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T044-010",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T044-011",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T044-012",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "T045",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 5,
+      "controls": [
+        {
+          "id": "T045-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T045-002",
+          "state": "handler-attached"
+        },
+        {
+          "id": "T045-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T045-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T045-005",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T045-006",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T045-007",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T045-008",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T045-009",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T045-010",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T045-011",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T045-012",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T045-013",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T045-014",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "T046",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 5,
+      "controls": [
+        {
+          "id": "T046-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T046-002",
+          "state": "handler-attached"
+        },
+        {
+          "id": "T046-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T046-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T046-005",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T046-006",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T046-007",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "T047",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 3,
+      "controls": [
+        {
+          "id": "T047-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T047-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T047-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T047-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T047-005",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T047-006",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "T048",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 4,
+      "controls": [
+        {
+          "id": "T048-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T048-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T048-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T048-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T048-005",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "T049",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 1,
+      "controls": [
+        {
+          "id": "T049-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T049-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T049-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T049-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T049-005",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T049-006",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T049-007",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T049-008",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "T050",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 5,
+      "controls": [
+        {
+          "id": "T050-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T050-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T050-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T050-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T050-005",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "T051",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 6,
+      "controls": [
+        {
+          "id": "T051-001",
+          "state": "navigation-link"
+        }
+      ]
+    },
+    {
+      "screen": "T052",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 6,
+      "controls": [
+        {
+          "id": "T052-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T052-002",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T052-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T052-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T052-005",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T052-006",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T052-007",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T052-008",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "T053",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 5,
+      "controls": [
+        {
+          "id": "T053-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T053-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T053-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T053-004",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "T054",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 2,
+      "controls": [
+        {
+          "id": "T054-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T054-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T054-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T054-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T054-005",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "T055",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 1,
+      "controls": [
+        {
+          "id": "T055-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T055-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T055-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T055-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T055-005",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T055-006",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T055-007",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "T056",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 2,
+      "controls": [
+        {
+          "id": "T056-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T056-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T056-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T056-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T056-005",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T056-006",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "T057",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 1,
+      "controls": [
+        {
+          "id": "T057-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T057-002",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "T058",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 2,
+      "controls": [
+        {
+          "id": "T058-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T058-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T058-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T058-004",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "T059",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 0,
+      "controls": [
+        {
+          "id": "T059-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T059-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T059-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T059-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T059-005",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T059-006",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "T060",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 1,
+      "controls": [
+        {
+          "id": "T060-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T060-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T060-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T060-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T060-005",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T060-006",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T060-007",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "T061",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 2,
+      "controls": [
+        {
+          "id": "T061-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T061-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T061-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T061-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T061-005",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "T062",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 4,
+      "controls": [
+        {
+          "id": "T062-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T062-002",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T062-003",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T062-004",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T062-005",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T062-006",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T062-007",
+          "state": "handler-attached"
+        },
+        {
+          "id": "T062-008",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T062-009",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T062-010",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T062-011",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T062-012",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T062-013",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T062-014",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T062-015",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T062-016",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T062-017",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T062-018",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T062-019",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T062-020",
+          "state": "navigation-link"
+        }
+      ]
+    },
+    {
+      "screen": "T063",
+      "fixtureText": [],
+      "render": "unavailable",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 3,
+      "controls": [
+        {
+          "id": "T063-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T063-002",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T063-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T063-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T063-005",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T063-006",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "T064",
+      "fixtureText": [],
+      "render": "unavailable",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 3,
+      "controls": [
+        {
+          "id": "T064-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T064-002",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "T065",
+      "fixtureText": [],
+      "render": "unavailable",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 3,
+      "controls": [
+        {
+          "id": "T065-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T065-002",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "T066",
+      "fixtureText": [],
+      "render": "unavailable",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 3,
+      "controls": [
+        {
+          "id": "T066-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T066-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T066-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T066-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T066-005",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T066-006",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T066-007",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "T067",
+      "fixtureText": [],
+      "render": "unavailable",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 3,
+      "controls": [
+        {
+          "id": "T067-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T067-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T067-003",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "T068",
+      "fixtureText": [],
+      "render": "unavailable",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 3,
+      "controls": [
+        {
+          "id": "T068-001",
+          "state": "navigation-link"
+        }
+      ]
+    },
+    {
+      "screen": "T069",
+      "fixtureText": [],
+      "render": "unavailable",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 3,
+      "controls": [
+        {
+          "id": "T069-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T069-002",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T069-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T069-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T069-005",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "T070",
+      "fixtureText": [],
+      "render": "unavailable",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 3,
+      "controls": [
+        {
+          "id": "T070-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T070-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T070-003",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "T071",
+      "fixtureText": [],
+      "render": "unavailable",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 3,
+      "controls": [
+        {
+          "id": "T071-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T071-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T071-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T071-004",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "T072",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 0,
+      "controls": [
+        {
+          "id": "T072-001",
+          "state": "navigation-link"
+        }
+      ]
+    },
+    {
+      "screen": "T073",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 0,
+      "controls": [
+        {
+          "id": "T073-001",
+          "state": "navigation-link"
+        }
+      ]
+    },
+    {
+      "screen": "T074",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 7,
+      "controls": [
+        {
+          "id": "T074-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T074-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T074-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T074-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T074-005",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T074-006",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T074-007",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T074-008",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T074-009",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T074-010",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T074-011",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T074-012",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "T075",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 3,
+      "controls": [
+        {
+          "id": "T075-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T075-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T075-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T075-004",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "T076",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 3,
+      "controls": [
+        {
+          "id": "T076-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T076-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T076-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T076-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T076-005",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T076-006",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T076-007",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "T077",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 2,
+      "controls": [
+        {
+          "id": "T077-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T077-002",
+          "state": "blocked"
+        }
+      ]
+    },
+    {
+      "screen": "T078",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 2,
+      "controls": [
+        {
+          "id": "T078-001",
+          "state": "navigation-link"
+        }
+      ]
+    },
+    {
+      "screen": "T079",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 3,
+      "controls": [
+        {
+          "id": "T079-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T079-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T079-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T079-004",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T079-005",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T079-006",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "T080",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 5,
+      "controls": [
+        {
+          "id": "T080-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T080-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T080-003",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T080-004",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "T081",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 0,
+      "controls": [
+        {
+          "id": "T081-001",
+          "state": "input-or-unclassified"
+        },
+        {
+          "id": "T081-002",
+          "state": "handler-attached"
+        }
+      ]
+    },
+    {
+      "screen": "T082",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 3,
+      "controls": [
+        {
+          "id": "T082-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T082-002",
+          "state": "replaced-by-dynamic-renderer"
+        },
+        {
+          "id": "T082-003",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    },
+    {
+      "screen": "T083",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 0,
+      "controls": [
+        {
+          "id": "T083-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T083-002",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T083-003",
+          "state": "handler-attached"
+        }
+      ]
+    },
+    {
+      "screen": "T084",
+      "fixtureText": [],
+      "render": "initialized",
+      "visible": true,
+      "errors": [],
+      "reason": null,
+      "dynamicControls": 3,
+      "controls": [
+        {
+          "id": "T084-001",
+          "state": "navigation-link"
+        },
+        {
+          "id": "T084-002",
+          "state": "replaced-by-dynamic-renderer"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,105 @@
+<!DOCTYPE html><html lang="en" data-sq-screen="L102"><head><meta name="sq-screen" content="L102"><link rel="stylesheet" href="/mentorslate/stitch.css"><script defer="" src="/mentorslate/runtime.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>L102 — Appearance &amp; Accessibility · MentorSlate</title>
+  
+  
+  
+  
+  
+  
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+    }
+  </style>
+<link rel="icon" type="image/svg+xml" href="/mentorslate/brand/favicon.svg"><link rel="manifest" href="/mentorslate/app.webmanifest"><meta name="theme-color" content="#08090B"></head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased min-h-screen flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen" data-sq-role="L" data-sq-pending="true">
+
+  <header class="sticky top-0 z-20 bg-light-surface dark:bg-dark-surface border-b border-light-outline-variant dark:border-dark-outline-variant px-page-margin md:px-page-margin-desktop py-gutter-sm flex items-center justify-between gap-gutter-sm">
+    <div class="flex items-center gap-gutter-sm min-w-0">
+      <a href="/mentorslate/s/L099.html" aria-label="Back to profile" class="inline-flex items-center justify-center w-11 h-11 rounded-full hover:bg-light-surface-container dark:hover:bg-dark-surface-container shrink-0" data-sq-control="L102-001" data-sq-route="L099">
+        <span class="material-symbols-outlined text-title-lg" aria-hidden="true">arrow_back</span>
+      </a>
+      <span class="font-mono text-mono-md px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container dark:bg-dark-surface-container">L102</span>
+      <h1 class="font-title text-title-md md:text-title-lg truncate">Appearance &amp; Accessibility</h1>
+    </div>
+    <span id="active-mode-badge" class="font-mono text-label-sm px-gutter-sm py-gutter-xs rounded-full bg-portal-accent text-on-portal-accent font-bold">Light Mode</span>
+  </header>
+
+  <main class="flex-1 px-page-margin md:px-page-margin-desktop py-gutter-lg max-w-5xl w-full mx-auto flex flex-col gap-gutter-lg">
+
+    <!-- Global Theme Selector -->
+    <section class="rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
+      <div class="flex flex-col gap-gutter-xs">
+        <h2 class="font-headline text-headline-md">Global Theme Mode</h2>
+        <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          Light Mode is active by default. Switching here updates every Learner, Trainer, and Admin screen across MentorSlate.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md" role="radiogroup" aria-label="Theme preference">
+        <button type="button" data-theme-card="light" class="theme-card text-left rounded-md p-gutter-md border flex flex-col gap-gutter-sm" data-sq-control="L102-002" data-sq-action="chooseTheme('light')">
+          <div class="flex items-center justify-between">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">light_mode</span>
+            <span class="font-mono text-label-sm">Default</span>
+          </div>
+          <div>
+            <p class="font-title text-title-md">Light Mode</p>
+            <p class="font-body text-body-sm opacity-80">Crisp white canvas with cobalt accents.</p>
+          </div>
+        </button>
+
+        <button type="button" data-theme-card="dark" class="theme-card text-left rounded-md p-gutter-md border flex flex-col gap-gutter-sm" data-sq-control="L102-003" data-sq-action="chooseTheme('dark')">
+          <div class="flex items-center justify-between">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">dark_mode</span>
+            <span class="font-mono text-label-sm">Night Study</span>
+          </div>
+          <div>
+            <p class="font-title text-title-md">Dark Mode</p>
+            <p class="font-body text-body-sm opacity-80">Deep cobalt ink for low-light focus.</p>
+          </div>
+        </button>
+
+        <button type="button" data-theme-card="system" class="theme-card text-left rounded-md p-gutter-md border flex flex-col gap-gutter-sm" data-sq-control="L102-004" data-sq-action="chooseTheme('system')">
+          <div class="flex items-center justify-between">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">contrast</span>
+            <span class="font-mono text-label-sm">Auto</span>
+          </div>
+          <div>
+            <p class="font-title text-title-md">Match Device</p>
+            <p class="font-body text-body-sm opacity-80">Follows your OS display setting.</p>
+          </div>
+        </button>
+      </div>
+    </section>
+
+    <!-- Accessibility Controls -->
+    <section class="rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
+      <h2 class="font-title text-title-lg">Reading &amp; Motion</h2>
+
+      <div class="flex items-center justify-between gap-gutter-md py-gutter-xs border-b border-light-outline-variant dark:border-dark-outline-variant">
+        <div>
+          <p class="font-title text-title-md">Always show video captions</p>
+          <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Auto-enable subtitles in L029 &amp; L030 lesson players.</p>
+        </div>
+        <input type="checkbox" checked="" aria-label="Always show video captions" class="w-5 h-5 rounded text-light-primary focus:ring-portal-accent" data-sq-control="L102-005">
+      </div>
+
+      <div class="flex items-center justify-between gap-gutter-md py-gutter-xs">
+        <div>
+          <p class="font-title text-title-md">Reduce motion &amp; board animations</p>
+          <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Minimizes transitions across dashboards and chess boards.</p>
+        </div>
+        <input type="checkbox" aria-label="Reduce motion" class="w-5 h-5 rounded text-light-primary focus:ring-portal-accent" data-sq-control="L102-006">
+      </div>
+    </section>
+
+  </main>
+
+  
+
+
+</body></html>
